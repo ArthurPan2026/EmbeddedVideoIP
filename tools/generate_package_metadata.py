@@ -3,11 +3,48 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
+import re
+import subprocess
 from typing import Iterable
 import xml.etree.ElementTree as ET
+
+
+def reproducible_core_creation_datetime(root: Path) -> str:
+    raw_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if raw_epoch is None:
+        try:
+            raw_epoch = subprocess.check_output(
+                ["git", "-C", str(root), "show", "-s", "--format=%ct", "HEAD"],
+                text=True, stderr=subprocess.DEVNULL,
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            raw_epoch = "315532800"  # 1980-01-01 UTC for non-Git package fixtures.
+    try:
+        epoch = int(raw_epoch)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("SOURCE_DATE_EPOCH must be an integer Unix timestamp") from exc
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def normalize_component_creation_datetime(root: Path, package: Path) -> None:
+    component = package / "component.xml"
+    contents = component.read_bytes()
+    pattern = re.compile(
+        rb"(<(?P<prefix>[A-Za-z_][\w.-]*):coreCreationDateTime\b[^>]*>).*?(</(?P=prefix):coreCreationDateTime\s*>)",
+        re.DOTALL,
+    )
+    match = pattern.search(contents)
+    if match is None:
+        return
+    timestamp = reproducible_core_creation_datetime(root).encode("ascii")
+    normalized = contents[:match.start()] + match.group(1) + timestamp + match.group(3) + contents[match.end():]
+    if normalized != contents:
+        component.write_bytes(normalized)
 
 
 def sha256(path: Path) -> str:
@@ -82,7 +119,7 @@ def build_metadata(root: Path, package: Path, vivado_version: str = "unknown") -
             "files": canonical_entries,
         },
         "package": {
-            "root": package.relative_to(root).as_posix(),
+            "root": "ip_repo/panfpga/embedded_video_ip",
             "sha256": package_hash,
             "files": package_entries,
         },
@@ -115,6 +152,7 @@ def main() -> int:
             return 2
         print("PACKAGE_METADATA_PASS")
         return 0
+    normalize_component_creation_datetime(root, package)
     expected = build_metadata(root, package, args.vivado_version or "unknown")
     metadata_path.write_text(json.dumps(expected, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     print(f"PACKAGE_METADATA_WRITTEN {metadata_path}")

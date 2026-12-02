@@ -124,6 +124,14 @@ module tb_video_pipeline_v1_0;
     end
   endtask
 
+  task automatic wait_config_done;
+    begin
+      wait (dut.cfg_pending === 1'b1);
+      wait (dut.cfg_pending === 1'b0);
+      repeat (2) @(posedge clk);
+    end
+  endtask
+
   task automatic send_pixel(input logic [23:0] pixel,input logic sof,input logic eol);
     begin
       @(negedge clk); vdma_data={8'd0,pixel}; vdma_user=sof; vdma_last=eol; vdma_valid=1;
@@ -196,6 +204,7 @@ module tb_video_pipeline_v1_0;
     axi_write(6'h2c,32'h0002_0000,1);
     // 先写AW再写W，并提交源、格式、缩放和使能配置。
     axi_write(6'h00,32'h0000_013d,1);
+    wait_config_done();
     axi_read(6'h04,readback);
     if(readback!==32'h0002_0002) $fatal(1,"TEST_FAIL: AXI-Lite尺寸读回值不匹配：%h",readback);
     repeat(4) @(negedge clk);
@@ -209,7 +218,7 @@ module tb_video_pipeline_v1_0;
     // HLS视频源通过相同的AXI4-Stream Video源选择器输入。
     @(negedge clk); output_index=0;
     axi_write(6'h00,32'h0000_013b,0); // HLS源、RGB888、最近邻/拉伸、提交并使能
-    repeat(4) @(negedge clk);
+    wait_config_done();
     send_hls_frame();
     wait(dut.cfg_frame_count==2);
     if(output_index!=16) $fatal(1,"TEST_FAIL: HLS源输出像素数为%0d",output_index);
@@ -223,7 +232,7 @@ module tb_video_pipeline_v1_0;
     expected[12]=24'h779988; expected[13]=24'h779988; expected[14]=24'hAACCBB; expected[15]=24'hAACCBB;
     @(negedge clk); output_index=0;
     axi_write(6'h00,32'h0000_014d,1); // VDMA源使用XRGB8888内存格式
-    repeat(4) @(negedge clk);
+    wait_config_done();
     send_xrgb_vdma_frame();
     wait(dut.cfg_frame_count==3);
     if(output_index!=16) $fatal(1,"TEST_FAIL: XRGB VDMA源输出像素数为%0d",output_index);
@@ -239,7 +248,7 @@ module tb_video_pipeline_v1_0;
     axi_write(6'h08,32'd4,1);
     axi_write(6'h0c,32'd0,0);
     axi_write(6'h00,32'h0000_0339,1); // BRAM源、单帧读取请求并提交
-    repeat(4) @(negedge clk);
+    wait_config_done();
     wait(dut.cfg_frame_count==4);
     if(output_index!=16 || !bram_done_seen) $fatal(1,"TEST_FAIL: BRAM源输出或状态不匹配");
     axi_read(6'h10,readback);

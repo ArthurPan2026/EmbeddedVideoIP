@@ -174,7 +174,7 @@ top = "tb_embedded_video_ip_7series_tx"
 
 [adapters.sim]
 command = ["python3", "tools/video_flow.py", "sim"]
-inputs = ["tools/video_flow.py", "tools/rtl_manifest.py", "tools/run_video_tests.py", "tools/run_video_tests.sh"]
+inputs = ["tools/video_flow.py", "tools/rtl_manifest.py", "tools/run_video_tests.py", "tools/run_video_tests.sh", "ip/**", "tests/rtl/**", "tests/host/*.py", "software/**", "fpga-project.toml"]
 outputs = ["build/fpga-flow/tests/**/run.log", "build/fpga-flow/tests/video-tests.log"]
 success_markers = ["VIDEO_TESTS_PASS"]
 

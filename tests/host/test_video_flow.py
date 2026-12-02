@@ -268,7 +268,9 @@ class CompositeResetPolarityTests(unittest.TestCase):
         script = (root / "tools/package_composite_ip.tcl").read_text(encoding="utf-8")
         wrapper = (root / "ip/video_pipeline_1_0/hdl/embedded_video_ip_video_out_wrapper.v").read_text(encoding="utf-8")
         self.assertIn("make_bd_intf_pins_external [get_bd_intf_pins $video_out/vtiming_in]", script)
-        self.assertIn("assign video_vsync_raw=vsync;", wrapper)
+        self.assertIn("always @(posedge pixel_clk or negedge pixel_aresetn)", wrapper)
+        self.assertIn("vsync_status <= vsync;", wrapper)
+        self.assertIn("assign video_vsync_raw=vsync_status;", wrapper)
         self.assertIn(".vid_vsync(video_vsync)", wrapper)
         self.assertIn(".vtg_vsync(vsync)", wrapper)
 
@@ -292,17 +294,25 @@ class CompositeResetPolarityTests(unittest.TestCase):
     def test_clock_xdc_uses_supported_static_commands_and_models_all_modes(self):
         root = Path(__file__).resolve().parents[2]
         xdc = (root / "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc").read_text(encoding="utf-8")
-        self.assertNotIn("foreach ", xdc)
         generated = [line for line in xdc.splitlines() if line.startswith("create_generated_clock -name evip_")]
         self.assertEqual(len(generated), 16)
         self.assertEqual(sum(" -add " in line for line in generated), 16)
         self.assertIn("-group [get_clocks evip_480_*]", xdc)
         self.assertIn("-group [get_clocks evip_1080p60_*]", xdc)
         self.assertIn("serializer_mmcm/CLKIN1", xdc)
-        self.assertIn("-multiply_by 5 -divide_by 1", xdc)
-        self.assertIn("-multiply_by 5 -divide_by 25", xdc)
-        self.assertIn("-group [get_clocks {mmcm_feedback raw_serial raw_pixel logic_pixel_raw monitor_raw serdes_pixel_clk}]", xdc)
-        self.assertIn("-group [get_clocks {mmcm_feedback_1 raw_serial_1 raw_pixel_1 logic_pixel_raw_1 monitor_raw_1 serdes_pixel_clk_1}]", xdc)
+        self.assertIn("-multiply_by 1 -divide_by 1", xdc)
+        self.assertIn("-multiply_by 5 -divide_by 2", xdc)
+        self.assertIn("-source $evip_tmds_bufio_i", xdc)
+        self.assertIn("-source $evip_serdes_bufr_i", xdc)
+        self.assertIn("set evip_hd_root [get_clocks -quiet -of_objects $evip_hd_in]", xdc)
+        self.assertIn("set evip_vga_root [get_clocks -quiet -of_objects $evip_vga_in]", xdc)
+        self.assertIn("-group $evip_hd_auto_clocks", xdc)
+        self.assertIn("-group $evip_vga_auto_clocks", xdc)
+        self.assertIn("NAME =~ *video_output/clocks/serializer_mmcm/CLKOUT0", xdc)
+        self.assertIn("MASTER_CLOCK == $evip_hd_root_name", xdc)
+        self.assertIn("MASTER_CLOCK == $evip_vga_root_name", xdc)
+        self.assertNotIn("proc evip_clock_root_master", xdc)
+        self.assertNotIn("mmcm_feedback raw_serial raw_pixel", xdc)
         self.assertEqual(xdc.count("-from [get_clocks -quiet evip_*]"), 2)
 
     def test_serializer_uses_mmcm_and_fixed_feedback_divider_profiles(self):
@@ -328,11 +338,40 @@ class CompositeResetPolarityTests(unittest.TestCase):
         script = (root / "tools/package_composite_ip.tcl").read_text(encoding="utf-8")
         wrapper = (root / "ip/video_pipeline_1_0/hdl/embedded_video_ip_video_out_wrapper.v").read_text(encoding="utf-8")
         self.assertIn("connect_bd_net $resetn [get_bd_pins $video_out/aresetn]", script)
-        self.assertIn("assign pixel_reset_ext_asserted=!aresetn || pixel_reset_hold || !hdmi_mmcm_locked;", wrapper)
-        self.assertIn(".async_aresetn(!pixel_reset_ext_asserted),.sync_aresetn(pixel_aresetn)", wrapper)
+        self.assertIn("always @(posedge aclk or negedge aresetn)", wrapper)
+        self.assertNotIn("always_ff", wrapper)
+        self.assertIn("pixel_resetn_request <= !pixel_reset_hold && hdmi_mmcm_locked;", wrapper)
+        self.assertIn("assign pixel_reset_ext_asserted=!pixel_resetn_request;", wrapper)
+        self.assertIn(".async_aresetn(pixel_resetn_request),.sync_aresetn(pixel_aresetn)", wrapper)
         self.assertIn(".vid_io_out_reset(!pixel_aresetn)", wrapper)
         self.assertNotIn("create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset", script)
 
+
+
+    def test_clock_and_phy_reset_outputs_are_registered_and_glitch_free(self):
+        root = Path(__file__).resolve().parents[2]
+        clocks = (root / "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv").read_text(encoding="utf-8")
+        tx = (root / "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv").read_text(encoding="utf-8")
+        constraints = (root / "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc").read_text(encoding="utf-8")
+        self.assertIn(".RST(mmcm_reset)", clocks)
+        self.assertIn(".CLR(bufr_clear)", clocks)
+        self.assertNotIn(".RST(mmcm_reset ||", clocks)
+        self.assertNotIn(".CLR(mmcm_reset ||", clocks)
+        self.assertIn("if(!resetn) bufr_clear<=1'b1;", clocks)
+        self.assertIn("else if(mmcm_reset || !lock_sync[1] || !ref_lock_sync[1]) bufr_clear<=1'b1;", clocks)
+        self.assertIn("phy_release_pipe <= '1;", tx)
+        self.assertIn("phy_release_pipe <= {phy_release_pipe[14:0],1'b0};", tx)
+        self.assertIn("wire phy_output_reset = phy_release_pipe[15];", tx)
+        self.assertIn("set evip_hd_root [get_clocks -quiet -of_objects $evip_hd_in]", constraints)
+        self.assertIn("set evip_vga_root [get_clocks -quiet -of_objects $evip_vga_in]", constraints)
+        self.assertIn("set evip_audio_gray_bus_skew_ns 5.500", constraints)
+        self.assertEqual(constraints.count("set_bus_skew -quiet $evip_audio_gray_bus_skew_ns"), 2)
+        self.assertIn("get_cells -quiet -hier -filter {NAME =~ *u_audio_fifo/rd_gray_reg*}", constraints)
+        self.assertIn("get_cells -quiet -hier -filter {NAME =~ *u_audio_fifo/wr_gray_reg*}", constraints)
+        self.assertIn("get_cells -quiet -hier -filter {NAME =~ *u_audio_fifo/rd_gray_wsync1_reg*}", constraints)
+        self.assertIn("get_cells -quiet -hier -filter {NAME =~ *u_audio_fifo/wr_gray_rsync1_reg*}", constraints)
+        self.assertNotIn("*u_audio_fifo/rd_gray_reg*/C", constraints)
+        self.assertNotIn("*u_audio_fifo/wr_gray_reg*/C", constraints)
 
 class VideoFlowInputPartitionTests(unittest.TestCase):
     def make_source_tree(self, root: Path) -> None:

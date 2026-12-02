@@ -287,6 +287,19 @@ module tb_axis_video_nn_scaler_prefetch;
       $fatal(1, "TEST_FAIL: active-window boundary/backpressure coverage idx=%0d active_stalls=%0d pad_stalls=%0d err=%h",
              output_index, active_stall_cycles, padding_stall_cycles, error_flags);
 
+    // 1500 + 600 exceeds 1920; the 11-bit intermediate previously wrapped.
+    @(negedge clk);
+    cfg_width = 16'd3; cfg_height = 16'd1;
+    cfg_output_width = 11'd1920; cfg_output_height = 11'd1;
+    cfg_active_width = 11'd600; cfg_active_height = 11'd1;
+    cfg_x_offset = 11'd1500; cfg_y_offset = 11'd0;
+    cfg_source_x_origin = 11'd0; cfg_source_y_origin = 11'd0;
+    cfg_x_step = 11'd0; cfg_x_rem = 11'd3;
+    cfg_y_step = 11'd1; cfg_y_rem = 11'd0;
+    @(posedge clk); #1;
+    if (dut.cfg_invalid_geometry !== 1'b1)
+      $fatal(1, "TEST_FAIL: prefetch scaler accepted wrapped horizontal window end");
+
     $display("TEST_PASS: tb_axis_video_nn_scaler_prefetch profiles=3:2,4:3,16:9 overlap=%0d bypass=8x4 malformed_recovery=1 bank_reuse=3-line active-window-stalls=%0d/%0d",
              prefetch_during_output, active_stall_cycles, padding_stall_cycles);
     $finish;

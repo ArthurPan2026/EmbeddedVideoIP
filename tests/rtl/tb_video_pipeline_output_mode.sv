@@ -99,6 +99,7 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
   initial begin
     repeat (4) @(negedge clk);
     resetn = 1'b1;
+    mode_debug_state = 3'd2; // The mode controller is idle after boot.
 
     // 640x480 source, 4:3 fit inside a 1280x720 raster.
     axi_write(6'h04, 32'h01e0_0280);
@@ -114,6 +115,7 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
       $fatal(1, "TEST_FAIL: mode request did not remain pending on the current frame");
 
     mode_busy = 1'b1;
+    mode_debug_state = 3'd3; // ST_WAIT_FRAME after accepting the request.
     mode_pixel_reset_hold = 1'b1; // Old VSYNC completed; hold pixel domain for reconfiguration.
     wait (!dut.cfg_pending);
     @(posedge clk); #1; // config_ready is a registered acknowledgement of the committed geometry.
@@ -134,6 +136,54 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
         readback[21] !== 1'b1 || readback[20] !== 1'b1 || readback[19:14] !== 6'h13) // reserved 01 + native-mode mask 0011 (480p/720p)
       $fatal(1, "TEST_FAIL: output-mode status bits mismatch %h", readback);
 
+    // A pending ordinary commit is an immutable snapshot. A later shadow write
+    // is staged only; a second ordinary commit replaces the pending candidate.
+    mode_busy = 1'b1;
+    mode_debug_state = 3'd6; // ST_WAIT_VSYNC: hold ordinary geometry until transition ends.
+    axi_write(6'h1c, 32'h02d0_0320); // candidate A: active 800x720
+    axi_write(6'h20, 32'h0000_00f0); // x offset 240
+    axi_write(6'h28, 32'h0280_0000); // 640 / 800 DDA
+    axi_write(6'h2c, 32'h01e0_0000); // 480 / 720 DDA
+    axi_write(6'h00, 32'h0000_614d); // ordinary geometry commit, mode remains 720p
+    wait (dut.cfg_pending);
+    @(posedge clk); #1;
+    if (dut.cfg_snapshot.active_width !== 11'd800)
+      $fatal(1, "TEST_FAIL: first ordinary commit snapshot was not captured");
+    axi_write(6'h1c, 32'h02d0_0384); // candidate B: active 900x720
+    axi_write(6'h20, 32'h0000_00be); // x offset 190
+    if (dut.cfg_snapshot.active_width !== 11'd800 ||
+        dut.cfg_snapshot.x_offset !== 11'd240)
+      $fatal(1, "TEST_FAIL: shadow writes modified an in-flight snapshot");
+    axi_write(6'h00, 32'h0000_614d); // latest ordinary commit replaces candidate A
+    if (dut.cfg_snapshot.active_width !== 11'd900 ||
+        dut.cfg_snapshot.x_offset !== 11'd190 || !dut.cfg_pending)
+      $fatal(1, "TEST_FAIL: latest commit did not replace the pending snapshot");
+    mode_busy = 1'b0;
+    mode_debug_state = 3'd2;
+    wait (!dut.cfg_pending);
+    @(posedge clk); #1;
+    if (dut.active_output_width !== 11'd1280 ||
+        dut.active_active_width !== 11'd900 || dut.active_x_offset !== 11'd190 ||
+        mode_config_ready !== 1'b1)
+      $fatal(1, "TEST_FAIL: replacement snapshot was not atomically applied");
+
+    // A combined mode+geometry commit while busy is rejected as one unit.
+    mode_busy = 1'b1;
+    mode_debug_state = 3'd6;
+    axi_write(6'h00, 32'h0001_a14d); // request 1080p30 while transition is busy
+    repeat (2) @(posedge clk);
+    mode_error = 1'b1; // Model the mode controller's sticky busy-rejection status.
+    if (dut.cfg_pending || dut.accepted_mode_id !== 2'd1 ||
+        dut.active_output_width !== 11'd1280 || dut.active_output_height !== 11'd720 ||
+        dut.active_active_width !== 11'd900 || dut.active_x_offset !== 11'd190)
+      $fatal(1, "TEST_FAIL: busy mode commit changed accepted mode or geometry");
+    axi_read(6'h10, readback);
+    if (readback[31] !== 1'b1)
+      $fatal(1, "TEST_FAIL: busy mode rejection was not visible in STATUS");
+    mode_error = 1'b0;
+    mode_busy = 1'b0;
+    mode_debug_state = 3'd2;
+
     // Native 1280x720 input to VIC34 1080p30; 11-bit DDA remainder must retain 1280.
     axi_write(6'h04, 32'h02d0_0500); // native source 1280x720
     axi_write(6'h1c, 32'h0438_05a0); // 1440x1080 active area
@@ -141,9 +191,12 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
     axi_write(6'h24, 32'd0);
     axi_write(6'h28, 32'h0500_0000); // 1280 / 1440 DDA
     axi_write(6'h2c, 32'h02d0_0000); // 720 / 1080 DDA
-    mode_busy = 1'b1;
+    mode_busy = 1'b0;
+    mode_debug_state = 3'd2;
     axi_write(6'h00, 32'h0001_a14d); // mode=1080p30, HDMI, cfg commit + mode pulse
     wait (dut.cfg_pending);
+    mode_busy = 1'b1;
+    mode_debug_state = 3'd3;
     if (mode_request !== 2'd2 || mode_config_ready !== 1'b0 ||
         dut.active_output_width !== 11'd1280 || dut.active_output_height !== 11'd720)
       $fatal(1, "TEST_FAIL: VIC34 request did not wait on the current frame");
@@ -167,7 +220,10 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
     // Mode 3 is rejected when the 1080p60 profile is disabled. With the
     // profile enabled, the same VIC16 request commits only while pixel reset is held.
     if (!TEST_ENABLE_1080P60) begin
+      mode_busy = 1'b0;
+      mode_debug_state = 3'd2;
       axi_write(6'h00, 32'h0001_e14d);
+      wait (dut.cfg_pending);
       wait (!dut.cfg_pending);
       mode_error = 1'b1;
       mode_pixel_reset_hold = 1'b1;
@@ -183,9 +239,12 @@ module tb_video_pipeline_output_mode #(parameter bit TEST_ENABLE_1080P60 = 1'b0)
       if (!readback[4] || mode_config_ready !== 1'b0 || dut.active_enable !== 1'b0)
         $fatal(1, "TEST_FAIL: disabled 1080p60 request was accepted or not reported");
     end else begin
-      mode_busy = 1'b1;
+      mode_busy = 1'b0;
+      mode_debug_state = 3'd2;
       axi_write(6'h00, 32'h0001_e14d); // VIC16 1080p60 request
       wait (dut.cfg_pending);
+      mode_busy = 1'b1;
+      mode_debug_state = 3'd3;
       @(posedge clk); #1;
       if (mode_request !== 2'd3 || mode_config_ready !== 1'b0 ||
           dut.invalid_profile_request !== 1'b0 ||

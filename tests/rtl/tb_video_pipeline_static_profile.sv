@@ -152,6 +152,14 @@ module tb_video_pipeline_static_profile;
     end
   endtask
 
+  task automatic wait_config_done;
+    begin
+      wait (dut.cfg_pending === 1'b1);
+      wait (dut.cfg_pending === 1'b0);
+      repeat (2) @(posedge aclk);
+    end
+  endtask
+
   initial begin
     repeat (4) @(posedge aclk);
     @(negedge aclk);
@@ -191,7 +199,7 @@ module tb_video_pipeline_static_profile;
     axi_write(6'h28, 32'd1); // x步长为1、余数为0
     axi_write(6'h2c, 32'd1); // y步长为1、余数为0
     axi_write(6'h00, CTRL_VDMA_XRGB_COMMIT);
-    repeat (3) @(posedge aclk);
+    wait_config_done();
 
     // A restarted VDMA may first present the tail of its current frame.
     // Drain those beats until the next SOF without exposing them to video-out
@@ -264,7 +272,7 @@ module tb_video_pipeline_static_profile;
         m_axis_video_tvalid !== 1'b0)
       $fatal(1, "中止后未清除busy或保持直通输入：%08x", status_word);
     axi_write(6'h00, CTRL_VDMA_XRGB_COMMIT);
-    repeat (3) @(posedge aclk);
+    wait_config_done();
     axi_read(6'h10, status_word);
     if (status_word[4] !== 1'b0 || status_word[2] !== 1'b0 ||
         status_word[1] !== 1'b0 || status_word[0] !== 1'b1 ||
@@ -316,7 +324,7 @@ module tb_video_pipeline_static_profile;
 
     // 请求已裁剪的BRAM源必须安全失败并设置bit4。
     axi_write(6'h00, 32'h0000_0141); // 使能、固定XRGB并提交，源选择为BRAM
-    repeat (3) @(posedge aclk);
+    wait_config_done();
     axi_read(6'h18, readback);
     if (readback[4] !== 1'b1)
       $fatal(1, "禁用源请求未设置ERROR_FLAGS[4]：%08x", readback);
@@ -343,7 +351,7 @@ module tb_video_pipeline_static_profile;
 
     // 固定格式不匹配时安全拒绝，不重新解释像素。
     axi_write(6'h00, 32'h0000_0165); // 使能VDMA并配置BGRX8888后提交
-    repeat (3) @(posedge aclk);
+    wait_config_done();
     axi_read(6'h18, readback);
     if (readback[4] !== 1'b1)
       $fatal(1, "固定格式不匹配未设置ERROR_FLAGS[4]：%08x", readback);
@@ -364,12 +372,30 @@ module tb_video_pipeline_static_profile;
     axi_write(6'h28, 32'd1);
     axi_write(6'h2c, 32'd1);
     axi_write(6'h00, CTRL_VDMA_XRGB_COMMIT);
-    repeat (3) @(posedge aclk);
+    wait_config_done();
     axi_read(6'h18, readback);
     if (readback[4] !== 1'b1)
       $fatal(1, "超出输入宽度上限未设置ERROR_FLAGS[4]：%08x", readback);
     if (m_axis_video_tvalid !== 1'b0)
       $fatal(1, "超出输入宽度上限的几何未安全拒绝");
+
+    // 1500 + 600 = 2100 exceeds the 640-pixel output. An 11-bit
+    // intermediate would wrap this sum to 52 and incorrectly accept it.
+    axi_write(6'h00, CTRL_VDMA_XRGB_CLEAR);
+    axi_write(6'h04, 32'h00a0_00f0); // source 240x160
+    axi_write(6'h08, 32'd480);
+    axi_write(6'h1c, 32'h00a0_00c8); // active 200x160
+    axi_write(6'h20, 32'h0000_077c); // x offset 1900
+    axi_write(6'h24, 32'd0);
+    axi_write(6'h28, 32'h0028_0001); // x step=1, remainder=40
+    axi_write(6'h2c, 32'd1); // y step=1, remainder=0
+    axi_write(6'h00, CTRL_VDMA_XRGB_COMMIT);
+    wait_config_done();
+    axi_read(6'h18, readback);
+    if (!readback[4] || !dut.invalid_profile_request ||
+        dut.active_enable !== 1'b0 || dut.active_x_offset !== 11'd0 ||
+        dut.active_output_width !== 11'd640)
+      $fatal(1, "12-bit window-end check did not reject wrapped x geometry: flags=%08x", readback);
 
     $display("TEST_PASS: tb_video_pipeline_static_profile");
     $finish;

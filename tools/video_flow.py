@@ -659,6 +659,43 @@ def run_stage(name: str, command: list[str], vivado: Path,
     return True
 
 
+def restore_sim_bench_results(vivado: Path, destination: Path) -> None:
+    """Seed a new FPGAFlow run with independently verified RTL bench results."""
+    project_output = os.environ.get("FPGA_FLOW_PROJECT_OUTPUT_DIR")
+    if not project_output:
+        return
+    runs = Path(project_output) / "runs"
+    source_roots = [
+        path / "work/tests" for path in sorted(runs.iterdir(), reverse=True)[:12]
+        if (path / "work/tests").is_dir() and path / "work/tests" != destination
+    ] if runs.is_dir() else []
+    if not source_roots:
+        return
+
+    from run_video_tests import _fingerprint, _resume_hit, _vivado_version, load_manifest
+
+    version = _vivado_version(vivado.parent)
+    reused = 0
+    for bench in load_manifest():
+        relative = Path(bench.output_log).relative_to("build/fpga-flow/tests").parent
+        output = destination / relative
+        fingerprint = _fingerprint(bench, vivado.parent, version)
+        if _resume_hit(bench, output, fingerprint):
+            continue
+        for source_root in source_roots:
+            source = source_root / relative
+            if not _resume_hit(bench, source, fingerprint):
+                continue
+            output.mkdir(parents=True, exist_ok=True)
+            for name in ("run.log", *bench.artifacts, "bench.json"):
+                (output / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source / name, output / name)
+            reused += 1
+            break
+    if reused:
+        print(f"VIDEO_SIM_RESTORED_BENCHES={reused}", flush=True)
+
+
 def command_sim(_: argparse.Namespace) -> None:
     vivado = resolve_vivado(None)
     version = vivado_version(vivado)
@@ -667,6 +704,7 @@ def command_sim(_: argparse.Namespace) -> None:
     env["VIVADO_BIN"] = str(vivado.parent)
     env["PYTHON_BIN"] = sys.executable
     inputs = input_manifest("sim")
+    restore_sim_bench_results(vivado, output_root() / "tests")
     # Release regression uses the standalone xelab -a -R runner by default.
     run_stage(
         "sim", [str(script)], vivado, inputs, tool_version=version,

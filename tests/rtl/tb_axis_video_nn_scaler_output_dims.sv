@@ -153,7 +153,27 @@ module tb_axis_video_nn_scaler_output_dims;
     if (!error_flags[0] || frame_count != 2 || busy || m_valid)
       $fatal(1, "TEST_FAIL: output width above 1920 was not rejected safely");
 
-    $display("TEST_PASS: tb_axis_video_nn_scaler_output_dims width=1280 height=1080 invalid=1921");
+    // 1500 + 600 exceeds 1920; a narrow 11-bit sum would wrap to 52.
+    @(negedge clk);
+    cfg_width = 16'd1;
+    cfg_height = 16'd1;
+    cfg_output_width = 11'd1920;
+    cfg_output_height = 11'd1;
+    cfg_active_width = 11'd600;
+    cfg_active_height = 11'd1;
+    cfg_x_offset = 11'd1500;
+    cfg_y_offset = 11'd0;
+    cfg_source_x_origin = 11'd0;
+    cfg_source_y_origin = 11'd0;
+    cfg_x_step = 11'd0;
+    cfg_x_rem = 11'd1;
+    cfg_y_step = 11'd1;
+    cfg_y_rem = 11'd0;
+    @(posedge clk); #1;
+    if (dut.cfg_invalid_geometry !== 1'b1)
+      $fatal(1, "TEST_FAIL: 12-bit horizontal window-end overflow was accepted");
+
+    $display("TEST_PASS: tb_axis_video_nn_scaler_output_dims width=1280 height=1080 invalid=1921 overflow=1");
     $finish;
   end
 endmodule
