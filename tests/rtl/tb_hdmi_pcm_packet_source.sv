@@ -34,6 +34,10 @@ module tb_hdmi_pcm_packet_source;
   logic [3:0] mask_seen;
   logic seen_zero;
   logic accepted;
+  logic packet_stalled=0;
+  logic [23:0] stalled_packet_header;
+  logic [55:0] stalled_packet_sub0, stalled_packet_sub1;
+  logic [55:0] stalled_packet_sub2, stalled_packet_sub3;
 
   always #5 pixel_clk=~pixel_clk;
   always #1 audio_pcm_clk=~audio_pcm_clk;
@@ -103,11 +107,36 @@ module tb_hdmi_pcm_packet_source;
 
   always_ff @(posedge pixel_clk or negedge resetn) begin
     if (!resetn) packet_active <= 1'b0;
-    else packet_active <= packet_valid || static_disabled_valid;
+    else packet_active <= (packet_valid && packet_ready) ||
+                          (static_disabled_valid && packet_ready);
   end
 
   always @(posedge pixel_clk) begin
-    if (resetn) begin
+    if (!resetn) begin
+      packet_stalled = 1'b0;
+    end else begin
+      if (packet_stalled) begin
+        if (packet_cancel_link ||
+            (packet_cancel && (stalled_packet_header[7:0] != 8'h82))) begin
+          packet_stalled = 1'b0;
+        end else if (!packet_valid || packet_header !== stalled_packet_header ||
+                     packet_sub0 !== stalled_packet_sub0 ||
+                     packet_sub1 !== stalled_packet_sub1 ||
+                     packet_sub2 !== stalled_packet_sub2 ||
+                     packet_sub3 !== stalled_packet_sub3) begin
+          $fatal(1,"packet payload/valid changed while assembler backpressure held the staged offer");
+        end
+      end
+      if (packet_valid && !packet_ready) begin
+        packet_stalled = 1'b1;
+        stalled_packet_header = packet_header;
+        stalled_packet_sub0 = packet_sub0;
+        stalled_packet_sub1 = packet_sub1;
+        stalled_packet_sub2 = packet_sub2;
+        stalled_packet_sub3 = packet_sub3;
+      end else if (packet_valid && packet_ready) begin
+        packet_stalled = 1'b0;
+      end
       if (line_prepare) line_count = line_count + 1;
       if (packet_valid && packet_ready && packet_header[7:0] == 8'h01) begin
         if (acr_cadence_check && last_acr_line >= 0 && (line_count-last_acr_line) != 80)

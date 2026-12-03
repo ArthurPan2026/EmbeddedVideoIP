@@ -274,6 +274,9 @@ module hdmi_line_slot_profile_case #(
   always @(posedge pixel_clk) begin
     if (aresetn && !done) begin
       #1;
+      if (!dut.profile_geometry_changed && dut.profile_h_total_last_q !==
+          (H_TOTAL_PROFILE - 12'd1))
+        $fatal(1,"profile %0d cached line-wrap coordinate mismatch",PROFILE_ID);
       if (line_index>=4'd1 && dut.x_count==H_ACTIVE_PROFILE-12'd20 && !line_prepare)
         $fatal(1,"profile %0d line_prepare坐标错误",PROFILE_ID);
 
@@ -404,6 +407,8 @@ module hdmi_line_slot_edge_probe #(
       wait (phase_active_view && phase_count_view==6'd0);
       if (dut.phase_start_x !== H_SYNC_START+7'd11)
         $fatal(1,"恢复有效profile后phase_start_x错误");
+      if (dut.profile_h_total_last_q !== (EXTERNAL_TOTAL-7'd1))
+        $fatal(1,"恢复有效profile后line-wrap阈值错误");
       done=1'b1;
     end
   end
