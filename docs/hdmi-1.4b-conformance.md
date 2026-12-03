@@ -23,4 +23,4 @@
 
 ## 验证记录
 
-RTL/XSim 覆盖视频、packet、FIFO、采样节奏、复位和模式事务。实板结果记录器件、profile、工具、测量方法和输入产物哈希。当前 dev.6 的实现与 GBA 采集结果见[2026-11-24 验证记录](validation-2026-11-24.md)。
+RTL/XSim 覆盖视频、packet、FIFO、采样节奏、复位和模式事务。实板结果记录器件、profile、工具、测量方法和输入产物哈希。dev.28 的 HDMI 1.4b 实现与 GBA 采集结果见[2026-12-03 验证记录](validation-2026-12-03-dev28.md)。

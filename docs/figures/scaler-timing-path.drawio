@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net" agent="fpga-flow" version="24.7.17" type="device">
+  <diagram id="scaler-timing-path" name="Scaler 时序路径">
+    <mxGraphModel dx="1700" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="780" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="background" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1700" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="Scaler 水平读路径：配置寄存、活动窗口与同步 BRAM" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=24;fontStyle=1;fontColor=#203040;" vertex="1" parent="1">
+          <mxGeometry x="70" y="45" width="1560" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="control-label" value="控制与预计算" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=17;fontStyle=1;fontColor=#8a6412;" vertex="1" parent="1">
+          <mxGeometry x="75" y="112" width="250" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="cfg" value="AXI-Lite / profile&#xA;active width, x_offset&#xA;X-DDA: x_step / x_rem" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#b38700;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="70" y="150" width="290" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="preload" value="等待 SOF / 丢弃态&#xA;output_x_last &lt;= cfg_output_width − 1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#b38700;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="400" y="150" width="340" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="thresholds" value="有效 SOF：寄存 X-DDA&#xA;step+1 / error threshold&#xA;carry low/high thresholds&#xA;line_read_* 在 read_issue 更新" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#b38700;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="770" y="150" width="360" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-state" value="逐输出行窗口&#xA;selected_line_valid 初始化 active_x_window&#xA;x_offset−1 左填充后打开；握手递减 remaining" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce8d5;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="150" width="400" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cfg" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b38700;strokeWidth=2;" edge="1" parent="1" source="cfg" target="preload">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-label" value="视频像素数据路径" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=17;fontStyle=1;fontColor=#355c78;" vertex="1" parent="1">
+          <mxGeometry x="75" y="295" width="250" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="axis-in" value="AXI4-Stream 输入&#xA;RGB888 / SOF / EOL&#xA;TVALID / TREADY" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="55" y="350" width="210" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="row-check" value="帧同步与行校验&#xA;有效 SOF 重同步&#xA;坏行隔离 / TLAST 检查" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="295" y="350" width="220" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="banks" value="双行 BRAM Bank&#xA;每个 bank 保存一条完整行&#xA;line_y 标签 + valid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#4e7a50;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="545" y="350" width="220" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="select-bank" value="源行选择&#xA;line_y = source_y&#xA;选择匹配且有效的 bank" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#4e7a50;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="795" y="350" width="220" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="bram-read" value="同步 BRAM 读取&#xA;地址 source_x；EN 由活动窗口控制&#xA;一拍后 read_data / valid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#4e7a50;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="350" width="220" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="axis-out" value="AXI4-Stream 输出&#xA;像素与 SOF / EOL&#xA;活动区外输出黑边" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1295" y="350" width="340" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="e-in-check" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="axis-in" target="row-check">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-check-bank" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="row-check" target="banks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-bank-select" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="banks" target="select-bank">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-select-read" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="select-bank" target="bram-read">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-read-out" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="bram-read" target="axis-out">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-carry-read" value="carry / source_x" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#704214;" edge="1" parent="1" source="thresholds" target="bram-read">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-window-out" value="active_x / count" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#704214;" edge="1" parent="1" source="runtime-state" target="axis-out">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="TVALID=1 且 TREADY=0 时，当前像素与 SOF/EOL 稳定，emit_x 和活动窗口计数冻结；已返回的 BRAM 数据不弹出。读缓存为空时仍可先发起当前像素的预取。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f3f7f9;strokeColor=#8ba0ad;strokeWidth=1.5;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;align=left;spacingLeft=18;" vertex="1" parent="1">
+          <mxGeometry x="70" y="555" width="1560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-data" value="实线：像素数据与行缓存读取" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#466d88;" vertex="1" parent="1">
+          <mxGeometry x="100" y="705" width="430" height="35" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-control" value="虚线：帧级预计算结果与逐像素控制" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#b36b2c;" vertex="1" parent="1">
+          <mxGeometry x="560" y="705" width="550" height="35" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

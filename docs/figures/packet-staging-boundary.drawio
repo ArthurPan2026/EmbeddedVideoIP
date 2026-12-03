@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net" agent="fpga-flow" version="24.7.17" type="device">
+  <diagram id="packet-staging-boundary" name="HDMI 包调度暂存">
+    <mxGraphModel dx="1700" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="780" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="background" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1700" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="HDMI 包调度路径：行时隙 lookahead 与单项暂存边界" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=24;fontStyle=1;fontColor=#203040;" vertex="1" parent="1">
+          <mxGeometry x="70" y="45" width="1560" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ctrl-label" value="pixel_clk 调度控制" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=17;fontStyle=1;fontColor=#8a6412;" vertex="1" parent="1">
+          <mxGeometry x="75" y="112" width="280" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="counter" value="h_count / h_total&#xA;VIC 与活动区尺寸" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#b38700;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="80" y="150" width="270" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="lookahead" value="prepare_x = h_active_size − 20&#xA;prepare_x_previous = h_active_size − 21" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#b38700;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="430" y="150" width="340" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="line-prepare" value="line_prepare_q&#xA;在 prepare_x_previous 计数点寄存&#xA;本行包调度 token" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce8d5;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=16;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="810" y="150" width="330" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="launch" value="packet_launch&#xA;line_prepare · HDMI active · packet_ready&#xA;offer 空且存在候选请求" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce8d5;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="150" width="410" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="e-counter-lookahead" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b38700;strokeWidth=2;" edge="1" parent="1" source="counter" target="lookahead">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-lookahead-register" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b38700;strokeWidth=2;" edge="1" parent="1" source="lookahead" target="line-prepare">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-register-launch" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#b36b2c;strokeWidth=2;" edge="1" parent="1" source="line-prepare" target="launch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="data-label" value="PCM 与 InfoFrame 候选负载" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=17;fontStyle=1;fontColor=#355c78;" vertex="1" parent="1">
+          <mxGeometry x="75" y="295" width="360" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="pcm" value="PCM 异步 FIFO&#xA;48-bit 左右声道样本&#xA;audio_pcm_clk → pixel_clk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#4e7a50;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="70" y="350" width="205" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="metadata" value="静态候选包&#xA;ACR / AVI / Audio InfoFrame" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#4e7a50;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="305" y="350" width="215" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="select" value="包类型优先级选择&#xA;ACR &gt; AVI &gt; Audio InfoFrame &gt; PCM sample&#xA;锁存 select_*_q" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="550" y="350" width="210" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="candidate" value="候选负载&#xA;header + 4 个 subpacket&#xA;由优先级选择器生成" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="790" y="350" width="220" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="offer-register" value="单项 packet_offer 暂存&#xA;packet_header_q&#xA;packet_sub0_q … packet_sub3_q" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce8d5;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="350" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="assembler" value="packet_assembler&#xA;header / payload / BCH" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="350" width="190" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="symbol" value="TERC4 数据岛符号&#xA;TMDS 模式选择与输出" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#466d88;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#263238;" vertex="1" parent="1">
+          <mxGeometry x="1550" y="350" width="130" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="e-pcm-select" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#4e7a50;strokeWidth=2;" edge="1" parent="1" source="pcm" target="select">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="285" y="525" />
+              <mxPoint x="535" y="525" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-meta-select" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#4e7a50;strokeWidth=2;" edge="1" parent="1" source="metadata" target="select">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-select-candidate" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="select" target="candidate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-candidate-offer" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="candidate" target="offer-register">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-offer-assembler" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="offer-register" target="assembler">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-assembler-symbol" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#466d88;strokeWidth=2;" edge="1" parent="1" source="assembler" target="symbol">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-line-prepare-select" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#704214;" edge="1" parent="1" source="line-prepare" target="launch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-launch-register" value="launch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;strokeColor=#b36b2c;strokeWidth=2;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#704214;" edge="1" parent="1" source="launch" target="offer-register">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="offer 等待时 header/subpacket 稳定；PCM FIFO 只在 sample packet handshake 时 pop。&#xA;ACR cadence 按 line_prepare 累积；ACR 握手清除 acr_due。&#xA;packet_cancel_link / 复位清除待发包；音频关闭时 packet_cancel 只取消非 ACR offer。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f3f7f9;strokeColor=#8ba0ad;strokeWidth=1.5;fontFamily=Microsoft YaHei;fontSize=15;fontColor=#263238;align=left;spacingLeft=18;" vertex="1" parent="1">
+          <mxGeometry x="70" y="570" width="1610" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="实线：候选数据与封包；虚线：行时隙、launch 与握手控制" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontFamily=Microsoft YaHei;fontSize=14;fontColor=#59636e;" vertex="1" parent="1">
+          <mxGeometry x="80" y="700" width="900" height="35" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

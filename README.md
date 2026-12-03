@@ -1,6 +1,6 @@
 # EmbeddedVideoIP
 
-EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-7000 PS C 库。它提供视频源适配、最近邻缩放、四模式时序、PCM 音频封包和 TMDS 发送。当前源码与消费包版本为 `0.3.0-dev.18`，Vivado IP 的 `coreRevision` 为 `19`。
+EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-7000 PS C 库。它提供视频源适配、最近邻缩放、四模式时序、PCM 音频封包和 TMDS 发送。当前源码与消费包版本为 `0.3.0-dev.28`，Vivado IP 的 `coreRevision` 为 `29`。
 
 ## 架构总览
 
@@ -12,9 +12,17 @@ EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-70
 
 图 2 输入帧校验、双行缓存、同步 BRAM 读取和旁路输出路径。
 
+![Scaler 水平读路径与输出窗口](docs/figures/scaler-timing-path.svg)
+
+图 3 SOF 参数装载、X-DDA 读地址状态、逐行活动窗口与 AXI 背压之间的关系。
+
 ![HDMI 编码和数据岛调度](docs/figures/packet-pipeline.svg)
 
-图 3 视频编码与音频封包在行时隙调度下合成为 TMDS 符号，再由四通道串行器输出。完整时钟路径见[时钟与复位图](docs/figures/clock-domains.svg)。
+图 4 视频编码与音频封包在行时隙调度下合成为 TMDS 符号，再由四通道串行器输出。完整时钟路径见[时钟与复位图](docs/figures/clock-domains.svg)。
+
+![HDMI 行时隙 lookahead 与 packet 暂存](docs/figures/packet-staging-boundary.svg)
+
+图 5 `line_prepare_q` 前移与单项 `packet_offer` 暂存、握手和取消边界。
 
 ## 功能与接口
 
@@ -27,7 +35,7 @@ EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-70
 | 输出接口 | 三路 TMDS 数据差分对与一路时钟差分对 |
 | 软件库 | 平台中立 C API 与 Zynq-7000 适配 |
 
-1080p60 使用 148.5 MHz 像素时钟和 742.5 MHz 串行时钟，在 XC7Z020-1 上运行。实现报告单列 OSERDESE2 pulse-width 例外。dev.18 的 XSim、主机测试、包身份和 GBA 实板结果见[2026-12-02 验证记录](docs/validation-2026-12-02-dev18.md)。
+1080p60 使用 148.5 MHz 像素时钟和 742.5 MHz 串行时钟，在 XC7Z020-1 上运行。实现报告单列 OSERDESE2 pulse-width 例外。dev.28 的 XSim、主机测试、包身份和 GBA 实板结果见[2026-12-03 验证记录](docs/validation-2026-12-03-dev28.md)。
 
 ## 集成到工程
 
@@ -36,11 +44,11 @@ EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-70
 3. 按[快速开始](docs/ip-package-quickstart.md) 连接系统时钟、复位、AXI-Lite、视频、PCM 和 TMDS。
 4. Zynq 应用使用同版本的 PS ZIP，配置 `Video/Lib/Inc` 和平台适配目录。
 
-dev.18 的生产包 SHA-256、canonical 源码哈希与 GBA 导入目录树摘要见[交付验证记录](docs/validation-2026-12-02-dev18.md)。GitHub 已发布版本以 Releases 页面为准。
+dev.28 的生产包 SHA-256、canonical 源码哈希与 GBA 导入目录树摘要见[交付验证记录](docs/validation-2026-12-03-dev28.md)。GitHub Releases 页面列出已发布版本。
 
 ## 源码开发与发布产物
 
-使用 Vivado 2025.2.1 和 FPGAFlow 0.3.0。
+使用 Vivado 2025.2.1 和 FPGAFlow 0.3.1。
 
 ```sh
 git clone https://github.com/ArthurPan2026/EmbeddedVideoIP.git
@@ -55,7 +63,7 @@ canonical RTL 位于 `ip/video_pipeline_1_0/`。打包阶段生成 IP 并比较�
 
 - [接口与四模式参数](docs/composite-ip-api.md)、[寄存器表](docs/register-map.md)。
 - [HDMI 1.4b 实现与测试映射](docs/hdmi-1.4b-conformance.md)。
-- [验证方法](docs/validation.md)、[2026-12-02 dev.18 源码与产物记录](docs/validation-2026-12-02-dev18.md)、[2026-11-25 历史交付记录](docs/validation-2026-11-25.md)。
+- [验证方法](docs/validation.md)、[2026-12-03 dev.28 源码与产物记录](docs/validation-2026-12-03-dev28.md)、[2026-12-02 dev.18 历史记录](docs/validation-2026-12-02-dev18.md)、[2026-11-25 历史交付记录](docs/validation-2026-11-25.md)。
 
 RTL/XSim 结果按测试台记录。消费工程实板结果按器件、时钟配置、图像采集、音频采集和人工观察分别归档。
 
