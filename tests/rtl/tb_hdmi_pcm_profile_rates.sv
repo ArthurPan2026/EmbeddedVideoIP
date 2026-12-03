@@ -185,19 +185,19 @@ module tb_hdmi_pcm_profile_rates;
       case(profile)
         0: begin
           if (header48[15:8]!==8'h01 || header48[23:16]!==8'h0A ||
-              sub48_0[23:16]!==8'h0F || sub48_0[15:8]!==8'h01 || sub48_0[7:0]!==8'h61)
+              sub48_0[23:16]!==8'h00 || sub48_0[15:8]!==8'h01 || sub48_0[7:0]!==8'h70)
             $fatal(1,"%s 48 kHz Audio InfoFrame mismatch",label);
           info_count48=info_count48+1;
         end
         1: begin
           if (header96[15:8]!==8'h01 || header96[23:16]!==8'h0A ||
-              sub96_0[23:16]!==8'h17 || sub96_0[15:8]!==8'h01 || sub96_0[7:0]!==8'h59)
+              sub96_0[23:16]!==8'h00 || sub96_0[15:8]!==8'h01 || sub96_0[7:0]!==8'h70)
             $fatal(1,"%s 96 kHz Audio InfoFrame mismatch",label);
           info_count96=info_count96+1;
         end
         default: begin
           if (header192[15:8]!==8'h01 || header192[23:16]!==8'h0A ||
-              sub192_0[23:16]!==8'h1F || sub192_0[15:8]!==8'h01 || sub192_0[7:0]!==8'h51)
+              sub192_0[23:16]!==8'h00 || sub192_0[15:8]!==8'h01 || sub192_0[7:0]!==8'h70)
             $fatal(1,"%s 192 kHz Audio InfoFrame mismatch",label);
           info_count192=info_count192+1;
         end

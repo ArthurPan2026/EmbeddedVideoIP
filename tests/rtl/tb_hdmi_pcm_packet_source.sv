@@ -147,8 +147,8 @@ module tb_hdmi_pcm_packet_source;
       end
       if (packet_valid && packet_ready && packet_header[7:0] == 8'h84) begin
         if (packet_header[15:8] !== 8'h01 || packet_header[23:16] !== 8'h0A ||
-            packet_sub0[15:8] !== 8'h01 || packet_sub0[23:16] !== 8'h0F ||
-            packet_sub0[7:0] !== 8'h61)
+            packet_sub0[15:8] !== 8'h01 || packet_sub0[23:16] !== 8'h00 ||
+            packet_sub0[7:0] !== 8'h70)
           $fatal(1,"48 kHz 24-bit Audio InfoFrame fields/checksum mismatch");
         infoframe_count = infoframe_count + 1;
       end

@@ -80,7 +80,7 @@ module tb_hdmi_audio_packets;
       check(sum === 8'h00, {label, " Audio InfoFrame checksum sum is nonzero"});
       check(p0[7:0] === expected_checksum, {label, " checksum byte mismatch"});
       check(p0[15:8] === 8'h01, {label, " channel count is not two"});
-      check(p0[23:16] === expected_pb2, {label, " Fs/SS fields mismatch"});
+      check(p0[23:16] === expected_pb2, {label, " LPCM SF/SS fields must refer to stream header"});
       check(p0[31:24] === 8'h00 && p0[39:32] === 8'h00 && p0[47:40] === 8'h00,
             {label, " reserved Audio InfoFrame bytes must be zero"});
       check(p1 === 56'd0 && p2 === 56'd0 && p3 === 56'd0,
@@ -110,11 +110,11 @@ module tb_hdmi_audio_packets;
     #1;
 
     check_infoframe(info48_header, info48_sub[0], info48_sub[1], info48_sub[2], info48_sub[3],
-                    8'h61, 8'h0F, "48 kHz");
+                    8'h70, 8'h00, "48 kHz");
     check_infoframe(info96_header, info96_sub[0], info96_sub[1], info96_sub[2], info96_sub[3],
-                    8'h59, 8'h17, "96 kHz");
+                    8'h70, 8'h00, "96 kHz");
     check_infoframe(info192_header, info192_sub[0], info192_sub[1], info192_sub[2], info192_sub[3],
-                    8'h51, 8'h1F, "192 kHz");
+                    8'h70, 8'h00, "192 kHz");
 
     check(sample48_header === 24'h400F02, "24-bit sample header/B-block-start mismatch");
     check(sample48_sub[0][23:0] === 24'h800000, "negative full-scale left sample mapping mismatch");

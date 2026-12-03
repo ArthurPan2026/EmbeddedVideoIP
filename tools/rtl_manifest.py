@@ -15,6 +15,7 @@ import tomllib
 
 
 SCHEMA_VERSION = 1
+SUPPORTED_PROJECT_SCHEMA_VERSIONS = {1, 2}
 DEFAULT_SUCCESS_MARKERS = ("TEST_PASS:",)
 _ALLOWED_SUFFIXES = {".sv", ".v", ".vhd", ".vhdl"}
 
@@ -84,7 +85,7 @@ def load_rtl_manifest(root: Path) -> tuple[RTLBench, ...]:
             raw: Any = tomllib.load(stream)
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise RTLManifestError(f"cannot read {manifest_path}: {exc}") from exc
-    if raw.get("schema_version") != SCHEMA_VERSION:
+    if raw.get("schema_version") not in SUPPORTED_PROJECT_SCHEMA_VERSIONS:
         raise RTLManifestError(
             f"unsupported RTL manifest schema in {manifest_path}: "
             f"{raw.get('schema_version')!r}"
