@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
+SIM_BENCH_CACHE_HISTORY_LIMIT = 128
 try:
     from tools.rtl_manifest import manifest_output_paths, manifest_source_paths
 except ModuleNotFoundError:  # direct script/import compatibility
@@ -666,7 +667,7 @@ def restore_sim_bench_results(vivado: Path, destination: Path) -> None:
         return
     runs = Path(project_output) / "runs"
     source_roots = [
-        path / "work/tests" for path in sorted(runs.iterdir(), reverse=True)[:12]
+        path / "work/tests" for path in sorted(runs.iterdir(), reverse=True)[:SIM_BENCH_CACHE_HISTORY_LIMIT]
         if (path / "work/tests").is_dir() and path / "work/tests" != destination
     ] if runs.is_dir() else []
     if not source_roots:

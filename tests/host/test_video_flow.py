@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,7 @@ from unittest.mock import Mock, patch
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 import video_flow
-from rtl_manifest import load_rtl_manifest
+from rtl_manifest import RTLBench, load_rtl_manifest
 
 UTILIZATION_FIXTURE = """\
 | Slice LUTs*                | 100 |     0 |          0 | 53200 | 0.19 |
@@ -261,6 +263,55 @@ class VideoFlowProfileTests(unittest.TestCase):
                 set(manifest["stages"]),
                 {"synth:generic", "synth:vdma_scaler_lutram", "synth:vdma_scaler_bram", "synth:passthrough"},
             )
+
+    def test_sim_restores_exact_success_beyond_the_recent_run_window(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project_output = Path(directory)
+            runs = project_output / "runs"
+            for index in range(100, 120):
+                (runs / f"run-{index:03d}").mkdir(parents=True)
+
+            old_run_tests = runs / "run-001/work/tests"
+            old_bench = old_run_tests / "rtl/tb_fixture"
+            old_bench.mkdir(parents=True)
+            (old_bench / "run.log").write_text("TEST_PASS: restored\n", encoding="utf-8")
+            (old_bench / "tone.wav").write_bytes(b"fixture tone")
+            fingerprint = "fixture-fingerprint"
+            output_hashes = {
+                "run.log": hashlib.sha256((old_bench / "run.log").read_bytes()).hexdigest(),
+                "tone.wav": hashlib.sha256((old_bench / "tone.wav").read_bytes()).hexdigest(),
+            }
+            (old_bench / "bench.json").write_text(json.dumps({
+                "status": "passed",
+                "fingerprint": fingerprint,
+                "output_hashes": output_hashes,
+            }), encoding="utf-8")
+
+            bench = RTLBench(
+                name="tb_fixture",
+                top="tb_fixture",
+                sources=("tests/rtl/tb_fixture.sv",),
+                defines=(),
+                success_markers=("TEST_PASS:",),
+                output_log="build/fpga-flow/tests/rtl/tb_fixture/run.log",
+                timeout_seconds=900,
+                parallel=True,
+                resources=(),
+                artifacts=("tone.wav",),
+            )
+            destination = runs / "run-current/work/tests"
+            with patch.dict(os.environ, {"FPGA_FLOW_PROJECT_OUTPUT_DIR": str(project_output)}):
+                with patch("run_video_tests.load_manifest", return_value=(bench,)), \
+                     patch("run_video_tests._fingerprint", return_value=fingerprint), \
+                     patch("run_video_tests._vivado_version", return_value="vivado-test"):
+                    video_flow.restore_sim_bench_results(Path("/fake/vivado/bin"), destination)
+
+            restored = destination / "rtl/tb_fixture"
+            self.assertEqual((restored / "run.log").read_text(encoding="utf-8"), "TEST_PASS: restored\n")
+            self.assertEqual((restored / "tone.wav").read_bytes(), b"fixture tone")
+            restored_state = json.loads((restored / "bench.json").read_text(encoding="utf-8"))
+            self.assertEqual(restored_state["status"], "passed")
+
 
 class CompositeResetPolarityTests(unittest.TestCase):
     def test_vsync_observation_does_not_disconnect_timing_interface(self):
