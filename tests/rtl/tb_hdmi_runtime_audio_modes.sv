@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
 module tb_hdmi_runtime_audio_modes;
   localparam logic [2:0] MODE_CONTROL = 3'd0;
+  localparam logic [2:0] MODE_DATA_PREAMBLE = 3'd3;
+  localparam logic [2:0] MODE_DATA_GUARD = 3'd5;
   localparam logic [2:0] MODE_DATA_PAYLOAD = 3'd6;
   localparam integer VIDEO_LOOKAHEAD_CYCLES = 10;
   localparam integer LINES_PER_MODE = 120;
@@ -26,10 +28,12 @@ module tb_hdmi_runtime_audio_modes;
   logic hsync_active, vsync_active;
   logic video_de, hsync, vsync;
   logic hdmi_mode_active;
-  logic line_prepare, packet_start;
+  logic line_prepare, second_slot_window, packet_start;
   logic [2:0] symbol_mode;
   logic packet_valid, packet_ready, packet_cancel, packet_cancel_link;
-  logic packet_cancel_sched, packet_loaded, packet_loaded_avi, packet_active, packet_done;
+  logic packet_cancel_sched, packet_cancel_assembler, packet_cancel_link_assembler;
+  logic packet_loaded, packet_loaded_avi, packet_active, packet_done;
+  logic packet_island_committed;
   logic [23:0] packet_header;
   logic [55:0] packet_sub0, packet_sub1, packet_sub2, packet_sub3;
   logic [8:0] packet_data;
@@ -210,7 +214,8 @@ module tb_hdmi_runtime_audio_modes;
     .pixel_clock_hz(pixel_clock_hz), .h_total(h_total), .video_vic(profile_vic(mode_profile)),
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
     .hdmi_mode_active(hdmi_mode_active), .vsync(vsync),
-    .line_prepare(line_prepare), .packet_active(packet_active),
+    .line_prepare(line_prepare), .second_slot_window(second_slot_window),
+    .packet_active(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(audio_pcm_tready), .hdmi_audio_enable(hdmi_audio_enable),
     .audio_mute(1'b0), .audio_gain_q15(17'd32768),
@@ -224,7 +229,8 @@ module tb_hdmi_runtime_audio_modes;
   hdmi_packet_assembler packet_assembler (
     .pixel_clk(pixel_clk), .resetn(resetn),
     .packet_valid(packet_valid), .packet_ready(packet_ready),
-    .packet_cancel(packet_cancel), .packet_cancel_link(packet_cancel_link),
+    .packet_cancel(packet_cancel_assembler),
+    .packet_cancel_link(packet_cancel_link_assembler),
     .packet_start(packet_start), .packet_loaded(packet_loaded),
     .packet_loaded_avi(packet_loaded_avi), .packet_header(packet_header),
     .packet_sub0(packet_sub0), .packet_sub1(packet_sub1),
@@ -234,6 +240,8 @@ module tb_hdmi_runtime_audio_modes;
 
   assign packet_cancel_sched = packet_cancel_link |
       (packet_cancel && !(packet_loaded_avi || (packet_valid && packet_header[7:0] == 8'h82)));
+  assign packet_cancel_assembler = packet_cancel && !packet_island_committed;
+  assign packet_cancel_link_assembler = packet_cancel_link && !packet_island_committed;
 
   hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(VIDEO_LOOKAHEAD_CYCLES), .H_COUNT_WIDTH(12)) slot_scheduler (
     .pixel_clk(pixel_clk), .aresetn(resetn),
@@ -244,7 +252,10 @@ module tb_hdmi_runtime_audio_modes;
     .video_de_lookahead(video_de), .video_de_delayed(de_history[9]),
     .hsync_delayed(hsync_history[9]), .packet_loaded(packet_loaded),
     .packet_offer(packet_valid), .packet_cancel(packet_cancel_sched),
-    .line_prepare(line_prepare), .symbol_mode(symbol_mode), .packet_start(packet_start)
+    .line_prepare(line_prepare),
+    .packet_prepare_second_window(second_slot_window),
+    .packet_island_committed(packet_island_committed),
+    .symbol_mode(symbol_mode), .packet_start(packet_start)
   );
 
   always @(posedge pixel_clk) begin
@@ -274,6 +285,36 @@ module tb_hdmi_runtime_audio_modes;
         completion_count[mode_profile] = completion_count[mode_profile] + 1;
       if (packet_active && symbol_mode == MODE_DATA_PAYLOAD && $isunknown(packet_data))
         $fatal(1, "unknown TMDS packet payload in profile %0d", mode_profile);
+    end
+  end
+
+
+  integer island_phase;
+  always @(negedge pixel_clk) begin
+    if (resetn && slot_scheduler.phase_active && slot_scheduler.timing_locked &&
+        !slot_scheduler.profile_geometry_changed && raster_x >= h_sync_start &&
+        raster_x < h_total) begin
+      if (slot_scheduler.phase_count >= 7'd44 &&
+          slot_scheduler.phase_count <= 7'd55 && symbol_mode !== MODE_CONTROL)
+        $fatal(1,"island gap lost Control: profile=%0d x=%0d phase=%0d mode=%0d",
+               mode_profile, raster_x, slot_scheduler.phase_count, symbol_mode);
+
+      if (packet_island_committed) begin
+        if (slot_scheduler.phase_count <= 7'd43)
+          island_phase = slot_scheduler.phase_count;
+        else
+          island_phase = slot_scheduler.phase_count - 7'd56;
+
+        if (island_phase < 8) begin
+          if (symbol_mode !== MODE_DATA_PREAMBLE)
+            $fatal(1,"committed data island lost its eight-character preamble");
+        end else if (island_phase < 10 || island_phase >= 42) begin
+          if (symbol_mode !== MODE_DATA_GUARD)
+            $fatal(1,"committed data island lost a two-character leading/trailing guard");
+        end else if (symbol_mode !== MODE_DATA_PAYLOAD) begin
+          $fatal(1,"committed data island payload is not exactly 32 characters");
+        end
+      end
     end
   end
 

@@ -6,7 +6,7 @@ module tb_hdmi_pcm_packet_source;
   localparam integer FIFO_DEPTH = 16;
 
   logic pixel_clk=0, audio_pcm_clk=0, resetn=0;
-  logic line_prepare=0, packet_active=0, packet_ready=1, hdmi_mode_active=1, vsync=0;
+  logic line_prepare=0, second_slot_window=0, packet_active=0, packet_ready=1, hdmi_mode_active=1, vsync=0;
   logic [31:0] pixel_clock_hz=PIXEL_CLOCK_HZ, h_total=H_TOTAL;
   logic [7:0] video_vic=8'd1;
   logic [47:0] audio_pcm_tdata=0;
@@ -48,7 +48,8 @@ module tb_hdmi_pcm_packet_source;
     .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .pixel_clock_hz(pixel_clock_hz), .h_total(h_total), .video_vic(video_vic),
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
-    .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .packet_active(packet_active),
+    .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .second_slot_window(second_slot_window),
+    .packet_active(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(audio_pcm_tready), .hdmi_audio_enable(hdmi_audio_enable),
     .audio_mute(audio_mute), .audio_gain_q15(audio_gain_q15),
@@ -64,7 +65,8 @@ module tb_hdmi_pcm_packet_source;
     .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .pixel_clock_hz(pixel_clock_hz), .h_total(h_total), .video_vic(video_vic),
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
-    .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .packet_active(packet_active),
+    .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .second_slot_window(line_prepare),
+    .packet_active(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(static_disabled_ready), .hdmi_audio_enable(hdmi_audio_enable),
     .audio_mute(audio_mute), .audio_gain_q15(audio_gain_q15),
@@ -78,6 +80,7 @@ module tb_hdmi_pcm_packet_source;
   always @(negedge pixel_clk) begin
     if (!resetn) begin
       line_prepare = 1'b0;
+      second_slot_window = 1'b0;
       vsync = 1'b0;
       line_phase = 0;
       generated_lines = 0;
@@ -85,11 +88,13 @@ module tb_hdmi_pcm_packet_source;
     end else begin
       if (line_phase == 0) begin
         line_prepare = 1'b1;
+        second_slot_window = 1'b0;
         vsync = ((generated_lines % 10) == 0);
         generated_lines = generated_lines + 1;
         line_phase = 1;
       end else begin
         line_prepare = 1'b0;
+        second_slot_window = (line_phase == 1);
         vsync = 1'b0;
         if (line_phase == H_TOTAL-1)
           line_phase = 0;
@@ -139,8 +144,9 @@ module tb_hdmi_pcm_packet_source;
       end
       if (line_prepare) line_count = line_count + 1;
       if (packet_valid && packet_ready && packet_header[7:0] == 8'h01) begin
-        if (acr_cadence_check && last_acr_line >= 0 && (line_count-last_acr_line) != 80)
-          $fatal(1,"48 kHz ACR cadence must be 80 lines in this accelerated profile, got %0d",
+        if (acr_cadence_check && last_acr_line >= 0 && acr_count > 1 &&
+            (line_count-last_acr_line) != 80)
+          $fatal(1,"steady-state 48 kHz ACR cadence must be 80 lines, got %0d",
                  line_count-last_acr_line);
         last_acr_line = line_count;
         acr_count = acr_count + 1;

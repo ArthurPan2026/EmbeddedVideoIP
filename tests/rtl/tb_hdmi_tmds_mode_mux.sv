@@ -64,7 +64,21 @@ module tb_hdmi_tmds_mode_mux;
 
     @(negedge pixel_clk); packet_data={1'b1,4'h3,4'hC}; hsync=0; vsync=1;
     wait_pipeline();
-    expect_symbols(10'b0110001110,10'b1010001110,10'b1011100010,"header位与子包位序");
+    expect_symbols(10'b0101100011,10'b1010001110,10'b1011100010,
+                   "数据岛第二个payload字符D3必须为1");
+
+    // An independent island starts a fresh D3 sequence at its first payload character.
+    @(negedge pixel_clk); symbol_mode=MODE_CONTROL;
+    wait_pipeline();
+    @(negedge pixel_clk); symbol_mode=MODE_DATA_PREAMBLE;
+    wait_pipeline();
+    @(negedge pixel_clk); symbol_mode=MODE_DATA_GUARD;
+    wait_pipeline();
+    @(negedge pixel_clk); symbol_mode=MODE_DATA_PAYLOAD;
+    packet_data={1'b0,4'h0,4'h1}; hsync=0; vsync=0;
+    wait_pipeline();
+    expect_symbols(10'b1010011100,10'b1001100011,10'b1010011100,
+                   "独立数据岛首字符D3必须复位为0");
 
     @(negedge pixel_clk); symbol_mode=MODE_VIDEO_PREAMBLE; hsync=1; vsync=1;
     wait_pipeline();

@@ -23,6 +23,7 @@ module tb_hdmi_line_slot_scheduler;
   integer control_run_length=0;
   logic extended_control_seen=0;
   integer cycles;
+  integer expected_phase;
   logic current_line_active, next_line_active;
 
   always #5 pixel_clk=~pixel_clk;
@@ -121,22 +122,31 @@ module tb_hdmi_line_slot_scheduler;
       end
       if (start_high) begin
         packet_starts=packet_starts+1;
-        if (dut_high.x_count!==H_SYNC_START+12+8+2-1)
-          $fatal(1,"数据包未在前保护带最后一拍启动");
+        if (dut_high.x_count!==H_SYNC_START+12+9 &&
+            dut_high.x_count!==H_SYNC_START+12+56+9)
+          $fatal(1,"数据包未在对应数据岛的前保护带最后一拍启动");
       end
       if (dut_high.timing_locked && hdmi_mode_active_high && (packet_loaded || packet_offer) && !delayed_de && !raw_de) begin
-        if (dut_high.x_count>=H_SYNC_START+12 && dut_high.x_count<H_SYNC_START+20 &&
-            mode_high!==MODE_DATA_PREAMBLE)
-          $fatal(1,"VBlank扫描行缺少数据岛前导");
-        if (dut_high.x_count>=H_SYNC_START+20 && dut_high.x_count<H_SYNC_START+22 &&
-            mode_high!==MODE_DATA_GUARD)
-          $fatal(1,"数据岛前保护带拍数错误");
-        if (dut_high.x_count>=H_SYNC_START+22 && dut_high.x_count<H_SYNC_START+54 &&
-            mode_high!==MODE_DATA_PAYLOAD)
-          $fatal(1,"数据岛未连续输出32拍负载");
-        if (dut_high.x_count>=H_SYNC_START+54 && dut_high.x_count<H_SYNC_START+56 &&
-            mode_high!==MODE_DATA_GUARD)
-          $fatal(1,"数据岛尾保护带拍数错误");
+        if ((dut_high.x_count>=H_SYNC_START+12 && dut_high.x_count<H_SYNC_START+56) ||
+            (dut_high.x_count>=H_SYNC_START+68 && dut_high.x_count<H_SYNC_START+112)) begin
+          if (dut_high.x_count < H_SYNC_START+56)
+            expected_phase=dut_high.x_count-(H_SYNC_START+12);
+          else
+            expected_phase=dut_high.x_count-(H_SYNC_START+68);
+          if (expected_phase<8) begin
+            if (mode_high!==MODE_DATA_PREAMBLE)
+              $fatal(1,"数据岛前导应为8个字符");
+          end else if (expected_phase<10 || expected_phase>=42) begin
+            if (mode_high!==MODE_DATA_GUARD)
+              $fatal(1,"数据岛前后保护带应各为2个字符");
+          end else if (mode_high!==MODE_DATA_PAYLOAD) begin
+            $fatal(1,"数据岛负载应为32个字符");
+          end
+        end else if (dut_high.x_count>=H_SYNC_START+56 &&
+                     dut_high.x_count<H_SYNC_START+68 &&
+                     mode_high!==MODE_CONTROL) begin
+          $fatal(1,"独立数据岛之间必须保留12个Control字符");
+        end
       end
     end
   end
@@ -171,11 +181,11 @@ module tb_hdmi_line_slot_scheduler;
 
     // Assert reset in the middle of an active data-island phase.
     prepare_events_before_reset=prepare_events;
-    wait (dut_high.phase_active && dut_high.phase_count==6'd13);
+    wait (dut_high.phase_active && dut_high.phase_count==7'd13);
     @(negedge pixel_clk); packet_loaded=0; aresetn=0; active_size=16'd1280;
     #1;
-    if (dut_high.phase_active !== 1'b0 || dut_high.phase_count !== 6'd0 ||
-        dut_low.phase_active !== 1'b0 || dut_low.phase_count !== 6'd0)
+    if (dut_high.phase_active !== 1'b0 || dut_high.phase_count !== 7'd0 ||
+        dut_low.phase_active !== 1'b0 || dut_low.phase_count !== 7'd0)
       $fatal(1,"异步复位未立即清除数据岛相位");
     repeat(2) @(posedge pixel_clk);
     @(negedge pixel_clk); aresetn=1;
@@ -281,7 +291,7 @@ module hdmi_line_slot_profile_case #(
         $fatal(1,"profile %0d line_prepare坐标错误",PROFILE_ID);
 
       if (TEST_PROFILE_UPDATE && update_issued && !geometry_reset_seen) begin
-        if (dut.phase_active !== 1'b0 || dut.phase_count !== 6'd0)
+        if (dut.phase_active !== 1'b0 || dut.phase_count !== 7'd0)
           $fatal(1,"profile %0d几何更新未清除当前数据岛相位",PROFILE_ID);
         if (dut.phase_start_x !== profile_sync_start+12'd11)
           $fatal(1,"profile %0d几何更新未预解码新phase_start_x",PROFILE_ID);
@@ -296,14 +306,19 @@ module hdmi_line_slot_profile_case #(
 
         expected_packet_start=1'b0;
         if (line_has_packet && packet_loaded && !packet_cancel &&
-            dut.x_count==phase_base+9)
+            ((dut.x_count==phase_base+9) ||
+             (dut.x_count==phase_base+56+9)))
           expected_packet_start=1'b1;
         if (packet_start !== expected_packet_start)
           $fatal(1,"profile %0d packet_start坐标或宽度错误：x=%0d",PROFILE_ID,test_x);
 
-        if (dut.x_count>=phase_base && dut.x_count<phase_base+44) begin
-          expected_phase=dut.x_count-phase_base;
-          if (!dut.phase_active || dut.phase_count!==6'(expected_phase))
+        if ((dut.x_count>=phase_base && dut.x_count<phase_base+44) ||
+            (dut.x_count>=phase_base+56 && dut.x_count<phase_base+100)) begin
+          if (dut.x_count < phase_base+44)
+            expected_phase=dut.x_count-phase_base;
+          else
+            expected_phase=dut.x_count-(phase_base+56);
+          if (!dut.phase_active || dut.phase_count!==7'(expected_phase+(dut.x_count>=phase_base+56 ? 56 : 0)))
             $fatal(1,"profile %0d坐标%0d相位错误，期望%0d active=%0b count=%0d",
                    PROFILE_ID,test_x,expected_phase,dut.phase_active,dut.phase_count);
 
@@ -319,16 +334,21 @@ module hdmi_line_slot_profile_case #(
           end else if (symbol_mode!==MODE_DATA_PAYLOAD) begin
             $fatal(1,"profile %0d phase %0d应为数据负载",PROFILE_ID,expected_phase);
           end
-        end else if (dut.x_count==phase_base+44 && dut.phase_active) begin
-          $fatal(1,"profile %0d数据岛结束后相位仍活动",PROFILE_ID);
+        end else if (dut.x_count>=phase_base+44 && dut.x_count<phase_base+56) begin
+          if (!dut.phase_active || dut.phase_count!==7'(dut.x_count-phase_base))
+            $fatal(1,"profile %0d两个数据岛之间的Control相位丢失",PROFILE_ID);
+          if (symbol_mode!==MODE_CONTROL)
+            $fatal(1,"profile %0d两个数据岛之间必须输出Control",PROFILE_ID);
+        end else if (dut.x_count==phase_base+100 && dut.phase_active) begin
+          $fatal(1,"profile %0d第二个数据岛结束后相位仍活动",PROFILE_ID);
         end
       end
 
       if (!TEST_PROFILE_UPDATE && line_index==4'd3 &&
-          dut.x_count==H_SYNC_START_VALUE+56)
+          dut.x_count==H_SYNC_START_VALUE+12+100)
         done=1'b1;
       if (TEST_PROFILE_UPDATE && geometry_reset_seen &&
-          line_index>=4'd5 && dut.x_count==profile_sync_start+12'd56)
+          line_index>=4'd5 && dut.x_count==profile_sync_start+12'd12+12'd100)
         done=1'b1;
     end
   end
