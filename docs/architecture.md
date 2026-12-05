@@ -79,6 +79,6 @@ CTRL 的模式位与提交位、几何提交构成一次配置事务。控制器
 
 ## 源码与消费包
 
-`ip/video_pipeline_1_0/` 保存 canonical RTL/XDC。`ip_repo/` 保存对应的可集成快照。打包工具生成 `component.xml` 与 `PACKAGE_METADATA.json`，比较注册源码和 canonical 文件。当前发布身份为 `0.3.0-dev.28 / coreRevision 29`。
+`ip/video_pipeline_1_0/` 保存 canonical RTL/XDC。`ip_repo/` 保存对应的可集成快照。打包工具生成 `component.xml` 与 `PACKAGE_METADATA.json`，比较注册源码和 canonical 文件。当前发布身份为 `0.3.0-dev.32 / coreRevision 32`。
 
 release 产物包含硬件 IP、PS C 库、版本、许可和文件哈希。消费工程保存 ZIP SHA-256 与导入目录树哈希。dev.28 的源码身份、XSim、主机测试、发布包和 GBA 导入哈希见[验证记录](validation-2026-12-03-dev28.md)。dev.15 的记录保留为历史版本，见[历史交付记录](validation-2026-11-25.md)。

@@ -5,6 +5,8 @@ module hdmi_pcm_packet_source #(
   parameter integer AUDIO_SAMPLE_RATE_HZ = 48_000,
   parameter integer FIFO_ADDR_WIDTH = 4,
   parameter integer ACR_N =
+      (AUDIO_SAMPLE_RATE_HZ == 32_000) ? 4_096 :
+      (AUDIO_SAMPLE_RATE_HZ == 44_100) ? 6_272 :
       (AUDIO_SAMPLE_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_SAMPLE_RATE_HZ == 192_000) ? 24_576 : 6_144,
   parameter bit USE_VIDEO_PROFILE_CLOCKS = 1'b0,

@@ -44,7 +44,7 @@ class ContractTests(unittest.TestCase):
         supported = {int(value.replace("_", "")) for value in re.findall(
             r"AUDIO_SAMPLE_RATE_HZ != ([0-9_]+)", acr)}
         self.assertEqual(set(contract["sample_rates_hz"]), supported)
-        self.assertEqual(contract["acr_n"], {"48000": 6144, "96000": 12288, "192000": 24576})
+        self.assertEqual(contract["acr_n"], {"32000": 4096, "44100": 6272, "48000": 6144, "96000": 12288, "192000": 24576})
 
 
 if __name__ == "__main__":

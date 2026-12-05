@@ -13,6 +13,8 @@ module embedded_video_ip_7series_tx #(
   parameter integer H_SYNC_START = 656,
   parameter bit HSYNC_ACTIVE_LEVEL = 1'b1,
   parameter integer ACR_N =
+      (AUDIO_SAMPLE_RATE_HZ == 32_000) ? 4_096 :
+      (AUDIO_SAMPLE_RATE_HZ == 44_100) ? 6_272 :
       (AUDIO_SAMPLE_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_SAMPLE_RATE_HZ == 192_000) ? 24_576 : 6_144,
   parameter integer OUTPUT_COLOR_MODE = 0, // 0=RGB, 1=YCbCr 4:4:4
@@ -85,6 +87,7 @@ module embedded_video_ip_7series_tx #(
   logic [9:0] tmds_lane0, tmds_lane1, tmds_lane2;
   logic [23:0] ycbcr_pixel_rbg;
   logic [23:0] encoder_pixel_rbg;
+  logic [23:0] rgb_default_range_rbg;
   logic underflow_pixel, overflow_audio;
   integer pipe_index;
 
@@ -195,9 +198,15 @@ module embedded_video_ip_7series_tx #(
     .rgb_rbg(rgb_pipe[VIDEO_LOOKAHEAD_CYCLES]), .ycbcr_rbg(ycbcr_pixel_rbg)
   );
 
+  hdmi_rgb_quantization u_rgb_quantization (
+    .video_vic(active_video_vic),
+    .rgb_full_rbg(rgb_pipe[VIDEO_LOOKAHEAD_CYCLES]),
+    .rgb_default_rbg(rgb_default_range_rbg)
+  );
+
   generate
     if ((OUTPUT_COLOR_DEPTH == 8) && (OUTPUT_COLOR_MODE == 0)) begin : g_rgb_8bit
-      assign encoder_pixel_rbg = rgb_pipe[VIDEO_LOOKAHEAD_CYCLES];
+      assign encoder_pixel_rbg = rgb_default_range_rbg;
     end else if ((OUTPUT_COLOR_DEPTH == 8) && (OUTPUT_COLOR_MODE == 1)) begin : g_ycbcr444_8bit
       assign encoder_pixel_rbg = ycbcr_pixel_rbg;
     end else begin : g_unsupported_color_profile

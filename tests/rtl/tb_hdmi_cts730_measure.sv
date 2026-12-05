@@ -1,5 +1,10 @@
 `timescale 1ns/1ps
-module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
+module tb_hdmi_cts730_measure #(
+  parameter integer PROFILE=0,
+  parameter integer AUDIO_RATE_HZ=48_000,
+  parameter integer MEASURE_TENTHS=
+      ((PROFILE==0) && (AUDIO_RATE_HZ==48_000)) ? 101 : 21
+);
   localparam integer PCLK = (PROFILE==0) ? 25_178_571 :
                             ((PROFILE==1 || PROFILE==2) ? 74_250_000 : 148_500_000);
   localparam integer H_TOTAL = (PROFILE==0) ? 800 : (PROFILE==1) ? 1650 : 2200;
@@ -15,9 +20,13 @@ module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
   localparam integer V_SYNC_START = (PROFILE==0) ? 490 : (PROFILE==1) ? 725 : 1084;
   localparam integer V_SYNC_WIDTH = (PROFILE==0) ? 2 : 5;
   localparam logic VSYNC_ACTIVE_LEVEL = (PROFILE==0) ? 1'b0 : 1'b1;
-  localparam integer AUDIO_RATE = 48_000;
-  localparam integer ACR_N = 6144;
-  localparam integer MEASURE_TENTHS = (PROFILE==0) ? 101 : 21;
+  localparam integer AUDIO_RATE = AUDIO_RATE_HZ;
+  localparam integer ACR_N =
+      (AUDIO_RATE_HZ == 32_000) ? 4_096 :
+      (AUDIO_RATE_HZ == 44_100) ? 6_272 :
+      (AUDIO_RATE_HZ == 96_000) ? 12_288 :
+      (AUDIO_RATE_HZ == 192_000) ? 24_576 : 6_144;
+  localparam integer ACR_PACKET_RATE_HZ = (128 * AUDIO_RATE) / ACR_N;
   localparam longint unsigned MEASURE_CYCLES =
       (64'(PCLK) * 64'(MEASURE_TENTHS)) / 64'd10;
   localparam integer MAX_SAMPLES = 550_000;
@@ -62,8 +71,9 @@ module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
   real acr_mean_interval_ns, acr_actual_rate_hz, acr_expected_rate_hz, acr_rate_ppm;
   integer i, sample_slot, sample_value, gap_cycles;
   integer expected_left;
+  localparam longint unsigned CTS_DENOM = 64'd128 * 64'(AUDIO_RATE);
   localparam longint unsigned EXPECTED_CTS =
-      ((64'(PCLK) * 64'(ACR_N)) + 64'd3_072_000) / 64'd6_144_000;
+      ((64'(PCLK) * 64'(ACR_N)) + (CTS_DENOM / 2)) / CTS_DENOM;
 
   always begin #(500_000_000.0 / PCLK); pixel_clk = ~pixel_clk; end
   always @(negedge pixel_clk) begin
@@ -261,7 +271,13 @@ module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
     end
     hdmi_audio_enable = 1'b0;
 
-    if (tx_count < ((PROFILE==0) ? 90_000 : 1_000)) $fatal(1,"insufficient transmitted samples: %0d",tx_count);
+    if (measure_duration_ns < 2.0e9)
+      $fatal(1,"CTS measurement window is shorter than 2 seconds: %.6f s",
+             measure_duration_ns/1.0e9);
+    if (tx_count < ((AUDIO_RATE * MEASURE_TENTHS * 9) / 100))
+      $fatal(1,"insufficient transmitted samples for %0d Hz over %.3f s: %0d",
+             AUDIO_RATE,measure_duration_ns/1.0e9,tx_count);
+    // Fs_actual is the CTS sample count n divided by the complete measured Ts.
     actual_fs_hz = 1.0e9 * tx_count / measure_duration_ns;
     nominal_step_ns = measure_duration_ns / tx_count;
     min_deviation_ns = 0.0;
@@ -292,19 +308,21 @@ module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
       cts_expected_mean = 0.0;
       cts_mean_ppm = 0.0;
     end
-    $display("CTS730_RESULT PROFILE=%0d VIC=%0d PCLK=%0d H_TOTAL=%0d Ts_s=%0.6f n=%0d Fs_actual_Hz=%0.3f accepted_total=%0d accepted_in_Ts=%0d transmitted_in_Ts=%0d transmitted_total=%0d pending=%0d ACR_in_Ts=%0d ACR_total=%0d ACR_mean_interval_us=%0.6f ACR_actual_Hz=%0.6f ACR_expected_Hz=%0.6f ACR_rate_ppm=%0.3f CTS_mean_ppm=%0.3f ACR_value_errors=%0d AVI=%0d AudioInfo=%0d underflow=%0d input_drop=%0d seq_errors=%0d maxgap_cycles=%0d line_prepares=%0d Tmin_us=%0.6f Tmax_us=%0.6f peak_deviation_us=%0.6f limit_us=%0.6f drain_timeout=%0d",
-      PROFILE,VIDEO_VIC,PCLK,H_TOTAL,measure_duration_ns/1.0e9,tx_count,actual_fs_hz,accepted_count,accepted_measure_count,
+    $display("CTS730_RESULT PROFILE=%0d VIC=%0d PCLK=%0d H_TOTAL=%0d AUDIO_RATE=%0d N=%0d EXPECTED_CTS=%0d Ts_s=%0.6f n=%0d Fs_actual_Hz=%0.3f accepted_total=%0d accepted_in_Ts=%0d transmitted_in_Ts=%0d transmitted_total=%0d pending=%0d ACR_in_Ts=%0d ACR_total=%0d ACR_mean_interval_us=%0.6f ACR_actual_Hz=%0.6f ACR_expected_Hz=%0.6f ACR_rate_ppm=%0.3f CTS_mean_ppm=%0.3f ACR_value_errors=%0d AVI=%0d AudioInfo=%0d underflow=%0d input_drop=%0d seq_errors=%0d maxgap_cycles=%0d line_prepares=%0d Tmin_us=%0.6f Tmax_us=%0.6f peak_deviation_us=%0.6f limit_us=%0.6f drain_timeout=%0d",
+      PROFILE,VIDEO_VIC,PCLK,H_TOTAL,AUDIO_RATE,ACR_N,EXPECTED_CTS,
+      measure_duration_ns/1.0e9,tx_count,actual_fs_hz,accepted_count,accepted_measure_count,
       tx_count,total_tx_count,accepted_count-transmit_read,acr_measure_count,acr_packet_starts,
       acr_mean_interval_ns/1000.0,acr_actual_rate_hz,acr_expected_rate_hz,acr_rate_ppm,cts_mean_ppm,acr_value_errors,
       avi_packet_starts,info_packet_starts,underflow_count,input_drop_count,sequence_errors,max_packet_gap_cycles,line_prepare_measure_count,
       min_deviation_ns/1000.0,max_deviation_ns/1000.0,peak_deviation_ns/1000.0,allowed_jitter_ns/1000.0,drain_timeout);
-    if (!(peak_deviation_ns < allowed_jitter_ns))
-      $fatal(1,"CTS 7-30 failure: peak %.6f us must be strictly below %.6f us",
+    if (peak_deviation_ns > allowed_jitter_ns)
+      $fatal(1,"CTS 7-30 failure: abs(Tmax-Tmin)/2 %.6f us must be <= T_H-line + T_audio-sample %.6f us",
              peak_deviation_ns/1000.0,allowed_jitter_ns/1000.0);
     if (acr_value_errors != 0)
       $fatal(1,"CTS 7-29 N/CTS packet value errors: %0d",acr_value_errors);
-    if (acr_measure_count < ((MEASURE_TENTHS * 900) / 10))
-      $fatal(1,"CTS 7-29 too few non-zero CTS updates: %0d",acr_measure_count);
+    if (acr_measure_count < ((MEASURE_TENTHS * ACR_PACKET_RATE_HZ * 9) / 100))
+      $fatal(1,"CTS 7-29 too few N/CTS updates for %0d Hz ACR cadence: %0d",
+             ACR_PACKET_RATE_HZ,acr_measure_count);
     if ((cts_mean_ppm > 100.0) || (cts_mean_ppm < -100.0))
       $fatal(1,"CTS 7-29 average CTS error %.3f ppm exceeds 100 ppm",cts_mean_ppm);
     if ((acr_rate_ppm > 2000.0) || (acr_rate_ppm < -2000.0))
@@ -321,7 +339,19 @@ module tb_hdmi_cts730_measure #(parameter integer PROFILE=0);
 endmodule
 
 module tb_hdmi_cts730_vic1_10s;
-  tb_hdmi_cts730_measure #(.PROFILE(0)) test();
+  tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(48_000), .MEASURE_TENTHS(101)) test();
+endmodule
+
+module tb_hdmi_cts730_vic1_32k_2s;
+  tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(32_000), .MEASURE_TENTHS(21)) test();
+endmodule
+
+module tb_hdmi_cts730_vic1_44k1_2s;
+  tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(44_100), .MEASURE_TENTHS(21)) test();
+endmodule
+
+module tb_hdmi_cts730_vic1_192k_2s;
+  tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(192_000), .MEASURE_TENTHS(21)) test();
 endmodule
 
 module tb_hdmi_cts730_vic4_2s;

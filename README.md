@@ -1,6 +1,6 @@
 # EmbeddedVideoIP
 
-EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-7000 PS C 库。它提供视频源适配、最近邻缩放、四模式时序、PCM 音频封包和 TMDS 发送。当前源码与消费包版本为 `0.3.0-dev.28`，Vivado IP 的 `coreRevision` 为 `29`。
+EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-7000 PS C 库。它提供视频源适配、最近邻缩放、四模式时序、PCM 音频封包和 TMDS 发送。当前源码与消费包版本为 `0.3.0-dev.32`，Vivado IP 的 `coreRevision` 为 `32`。
 
 ## 架构总览
 

@@ -1,0 +1,599 @@
+{
+  "schema_version": 1,
+  "standard": {
+    "specification": "HDMI Specification 1.4b",
+    "compliance_test_specification": "HDMI CTS 1.4b, Section 7 (Source)",
+    "normative_inputs": [
+      "HDMISpecification1.4b.pdf",
+      "CTS 1.4b.pdf"
+    ]
+  },
+  "role": "digital HDMI Source",
+  "profile": {
+    "video": {
+      "supported_vic": [
+        1,
+        4,
+        16,
+        34
+      ],
+      "supported_pixel_formats": [
+        {
+          "encoding": "RGB",
+          "sampling": "4:4:4",
+          "bits_per_component": 8,
+          "range_policy": "GBA CDF sets Source_Q_FullRange=N. VIC 1 is full by default; VIC 4/16/34 are limited (16-235) by default. An alternate model configuration may set Source_Q_FullRange=Y only when sink VCDB QS=1 and AVI Q matches the actual output."
+        },
+        {
+          "encoding": "YCbCr",
+          "sampling": "4:4:4",
+          "bits_per_component": 8,
+          "colorimetry": {
+            "VIC_1_other_format_default": "sRGB; AVI C[1:0]=00",
+            "HD_VICs_4_16_34": "BT.709; AVI C[1:0]=10",
+            "unclaimed_CEA_SD_model_vector": "BT.601 / SMPTE 170M; AVI C[1:0]=01 for CEA 480/576-line VICs only. These VICs are outside the declared supported_vic set."
+          },
+          "range_policy": "Limited by default. Full range is selectable only when sink VCDB QY=1, and AVI YQ must match the transmitted range.",
+          "build_scope": "EVIP parameterized YCbCr build profiles; not the default GBA hardware XCI."
+        }
+      ],
+      "unsupported_features": [
+        "deep color",
+        "xvYCC",
+        "extended colorimetry",
+        "3D video",
+        "4K x 2K video"
+      ],
+      "secondary_analog_or_uncompressed_digital_video_outputs": []
+    },
+    "audio": {
+      "encoding": "LPCM",
+      "channels": 2,
+      "sample_depth_bits": 24,
+      "sample_rates_hz": [
+        32000,
+        44100,
+        48000,
+        96000,
+        192000
+      ],
+      "unsupported_features": [
+        "high-bitrate audio",
+        "one-bit audio",
+        "compressed audio"
+      ]
+    },
+    "build_profiles": [
+      {
+        "id": "gba_default_xci",
+        "configuration": "OUTPUT_COLOR_MODE=0",
+        "pixel_encoding": "RGB 4:4:4, 8 bits per component",
+        "cdf_fields": {
+          "Source_HDMI_YCBCR": "N",
+          "Source_Q_FullRange": "N",
+          "Source_YQ_FullRange": "N"
+        },
+        "range_defaults_by_vic": {
+          "1": "RGB full by VIC default; sRGB colorimetry, AVI C=00",
+          "4": "RGB limited, 16-235",
+          "16": "RGB limited, 16-235",
+          "34": "RGB limited, 16-235"
+        },
+        "claim_boundary": "RGB-only hardware build. The default VGA full range is still declared when Source_Q_FullRange=N."
+      },
+      {
+        "id": "evip_ycbcr_limited_model",
+        "configuration": "parameterized EVIP model profile",
+        "pixel_encoding": "YCbCr 4:4:4, 8 bits per component",
+        "cdf_fields": {
+          "Source_HDMI_YCBCR": "Y",
+          "Source_Q_FullRange": "N",
+          "Source_YQ_FullRange": "N"
+        },
+        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim.",
+        "colorimetry_scope": "Use sRGB/AVI C=00 for the VIC 1 other-format default and BT.709/AVI C=10 for active HD VICs. BT.601/SMPTE 170M is only a model vector for CEA SD VICs outside the declared product mode set."
+      },
+      {
+        "id": "evip_ycbcr_selectable_full_model",
+        "configuration": "parameterized EVIP model profile",
+        "pixel_encoding": "YCbCr 4:4:4, 8 bits per component",
+        "cdf_fields": {
+          "Source_HDMI_YCBCR": "Y",
+          "Source_Q_FullRange": "N",
+          "Source_YQ_FullRange": "Y"
+        },
+        "required_sink_capability": "VCDB QY=1",
+        "avi_range_field": "YQ must match the transmitted range.",
+        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim.",
+        "colorimetry_scope": "Use sRGB/AVI C=00 for the VIC 1 other-format default and BT.709/AVI C=10 for active HD VICs. BT.601/SMPTE 170M is only a model vector for CEA SD VICs outside the declared product mode set."
+      },
+      {
+        "id": "evip_rgb_selectable_full_model",
+        "configuration": "parameterized EVIP model profile",
+        "pixel_encoding": "RGB 4:4:4, 8 bits per component",
+        "cdf_fields": {
+          "Source_HDMI_YCBCR": "N",
+          "Source_Q_FullRange": "Y",
+          "Source_YQ_FullRange": "N"
+        },
+        "required_sink_capability": "VCDB QS=1",
+        "avi_range_field": "Q must match the transmitted range.",
+        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim."
+      }
+    ]
+  },
+  "cdf_and_avi_policy": {
+    "binding": "Bind the CDF claims and AVI fields to the exact build profile, active VIC, and sink EDID capabilities. Do not combine capabilities from different builds.",
+    "defaults_by_vic": [
+      {
+        "vic": 1,
+        "timing": "640x480p 59.94/60 Hz",
+        "class": "SD",
+        "colorimetry": "sRGB (Other Format)",
+        "rgb_default_range": "full"
+      },
+      {
+        "vic": 4,
+        "timing": "1280x720p 59.94/60 Hz",
+        "class": "HD",
+        "colorimetry": "BT.709",
+        "rgb_default_range": "limited"
+      },
+      {
+        "vic": 34,
+        "timing": "1920x1080p 29.97/30 Hz",
+        "class": "HD",
+        "colorimetry": "BT.709",
+        "rgb_default_range": "limited"
+      },
+      {
+        "vic": 16,
+        "timing": "1920x1080p 59.94/60 Hz",
+        "class": "HD",
+        "colorimetry": "BT.709",
+        "rgb_default_range": "limited"
+      }
+    ],
+    "avi_colorimetry": {
+      "VIC_1_other_format_default": "AVI C[1:0]=00 (sRGB)",
+      "HD_VICs_4_16_34": "AVI C[1:0]=10 (BT.709); EC[2:0]=000",
+      "unclaimed_CEA_SD_model_vector": "AVI C[1:0]=01 (BT.601 / SMPTE 170M) only for CEA 480/576-line model vectors, not in supported_vic."
+    },
+    "rgb_quantization": {
+      "gba_default_cdf": {
+        "Source_Q_FullRange": "N",
+        "VIC_1": "full by VIC default; this remains valid when Source_Q_FullRange=N",
+        "VIC_4_16_34": "limited 16-235 by VIC default"
+      },
+      "selectable_full_range_model_condition": "Only a separate model profile with Source_Q_FullRange=Y and sink VCDB QS=1 may select RGB full on VICs whose default is limited.",
+      "avi_field": "AVI Q must identify the actual output range; the default build uses the VIC default."
+    },
+    "ycbcr_quantization": {
+      "gba_default_cdf": {
+        "Source_HDMI_YCBCR": "N",
+        "Source_YQ_FullRange": "N"
+      },
+      "parameterized_model_profiles": "YCbCr is limited by default. A selectable-full profile requires Source_YQ_FullRange=Y and sink VCDB QY=1.",
+      "avi_field": "AVI YQ must identify the actual output range; use limited range when QY is not advertised."
+    },
+    "cdf_fields_by_build": {
+      "gba_default_xci": {
+        "Source_HDMI_YCBCR": "N",
+        "Source_Q_FullRange": "N",
+        "Source_YQ_FullRange": "N",
+        "note": "VIC 1 is a VESA/VGA other format: its default colorimetry is sRGB (AVI C=00), and its RGB range is full even with Source_Q_FullRange=N. Other claimed CEA VICs default to limited."
+      },
+      "evip_parameterized_model_profiles": {
+        "ycbcr": "Source_HDMI_YCBCR=Y. Source_YQ_FullRange=Y only for the selectable-full model profile, tested with VCDB QY=1.",
+        "rgb_selectable_full": "Source_Q_FullRange=Y only for the separate RGB selectable-full model profile, tested with VCDB QS=1."
+      }
+    }
+  },
+  "suite_policy": {
+    "fast_suites": [],
+    "fast_audio_matrix": {
+      "required_vic_count": 4,
+      "required_sample_rates_hz": [
+        32000,
+        44100,
+        48000,
+        96000,
+        192000
+      ],
+      "required_profile_count": 20,
+      "duration_class": "fast feature check"
+    },
+    "long_cts_tuples": {
+      "7-29": [
+        {
+          "vic": 1,
+          "sample_rate_hz": 32000,
+          "duration_seconds_min": 2
+        },
+        {
+          "vic": 1,
+          "sample_rate_hz": 44100,
+          "duration_seconds_min": 2
+        },
+        {
+          "vic": 1,
+          "sample_rate_hz": 48000,
+          "duration_seconds_min": 2
+        }
+      ],
+      "7-30": [
+        {
+          "vic": 1,
+          "sample_rate_hz": 192000,
+          "selection": "highest supported primary video/basic-audio combination (#1)",
+          "duration_seconds_min": 2
+        },
+        {
+          "vic": 1,
+          "sample_rate_hz": 48000,
+          "selection": "highest supported mandatory video/basic-audio combination (#2)",
+          "duration_seconds_min": 2
+        }
+      ],
+      "7-30_jitter_limit": "One horizontal line period plus one audio sample period."
+    },
+    "additional_engineering_long_check": {
+      "bench": "tb_hdmi_cts730_vic1_10s",
+      "vic": 1,
+      "sample_rate_hz": 48000,
+      "duration_seconds": 10,
+      "relationship_to_cts_selection": "The same 10-second run covers 7-29 VIC 1/48 kHz and 7-30 combination #2."
+    },
+    "release_required_suites": [
+      "default",
+      "hdmi-source-digital-cts",
+      "audio-cts-long",
+      "edid-system-integration",
+      "audio-tone",
+      "host-tools",
+      "manifest-validation",
+      "iec60958"
+    ],
+    "release_requirement": "Run the full release regression and in-scope digital source checks; host utility tests and manifest consistency are required, and conditional tests are recorded as skips only when their triggering capability is false.",
+    "cache_requirement": "The HDMI capability manifest and fpga-project.toml are inputs to the relevant Flow stages; the Flow exact input fingerprint controls reuse.",
+    "default_fast_regression": {
+      "included_benches": "All manifest benches except suite audio-cts-long and suite audio-tone.",
+      "preserves": [
+        "scaler",
+        "AXI",
+        "BRAM",
+        "clock",
+        "mode",
+        "host tests"
+      ],
+      "cache_policy": "Exact per-bench fingerprints reuse unchanged passing benches."
+    },
+    "audio_tone_release_suite": {
+      "suite": "audio-tone",
+      "release_required": true,
+      "fast_iteration": false,
+      "relationship_to_cts": "Engineering waveform regression; not a CTS 7-29/7-30 tuple."
+    }
+  },
+  "evidence_labels": {
+    "MODEL_EQUIVALENT": "RTL/model simulation evidence for the declared profile. It does not establish physical electrical compliance or HDMI certification.",
+    "BOARD_VERIFIED": "Evidence from the exact identified board and build, with reproducible measurements and artifacts.",
+    "TV_INTEROP_VERIFIED": "Interoperability evidence from named sink models and EDIDs; scope is limited to those tested combinations.",
+    "ATC_CERTIFIED": "An official HDMI Authorized Test Center result for the exact licensed product/build. Only an authorized ATC result permits this label."
+  },
+  "tests": [
+    {
+      "id": "7-1",
+      "name": "DDC",
+      "disposition": "system_integration",
+      "reason": "EDID/DDC behavior is a system-integration check across the Source, board wiring, and sink; it is outside the EVIP RTL CTS suite.",
+      "required_evidence_label": "BOARD_VERIFIED",
+      "host_parser_test": "tests/host/test_video_edid_host.py",
+      "host_parser_evidence_label": "MODEL_EQUIVALENT",
+      "coverage_gap": "The host parser test does not verify DDC bus wiring, hot-plug signaling, or a physical sink; those require BOARD_VERIFIED evidence."
+    },
+    {
+      "id": "7-2..7-15",
+      "name": "Electrical source tests",
+      "disposition": "excluded_electrical_scope",
+      "reason": "Electrical measurements require physical-layer fixtures and lab instrumentation and are outside this digital CTS project scope. This is not a feature-based N/A determination."
+    },
+    {
+      "id": "7-16",
+      "name": "Legal Codes",
+      "disposition": "in_scope",
+      "claims": [
+        "24-bit RGB/YCbCr pixels encoded as legal TMDS symbols"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_primitives",
+        "tb_hdmi_video_encoder",
+        "tb_hdmi_7series_output_serdes"
+      ]
+    },
+    {
+      "id": "7-17",
+      "name": "Basic Protocol",
+      "disposition": "in_scope",
+      "claims": [
+        "video, control, and data-island periods",
+        "guard bands and packet BCH"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_packet_assembler",
+        "tb_hdmi_line_slot_scheduler",
+        "tb_hdmi_tmds_mode_mux"
+      ]
+    },
+    {
+      "id": "7-18",
+      "name": "Extended Control Period",
+      "disposition": "in_scope",
+      "claims": [
+        "HDMI control-period cadence"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_source_protocol_monitor"
+      ],
+      "coverage_scope": "The protocol monitor checks model-equivalent ECP minimum length and 50 ms cadence from serialized TX behavior; it is not a physical or ATC result."
+    },
+    {
+      "id": "7-19",
+      "name": "Packet Types",
+      "disposition": "in_scope",
+      "claims": [
+        "AVI InfoFrame",
+        "Audio InfoFrame",
+        "ACR",
+        "LPCM sample packets"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_packet_assembler",
+        "tb_hdmi_audio_packets",
+        "tb_hdmi_color_avi_infoframe"
+      ]
+    },
+    {
+      "id": "7-20",
+      "name": "Reserved",
+      "disposition": "reserved_no_test",
+      "reason": "CTS identifies no test for this reserved ID."
+    },
+    {
+      "id": "7-21",
+      "name": "Minimum Format Support",
+      "disposition": "in_scope",
+      "claims": [
+        "VIC 1 640x480p is supported"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_video_timing_gen"
+      ]
+    },
+    {
+      "id": "7-22",
+      "name": "Additional Format Support",
+      "disposition": "conditional_not_applicable",
+      "condition": "Required only if the Source has a secondary analog or uncompressed digital video output carrying one of the specified formats.",
+      "reason": "No secondary analog or uncompressed digital video output is claimed. Reclassify as in-scope if such an output is added."
+    },
+    {
+      "id": "7-23",
+      "name": "Pixel Encoding - RGB to RGB-only Sink",
+      "disposition": "in_scope",
+      "claims": [
+        "RGB 4:4:4, 8-bit output",
+        "VIC-dependent RGB range and AVI Q"
+      ],
+      "build_scope": [
+        "gba_default_xci",
+        "evip_parameterized_ycbcr"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_color_avi_infoframe",
+        "tb_hdmi_rgb_quantization"
+      ]
+    },
+    {
+      "id": "7-24",
+      "name": "Pixel Encoding - YCbCr to YCbCr Sink",
+      "disposition": "in_scope_for_profile",
+      "build_scope": [
+        "evip_parameterized_ycbcr"
+      ],
+      "condition": "Run only against an exact EVIP build that selects YCbCr. It is not a YCbCr claim for gba_default_xci.",
+      "claims": [
+        "YCbCr 4:4:4, 8-bit",
+        "VIC 1 other-format default sRGB",
+        "BT.709 for active HD VICs",
+        "BT.601/SMPTE 170M only for unclaimed CEA SD model vectors",
+        "VCDB QY-gated full range"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_color_avi_infoframe"
+      ],
+      "coverage_gap": "The current supported_vic set contains no CEA 480/576-line VIC, so the BT.601 model vector is not a hardware CTS claim."
+    },
+    {
+      "id": "7-25",
+      "name": "Video Format Timing",
+      "disposition": "in_scope",
+      "claims": [
+        "VIC 1",
+        "VIC 4",
+        "VIC 16",
+        "VIC 34"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_video_timing_gen",
+        "tb_hdmi_four_mode_clocks"
+      ]
+    },
+    {
+      "id": "7-26",
+      "name": "Pixel Repetition",
+      "disposition": "in_scope",
+      "claims": [
+        "VIC 1/4/16/34 carry no repeated pixels; AVI repetition fields match each timing"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_color_avi_infoframe"
+      ]
+    },
+    {
+      "id": "7-27",
+      "name": "AVI InfoFrame",
+      "disposition": "in_scope",
+      "claims": [
+        "VIC",
+        "pixel encoding",
+        "colorimetry",
+        "RGB Q",
+        "YCbCr YQ"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_color_avi_infoframe",
+        "tb_hdmi_packet_assembler",
+        "tb_hdmi_rgb_quantization"
+      ]
+    },
+    {
+      "id": "7-28",
+      "name": "IEC 60958/IEC 61937",
+      "disposition": "in_scope",
+      "claims": [
+        "24-bit stereo LPCM at 32/44.1/48/96/192 kHz"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_audio_packets",
+        "tb_hdmi_pcm_packet_source",
+        "tb_hdmi_pcm_profile_rates"
+      ],
+      "model_check_note": "tb_hdmi_audio_packets checks the IEC 60958 Fs and original-Fs fields for all five advertised rates and B-bit cadence across 192-frame blocks."
+    },
+    {
+      "id": "7-29",
+      "name": "ACR",
+      "disposition": "in_scope",
+      "claims": [
+        "LPCM clock regeneration"
+      ],
+      "selected_tuples": [
+        "VIC 1 at 32 kHz",
+        "VIC 1 at 44.1 kHz",
+        "VIC 1 at 48 kHz"
+      ],
+      "duration_seconds_min": 2,
+      "planned_benches": [
+        "tb_hdmi_cts730_vic1_32k_2s",
+        "tb_hdmi_cts730_vic1_44k1_2s",
+        "tb_hdmi_cts730_vic1_10s"
+      ]
+    },
+    {
+      "id": "7-30",
+      "name": "Audio Sample Packet Jitter",
+      "disposition": "in_scope",
+      "claims": [
+        "24-bit stereo LPCM packet scheduling"
+      ],
+      "selected_tuples": [
+        "VIC 1 at 192 kHz - CTS combination #1",
+        "VIC 1 at 48 kHz - CTS combination #2"
+      ],
+      "duration_seconds_min": 2,
+      "limit": "One horizontal line period plus one audio sample period.",
+      "planned_benches": [
+        "tb_hdmi_cts730_vic1_192k_2s",
+        "tb_hdmi_cts730_vic1_10s"
+      ]
+    },
+    {
+      "id": "7-31",
+      "name": "Audio InfoFrame",
+      "disposition": "in_scope",
+      "claims": [
+        "Stereo 24-bit LPCM stream identification"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_audio_packets",
+        "tb_hdmi_pcm_packet_source"
+      ]
+    },
+    {
+      "id": "7-32",
+      "name": "Audio Sample Packet Layout",
+      "disposition": "in_scope",
+      "claims": [
+        "Two-channel LPCM uses the claimed audio packet layout"
+      ],
+      "model_evidence_benches": [
+        "tb_hdmi_audio_packets",
+        "tb_hdmi_pcm_packet_source"
+      ]
+    },
+    {
+      "id": "7-33",
+      "name": "Interoperability with DVI",
+      "disposition": "in_scope",
+      "claims": [
+        "DVI-safe fallback and HDMI packet suppression when the sink is DVI-only"
+      ],
+      "coverage_gap": "RTL mode checks are model-equivalent; the DVI/HDMI EDID lifecycle still needs board and sink integration evidence.",
+      "model_evidence_benches": [
+        "tb_hdmi_tmds_mode_mux",
+        "tb_hdmi_mode_transition_ctrl"
+      ]
+    },
+    {
+      "id": "7-34",
+      "name": "Deep Color",
+      "disposition": "conditional_skip",
+      "condition": "CTS skips when Source_Deep_Color=N.",
+      "reason": "No deep color is claimed."
+    },
+    {
+      "id": "7-35",
+      "name": "Gamut Metadata Transmission",
+      "disposition": "conditional_skip",
+      "condition": "CTS skips when Source_xvYCC=N.",
+      "reason": "No xvYCC or extended colorimetry is claimed."
+    },
+    {
+      "id": "7-36",
+      "name": "High-Bitrate Audio",
+      "disposition": "conditional_skip",
+      "condition": "CTS skips when Source_HBRA=N.",
+      "reason": "Only LPCM is claimed; HBR audio is not supported."
+    },
+    {
+      "id": "7-37",
+      "name": "One Bit Audio",
+      "disposition": "conditional_skip",
+      "condition": "CTS skips when Source_One_Bit_Audio=N.",
+      "reason": "One-Bit audio is not supported."
+    },
+    {
+      "id": "7-38",
+      "name": "3D Video Format Timing",
+      "disposition": "conditional_skip",
+      "condition": "Run only if a 3D format is claimed.",
+      "reason": "No 3D video is claimed."
+    },
+    {
+      "id": "7-39",
+      "name": "4K x 2K Video Format Timing",
+      "disposition": "conditional_skip",
+      "condition": "Run only if a 4K x 2K format is claimed.",
+      "reason": "No 4K x 2K video is claimed."
+    },
+    {
+      "id": "7-40",
+      "name": "Extended Colorimetry Transmission (without xvYCC)",
+      "disposition": "conditional_skip",
+      "condition": "Run only if extended colorimetry without xvYCC is claimed.",
+      "reason": "No extended colorimetry is claimed; this remains a separate conditional test from 7-35."
+    }
+  ],
+  "evidence_state": "This manifest declares claims and bench references. It does not assert that a simulation, board, sink, or ATC run has passed."
+}

@@ -10,6 +10,11 @@
     "right": "TDATA[47:24]"
   },
   "handshake": "A sample transfers when TVALID and TREADY are both asserted",
-  "sample_rates_hz": [48000, 96000, 192000],
-  "acr_n": {"48000": 6144, "96000": 12288, "192000": 24576}
+  "sample_rates_hz": [32000, 44100, 48000, 96000, 192000],
+  "acr_n": {"32000": 4096, "44100": 6272, "48000": 6144, "96000": 12288, "192000": 24576},
+  "hdmi_basic_audio": {
+    "normative_minimum": "HDMI 1.4b section 7.3 requires support for either 32 kHz, 44.1 kHz, or 48 kHz LPCM.",
+    "project_claim": "This project supports all three Basic Audio sample rates.",
+    "basic_audio_rates_hz": [32000, 44100, 48000]
+  }
 }

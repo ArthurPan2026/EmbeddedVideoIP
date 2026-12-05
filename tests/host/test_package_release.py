@@ -43,7 +43,9 @@ class ReleasePackageTests(unittest.TestCase):
             (project / "docs/ip-package-quickstart.md").write_text("Install guide\n", encoding="utf-8")
             for source in (
                 "software/video_out.c",
+                "software/video_edid.c",
                 "software/video_out.h",
+                "software/video_edid.h",
                 "software/platforms/xilinx_zynq7000/video_out_xilinx.c",
                 "software/platforms/xilinx_zynq7000/video_out_xilinx.h",
             ):
@@ -73,13 +75,53 @@ class ReleasePackageTests(unittest.TestCase):
             with zipfile.ZipFile(ps_archive) as archive:
                 names = set(archive.namelist())
                 self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_out.c", names)
+                self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_edid.c", names)
+                self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Inc/video_edid.h", names)
                 self.assertIn("embedded-video-ip-ps-zynq7000/LICENSES/Apache-2.0.txt", names)
+                release_meta = json.loads(
+                    archive.read("embedded-video-ip-ps-zynq7000/RELEASE-METADATA.json")
+                )
+                self.assertIn(
+                    "embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_edid.c",
+                    release_meta["package_files"],
+                )
+                self.assertIn(
+                    "embedded-video-ip-ps-zynq7000/Video/Lib/Inc/video_edid.h",
+                    release_meta["package_files"],
+                )
                 self.assertNotIn("embedded-video-ip-ps-zynq7000/software/unrelated.c", names)
             subprocess.run(command, check=True, capture_output=True, text=True)
             self.assertEqual((output / "SHA256SUMS").read_bytes(), sums_first)
             for archive in archives:
                 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
                 self.assertIn(digest.encode("ascii"), sums_first)
+
+            ps_only_output = work / "ps-only-release"
+            ps_only_command = [
+                sys.executable, str(ROOT / "tools/package_release.py"),
+                "--root", str(project), "--output", str(ps_only_output),
+                "--ps-only",
+            ]
+            subprocess.run(ps_only_command, check=True, capture_output=True, text=True)
+            ps_only_archives = list(ps_only_output.glob("*.zip"))
+            self.assertEqual(len(ps_only_archives), 1)
+            with zipfile.ZipFile(ps_only_archives[0]) as archive:
+                names = set(archive.namelist())
+                self.assertIn(
+                    "embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_edid.c",
+                    names,
+                )
+                self.assertIn(
+                    "embedded-video-ip-ps-zynq7000/Video/Lib/Inc/video_edid.h",
+                    names,
+                )
+                ps_meta = json.loads(
+                    archive.read("embedded-video-ip-ps-zynq7000/RELEASE-METADATA.json")
+                )
+                self.assertIn(
+                    "embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_edid.c",
+                    ps_meta["package_files"],
+                )
 
 
 if __name__ == "__main__":

@@ -14,7 +14,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 PS_FILES = {
     "software/video_out.c": "Video/Lib/Src/video_out.c",
+    "software/video_edid.c": "Video/Lib/Src/video_edid.c",
     "software/video_out.h": "Video/Lib/Inc/video_out.h",
+    "software/video_edid.h": "Video/Lib/Inc/video_edid.h",
     "software/platforms/xilinx_zynq7000/video_out_xilinx.c": "Video/Lib/XilinxZynq7000/video_out_xilinx.c",
     "software/platforms/xilinx_zynq7000/video_out_xilinx.h": "Video/Lib/XilinxZynq7000/video_out_xilinx.h",
 }
@@ -36,14 +38,83 @@ def write_zip(path: Path, files: list[tuple[Path, str]]) -> None:
             archive.writestr(info, source.read_bytes())
 
 
+def create_ps_archive(root: Path, output: Path, version: str,
+                     source_commit: str) -> Path:
+    output.mkdir(parents=True, exist_ok=True)
+    ps_files: list[tuple[Path, str]] = []
+    ps_prefix = "embedded-video-ip-ps-zynq7000/"
+    for source_rel, package_rel in PS_FILES.items():
+        ps_files.append((root / source_rel, ps_prefix + package_rel))
+    ps_readme = output / "release-ps-readme.md"
+    ps_readme.write_text(
+        "# EmbeddedVideoIP Zynq-7000 PS 库\n\n"
+        f"版本为 {version}。\n\n"
+        "将 Video/Lib 加入 Vitis 应用源码树。"
+        "头文件路径加入 Video/Lib/Inc 和 Video/Lib/XilinxZynq7000，"
+        "编译 Video/Lib/Src/video_out.c、Video/Lib/Src/video_edid.c 与 "
+        "Video/Lib/XilinxZynq7000/video_out_xilinx.c。\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    ps_files.extend([
+        (ps_readme, ps_prefix + "README.md"),
+        (root / "VERSION", ps_prefix + "VERSION"),
+        (root / "LICENSES/Apache-2.0.txt", ps_prefix + "LICENSES/Apache-2.0.txt"),
+    ])
+    ps_payload = {
+        "schema_version": 1,
+        "product": "EmbeddedVideoIP Zynq-7000 PS Library",
+        "version": version,
+        "source_commit": source_commit,
+        "package_files": {name: sha256(source.read_bytes()) for source, name in ps_files},
+    }
+    ps_manifest = output / "release-ps-metadata.json"
+    ps_manifest.write_text(
+        json.dumps(ps_payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    ps_files.append((ps_manifest, ps_prefix + "RELEASE-METADATA.json"))
+    ps_name = f"EmbeddedVideoIP-PS-Zynq7000-{version}.zip"
+    ps_archive = output / ps_name
+    write_zip(ps_archive, ps_files)
+    return ps_archive
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--ip-repo", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
-    parser.add_argument("--vivado-version", required=True)
+    parser.add_argument("--vivado-version", default=None)
+    parser.add_argument("--ps-only", action="store_true",
+                        help="Create just the Zynq-7000 PS library archive.")
     args = parser.parse_args()
     root = args.root.resolve()
+    output = (args.output or root / "build/fpga-flow/releases").resolve()
+    version = (root / "VERSION").read_text(encoding="utf-8").strip()
+    if not version:
+        raise ValueError("EmbeddedVideoIP VERSION is empty.")
+    try:
+        source_commit = subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        source_commit = "working-tree"
+
+    if args.ps_only:
+        ps_archive = create_ps_archive(root, output, version, source_commit)
+        (output / "SHA256SUMS").write_text(
+            f"{sha256(ps_archive.read_bytes())}  {ps_archive.name}\n",
+            encoding="ascii",
+        )
+        print(f"PS_PACKAGE={ps_archive}")
+        print(f"SHA256SUMS={output / 'SHA256SUMS'}")
+        print("EMBEDDED_VIDEO_IP_PS_RELEASE_PASS")
+        return 0
+    if not args.vivado_version:
+        parser.error("--vivado-version is required for a full IP and PS release.")
+
     dependency_repo = None
     if args.ip_repo is None and "FPGA_FLOW_DEPENDENCIES_JSON" in os.environ:
         outputs = json.loads(os.environ["FPGA_FLOW_DEPENDENCIES_JSON"]).get("package", {}).get("outputs", {})
@@ -52,8 +123,6 @@ def main() -> int:
             raise ValueError("package dependency must provide exactly one IP repository")
         dependency_repo = root / matches[0]
     ip_repo = (args.ip_repo or dependency_repo or root / "build/fpga-flow/packages/ip_repo").resolve()
-    output = (args.output or root / "build/fpga-flow/releases").resolve()
-    version = (root / "VERSION").read_text(encoding="utf-8").strip()
     ip_root = ip_repo / "panfpga/embedded_video_ip"
     component = ip_root / "component.xml"
     metadata_path = ip_root / "PACKAGE_METADATA.json"
@@ -69,12 +138,6 @@ def main() -> int:
     if revision_text is None or not revision_text.isdigit():
         raise SystemExit("Packaged component.xml has no numeric xilinx:coreRevision")
     core_revision = int(revision_text)
-    try:
-        source_commit = subprocess.check_output(
-            ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        source_commit = "working-tree"
 
     ip_files: list[tuple[Path, str]] = []
     ip_prefix = "embedded-video-ip/"
@@ -109,45 +172,9 @@ def main() -> int:
     ip_archive = output / ip_name
     write_zip(ip_archive, ip_files)
 
-    ps_files: list[tuple[Path, str]] = []
-    ps_prefix = "embedded-video-ip-ps-zynq7000/"
-    for source_rel, package_rel in PS_FILES.items():
-        ps_files.append((root / source_rel, ps_prefix + package_rel))
-    ps_readme = output / "release-ps-readme.md"
-    ps_readme.write_text(
-        "# EmbeddedVideoIP Zynq-7000 PS 库\n\n"
-        f"版本为 {version}。\n\n"
-        "将 Video/Lib 加入 Vitis 应用源码树。"
-        "头文件路径加入 Video/Lib/Inc 和 Video/Lib/XilinxZynq7000，"
-        "编译 Video/Lib/Src/video_out.c 与 "
-        "Video/Lib/XilinxZynq7000/video_out_xilinx.c。\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    ps_files.extend([
-        (ps_readme, ps_prefix + "README.md"),
-        (root / "VERSION", ps_prefix + "VERSION"),
-        (root / "LICENSES/Apache-2.0.txt", ps_prefix + "LICENSES/Apache-2.0.txt"),
-    ])
-    ps_payload = {
-        "schema_version": 1,
-        "product": "EmbeddedVideoIP Zynq-7000 PS Library",
-        "version": version,
-        "source_commit": source_commit,
-        "package_files": {name: sha256(source.read_bytes()) for source, name in ps_files},
-    }
-    ps_manifest = output / "release-ps-metadata.json"
-    ps_manifest.write_text(
-        json.dumps(ps_payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    ps_files.append((ps_manifest, ps_prefix + "RELEASE-METADATA.json"))
-    ps_name = f"EmbeddedVideoIP-PS-Zynq7000-{version}.zip"
-    ps_archive = output / ps_name
-    write_zip(ps_archive, ps_files)
-
-    sums = [f"{sha256(archive.read_bytes())}  {archive.name}" for archive in (ip_archive, ps_archive)]
+    ps_archive = create_ps_archive(root, output, version, source_commit)
+    sums = [f"{sha256(archive.read_bytes())}  {archive.name}"
+            for archive in (ip_archive, ps_archive)]
     (output / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="ascii")
     print(f"IP_PACKAGE={ip_archive}")
     print(f"PS_PACKAGE={ps_archive}")

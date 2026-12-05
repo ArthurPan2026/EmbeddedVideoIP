@@ -17,7 +17,9 @@ def _mapping(platform: str) -> dict[Path, Path]:
         raise ValueError(f"Unsupported PS platform {platform!r}; V1 provides zynq7000 only.")
     return {
         Path("software/video_out.c"): Path("Video/Lib/Src/video_out.c"),
+        Path("software/video_edid.c"): Path("Video/Lib/Src/video_edid.c"),
         Path("software/video_out.h"): Path("Video/Lib/Inc/video_out.h"),
+        Path("software/video_edid.h"): Path("Video/Lib/Inc/video_edid.h"),
         Path("software/platforms/xilinx_zynq7000/video_out_xilinx.c"): Path("Video/Lib/XilinxZynq7000/video_out_xilinx.c"),
         Path("software/platforms/xilinx_zynq7000/video_out_xilinx.h"): Path("Video/Lib/XilinxZynq7000/video_out_xilinx.h"),
     }
@@ -44,7 +46,8 @@ def install(repo_root: Path, app_source: Path, platform: str = "zynq7000") -> li
             raise ValueError(f"PS library install collision; existing file differs: {target}")
         prepared.append((source, target, data))
 
-    config_text = config.read_text(encoding="utf-8")
+    # Decode bytes directly so editing a marker preserves unrelated CRLF text.
+    config_text = config.read_bytes().decode("utf-8")
     begin_count = config_text.count(BEGIN)
     end_count = config_text.count(END)
     if begin_count != end_count or begin_count > 1:
@@ -58,38 +61,38 @@ def install(repo_root: Path, app_source: Path, platform: str = "zynq7000") -> li
         finish = len(config_text) if line_end < 0 else line_end + 1
         existing = config_text[:line_start] + config_text[finish:]
 
+    cmake_source_dir = "${CMAKE_CURRENT_SOURCE_DIR}"
     include_paths = [
-        "${CMAKE_CURRENT_SOURCE_DIR}/Video/Lib/Inc",
-        "${CMAKE_CURRENT_SOURCE_DIR}/Video/Lib/XilinxZynq7000",
+        f"{cmake_source_dir}/Video/Lib/Inc",
+        f"{cmake_source_dir}/Video/Lib/XilinxZynq7000",
     ]
     source_paths = [
         "Video/Lib/Src/video_out.c",
+        "Video/Lib/Src/video_edid.c",
         "Video/Lib/XilinxZynq7000/video_out_xilinx.c",
     ]
-    required_entries = include_paths + source_paths
-    present = [entry for entry in required_entries if entry in existing]
-    if present and len(present) != len(required_entries):
-        raise ValueError("UserConfig.cmake contains only part of the PS library configuration; resolve it manually before install.")
+    missing_include_paths = [entry for entry in include_paths if entry not in existing]
+    missing_source_paths = [entry for entry in source_paths if entry not in existing]
 
     version = (repo_root / "VERSION").read_text(encoding="utf-8").strip()
     if not version:
         raise ValueError("EmbeddedVideoIP VERSION is empty.")
     config_new = existing
-    if not present:
+    if missing_include_paths or missing_source_paths:
         newline = "\r\n" if "\r\n" in config_text else "\n"
         block_lines = [
             BEGIN,
             f"# version: {version}; paired PS library for the PL IP in ip_repo/.",
-            "list(APPEND USER_INCLUDE_DIRECTORIES",
-            f'    "{include_paths[0]}"',
-            f'    "{include_paths[1]}"',
-            ")",
-            "list(APPEND USER_COMPILE_SOURCES",
-            f'    "{source_paths[0]}"',
-            f'    "{source_paths[1]}"',
-            ")",
-            END,
         ]
+        if missing_include_paths:
+            block_lines.append("list(APPEND USER_INCLUDE_DIRECTORIES")
+            block_lines.extend(f'    "{entry}"' for entry in missing_include_paths)
+            block_lines.append(")")
+        if missing_source_paths:
+            block_lines.append("list(APPEND USER_COMPILE_SOURCES")
+            block_lines.extend(f'    "{entry}"' for entry in missing_source_paths)
+            block_lines.append(")")
+        block_lines.append(END)
         if config_new and not config_new.endswith(("\n", "\r")):
             config_new += newline
         config_new += newline.join(block_lines) + newline

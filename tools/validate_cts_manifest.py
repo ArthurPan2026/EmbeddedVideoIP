@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Validate the HDMI CTS contract against the Flow suite and bench declarations."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tomllib
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main() -> int:
+    project = tomllib.loads((ROOT / "fpga-project.toml").read_text(encoding="utf-8"))
+    contract = json.loads(
+        (ROOT / "contracts/hdmi_source_cts.json").read_text(encoding="utf-8")
+    )
+    workflow = project["workflow"]
+    stages = workflow["stages"]
+    suites = workflow["suites"]
+    tests = project["tests"]
+    bench_entries = tests["bench"]
+    bench_names = [entry["name"] for entry in bench_entries]
+    if len(bench_names) != len(set(bench_names)):
+        raise SystemExit("duplicate tests.bench name")
+
+    required = project["release"]["required_suites"]
+    if set(required) != set(contract["suite_policy"]["release_required_suites"]):
+        raise SystemExit("release required suites disagree with HDMI CTS contract")
+    if not set(required).issubset(suites):
+        raise SystemExit("release policy references an unknown workflow suite")
+
+    for suite, members in suites.items():
+        if not members:
+            raise SystemExit(f"workflow suite {suite!r} has no stages")
+        for member in members:
+            if member not in stages:
+                raise SystemExit(f"workflow suite {suite!r} references missing stage {member!r}")
+
+    suite_stages = tests.get("suite_stages", {})
+    for suite, stage in suite_stages.items():
+        if suite not in suites:
+            raise SystemExit(f"tests.suite_stages references unknown suite {suite!r}")
+        if stage not in stages:
+            raise SystemExit(f"tests.suite_stages[{suite!r}] references missing stage {stage!r}")
+
+    for entry in bench_entries:
+        suite = entry.get("suite")
+        if suite is not None:
+            if suite not in suites:
+                raise SystemExit(f"bench {entry['name']!r} uses unknown suite {suite!r}")
+            if suite not in suite_stages and "default" not in suite_stages:
+                raise SystemExit(f"bench suite {suite!r} has no tests.suite_stages or default mapping")
+
+    for test in contract["tests"]:
+        for field in ("model_evidence_benches", "planned_benches"):
+            missing = set(test.get(field, [])) - set(bench_names)
+            if missing:
+                raise SystemExit(
+                    f"CTS {test['id']} references undeclared benches: {sorted(missing)}"
+                )
+
+    if "tb_hdmi_audio_packets" not in bench_names:
+        raise SystemExit("missing IEC 60958 packet bench")
+    if "tb_hdmi_source_protocol_monitor" not in bench_names:
+        raise SystemExit("missing HDMI source protocol monitor bench")
+    if not stages["hdmi_source_protocol_monitor_regression"].get("outputs"):
+        raise SystemExit("protocol monitor stage has no declared run artifacts")
+    if project.get("iteration", {}).get("fast_suites") != []:
+        raise SystemExit("fast_suites must remain empty; changed paths select scoped suites")
+
+    print(
+        "HDMI_CTS_MANIFEST_PASS: "
+        f"{len(bench_names)} benches, {len(suites)} suites, "
+        f"{len(required)} release suites"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
