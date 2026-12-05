@@ -60,6 +60,10 @@ def main() -> int:
                     f"CTS {test['id']} references undeclared benches: {sorted(missing)}"
                 )
 
+    extra_rate = contract["suite_policy"].get("additional_high_rate_stress", {})
+    if extra_rate and extra_rate.get("bench") not in bench_names:
+        raise SystemExit("additional high-rate stress references an undeclared bench")
+
     if "tb_hdmi_audio_packets" not in bench_names:
         raise SystemExit("missing IEC 60958 packet bench")
     if "tb_hdmi_source_protocol_monitor" not in bench_names:

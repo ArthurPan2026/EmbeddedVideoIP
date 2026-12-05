@@ -436,13 +436,17 @@ module hdmi_pcm_packet_source #(
     // Select one packet when the line token arrives, then hold a complete
     // snapshot for the assembler. This breaks the horizontal-coordinate and
     // ACR priority cone away from the assembler's 248 payload-register enables.
-    // CTS 1.4b §7.8.2 gives buffered audio samples priority over auxiliary packets.
-    assign select_sample = sample_request;
-    // ACR uses the secondary island after the line token latches acr_due.
-    assign select_acr = second_slot_window && !sample_request && acr_request;
-    assign select_avi = !sample_request && !select_acr && avi_request;
-    assign select_infoframe = !sample_request && !select_acr && !avi_request &&
-                              infoframe_request;
+    // CTS 1.4b §7.8.2 gives Audio Sample Packets priority, while ACR values
+    // must still meet their exact average update rate. Keep samples in the
+    // primary line slot; use a due secondary slot for ACR and per-frame AVI/
+    // Audio InfoFrame deadlines before spending that slot on another sample.
+    assign select_acr = acr_request && (second_slot_window || !sample_request);
+    assign select_avi = avi_request && !select_acr &&
+                        (second_slot_window || !sample_request);
+    assign select_infoframe = infoframe_request && !select_acr && !select_avi &&
+                              (second_slot_window || !sample_request);
+    assign select_sample = sample_request && !select_acr && !select_avi &&
+                           !select_infoframe;
 
     assign candidate_packet_header = ({24{select_sample}} & sample_header) |
                                      ({24{select_acr}} & acr_header) |

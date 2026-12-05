@@ -273,6 +273,13 @@
       "release_required": true,
       "fast_iteration": false,
       "relationship_to_cts": "Engineering waveform regression; not a CTS 7-29/7-30 tuple."
+    },
+    "additional_high_rate_stress": {
+      "bench": "tb_hdmi_cts730_vic1_96k_2s",
+      "vic": 1,
+      "sample_rate_hz": 96000,
+      "duration_seconds_min": 2,
+      "classification": "Project robustness stress for the declared 96 kHz profile; not an additional mandatory CTS 7-29/7-30 tuple."
     }
   },
   "evidence_labels": {

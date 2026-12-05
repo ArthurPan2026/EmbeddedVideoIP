@@ -350,6 +350,10 @@ module tb_hdmi_cts730_vic1_44k1_2s;
   tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(44_100), .MEASURE_TENTHS(21)) test();
 endmodule
 
+module tb_hdmi_cts730_vic1_96k_2s;
+  tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(96_000), .MEASURE_TENTHS(21)) test();
+endmodule
+
 module tb_hdmi_cts730_vic1_192k_2s;
   tb_hdmi_cts730_measure #(.PROFILE(0), .AUDIO_RATE_HZ(192_000), .MEASURE_TENTHS(21)) test();
 endmodule
