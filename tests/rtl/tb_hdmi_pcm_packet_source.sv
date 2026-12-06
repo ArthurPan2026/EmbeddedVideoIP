@@ -20,6 +20,8 @@ module tb_hdmi_pcm_packet_source;
   logic static_disabled_underflow, static_disabled_overflow;
   logic [23:0] static_disabled_header;
   logic [55:0] static_disabled_sub0,static_disabled_sub1,static_disabled_sub2,static_disabled_sub3;
+  logic [23:0] expected_color_avi_header, expected_rgb_avi_header;
+  logic [55:0] expected_color_avi_sub [0:3], expected_rgb_avi_sub [0:3];
   logic force_packet_stall=0, random_stalls=0, scoreboard_enable=1, acr_cadence_check=1;
   logic [23:0] expected_left [0:255];
   logic [23:0] expected_right [0:255];
@@ -43,13 +45,15 @@ module tb_hdmi_pcm_packet_source;
   always #1 audio_pcm_clk=~audio_pcm_clk;
 
   hdmi_pcm_packet_source #(
-    .ENABLE_HDMI_AUDIO(1'b1), .AUDIO_SAMPLE_RATE_HZ(AUDIO_SAMPLE_RATE_HZ), .FIFO_ADDR_WIDTH(4)
+    .ENABLE_HDMI_AUDIO(1'b1), .AUDIO_SAMPLE_RATE_HZ(AUDIO_SAMPLE_RATE_HZ), .FIFO_ADDR_WIDTH(4),
+    .AVI_COLOR_MODE(1), .AVI_COLORIMETRY(1), .AVI_YCC_RANGE(1)
   ) dut (
     .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .pixel_clock_hz(pixel_clock_hz), .h_total(h_total), .video_vic(video_vic),
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
     .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .second_slot_window(second_slot_window),
     .packet_active(packet_active),
+    .packet_island_committed(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(audio_pcm_tready), .hdmi_audio_enable(hdmi_audio_enable),
     .audio_mute(audio_mute), .audio_gain_q15(audio_gain_q15),
@@ -67,6 +71,7 @@ module tb_hdmi_pcm_packet_source;
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
     .hdmi_mode_active(hdmi_mode_active), .vsync(vsync), .line_prepare(line_prepare), .second_slot_window(line_prepare),
     .packet_active(packet_active),
+    .packet_island_committed(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(static_disabled_ready), .hdmi_audio_enable(hdmi_audio_enable),
     .audio_mute(audio_mute), .audio_gain_q15(audio_gain_q15),
@@ -74,6 +79,13 @@ module tb_hdmi_pcm_packet_source;
     .packet_cancel_link(), .packet_header(static_disabled_header), .packet_sub0(static_disabled_sub0),
     .packet_sub1(static_disabled_sub1), .packet_sub2(static_disabled_sub2), .packet_sub3(static_disabled_sub3),
     .audio_underflow_event(static_disabled_underflow), .audio_overflow_event(static_disabled_overflow)
+  );
+
+  hdmi_avi_infoframe #(.COLOR_MODE(1), .COLORIMETRY(1), .YCC_RANGE(1)) expected_color_avi (
+    .video_vic(video_vic), .header(expected_color_avi_header), .subpacket(expected_color_avi_sub)
+  );
+  hdmi_avi_infoframe expected_rgb_avi (
+    .video_vic(video_vic), .header(expected_rgb_avi_header), .subpacket(expected_rgb_avi_sub)
   );
 
   // One prepare pulse per 100 pixel clocks, matching H_TOTAL for ACR line-rate checks.
@@ -159,9 +171,22 @@ module tb_hdmi_pcm_packet_source;
         infoframe_count = infoframe_count + 1;
       end
       if (packet_valid && packet_ready && packet_header[7:0] == 8'h82) begin
-        if (packet_sub0[14:13] !== 2'b00 || packet_sub0[12] !== 1'b1)
-          $fatal(1,"AVI PB1 must advertise RGB (Y=00, A0=1)");
+        if (packet_header !== expected_color_avi_header ||
+            packet_sub0 !== expected_color_avi_sub[0] ||
+            packet_sub1 !== expected_color_avi_sub[1] ||
+            packet_sub2 !== expected_color_avi_sub[2] ||
+            packet_sub3 !== expected_color_avi_sub[3])
+          $fatal(1,"audio-enabled packet source AVI snapshot did not use its selected YCbCr color parameters");
         avi_packet_count = avi_packet_count + 1;
+      end
+      if (static_disabled_valid && packet_ready &&
+          (static_disabled_header[7:0] == 8'h82)) begin
+        if (static_disabled_header !== expected_rgb_avi_header ||
+            static_disabled_sub0 !== expected_rgb_avi_sub[0] ||
+            static_disabled_sub1 !== expected_rgb_avi_sub[1] ||
+            static_disabled_sub2 !== expected_rgb_avi_sub[2] ||
+            static_disabled_sub3 !== expected_rgb_avi_sub[3])
+          $fatal(1,"audio-disabled packet source AVI path did not preserve its RGB default parameters");
       end
       if (packet_valid && packet_ready && packet_header[7:0] == 8'h02) begin
         packet_count = packet_count + 1;
@@ -305,6 +330,26 @@ module tb_hdmi_pcm_packet_source;
   endtask
 
   initial begin
+    // Exercise the default RGB AVI generator for each supported VIC before
+    // starting packet traffic; the audio-enabled instance below exercises
+    // its independently parameterized YCbCr path at VIC 1.
+    #1;
+    for (integer vic_index=0; vic_index<4; vic_index=vic_index+1) begin
+      case (vic_index)
+        0: video_vic = 8'd1;
+        1: video_vic = 8'd4;
+        2: video_vic = 8'd16;
+        default: video_vic = 8'd34;
+      endcase
+      #1;
+      if (static_disabled_header !== expected_rgb_avi_header ||
+          static_disabled_sub0 !== expected_rgb_avi_sub[0] ||
+          static_disabled_sub1 !== expected_rgb_avi_sub[1] ||
+          static_disabled_sub2 !== expected_rgb_avi_sub[2] ||
+          static_disabled_sub3 !== expected_rgb_avi_sub[3])
+        $fatal(1,"audio-disabled RGB AVI output mismatch for VIC %0d",video_vic);
+    end
+    video_vic = 8'd1;
     repeat(6) @(posedge pixel_clk);
     @(negedge pixel_clk); resetn=1;
     repeat(8) @(posedge audio_pcm_clk);

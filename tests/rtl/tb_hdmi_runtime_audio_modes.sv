@@ -215,6 +215,7 @@ module tb_hdmi_runtime_audio_modes;
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
     .hdmi_mode_active(hdmi_mode_active), .vsync(vsync),
     .line_prepare(line_prepare), .second_slot_window(second_slot_window),
+    .packet_island_committed(packet_island_committed),
     .packet_active(packet_active),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),
     .audio_pcm_tready(audio_pcm_tready), .hdmi_audio_enable(hdmi_audio_enable),
@@ -294,16 +295,31 @@ module tb_hdmi_runtime_audio_modes;
     if (resetn && slot_scheduler.phase_active && slot_scheduler.timing_locked &&
         !slot_scheduler.profile_geometry_changed && raster_x >= h_sync_start &&
         raster_x < h_total) begin
-      if (slot_scheduler.phase_count >= 7'd44 &&
-          slot_scheduler.phase_count <= 7'd55 && symbol_mode !== MODE_CONTROL)
+      if (slot_scheduler.phase_count >= 9'd44 &&
+          slot_scheduler.phase_count < slot_scheduler.second_island_start_count &&
+          symbol_mode !== MODE_CONTROL)
         $fatal(1,"island gap lost Control: profile=%0d x=%0d phase=%0d mode=%0d",
+               mode_profile, raster_x, slot_scheduler.phase_count, symbol_mode);
+      if (slot_scheduler.skip_second_slot_line &&
+          slot_scheduler.phase_count >= 9'd44 &&
+          slot_scheduler.phase_count < slot_scheduler.third_island_start_count &&
+          symbol_mode !== MODE_CONTROL)
+        $fatal(1,"ECP line lost Control before tail slot: profile=%0d x=%0d phase=%0d mode=%0d",
+               mode_profile, raster_x, slot_scheduler.phase_count, symbol_mode);
+      if (slot_scheduler.phase_count >=
+              slot_scheduler.second_island_start_count + 9'd44 &&
+          slot_scheduler.phase_count < slot_scheduler.third_island_start_count &&
+          symbol_mode !== MODE_CONTROL)
+        $fatal(1,"second island gap lost Control: profile=%0d x=%0d phase=%0d mode=%0d",
                mode_profile, raster_x, slot_scheduler.phase_count, symbol_mode);
 
       if (packet_island_committed) begin
-        if (slot_scheduler.phase_count <= 7'd43)
+        if (slot_scheduler.phase_count <= 9'd43)
           island_phase = slot_scheduler.phase_count;
+        else if (slot_scheduler.phase_count < slot_scheduler.third_island_start_count)
+          island_phase = slot_scheduler.phase_count - slot_scheduler.second_island_start_count;
         else
-          island_phase = slot_scheduler.phase_count - 7'd56;
+          island_phase = slot_scheduler.phase_count - slot_scheduler.third_island_start_count;
 
         if (island_phase < 8) begin
           if (symbol_mode !== MODE_DATA_PREAMBLE)

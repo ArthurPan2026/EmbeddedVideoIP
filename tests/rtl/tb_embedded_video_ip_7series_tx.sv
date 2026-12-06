@@ -59,6 +59,8 @@ module tb_embedded_video_ip_7series_tx;
   integer video_first_pixel_checks=0;
   integer video_first_pixel_error=0;
   logic [23:0] expected_video_rgb;
+  logic [23:0] tb_rgb_pipe [0:10];
+  integer tb_rgb_pipe_index;
   logic [23:0] encoder_rgb_d1=24'd0, encoder_rgb_d2=24'd0, encoder_rgb_d3=24'd0;
   logic encoder_de_d1=1'b0, encoder_de_d2=1'b0, encoder_de_d3=1'b0;
   logic [23:0] bmp_frame [0:V_ACTIVE_SIZE-1][0:H_ACTIVE_SIZE-1];
@@ -116,6 +118,17 @@ module tb_embedded_video_ip_7series_tx;
     video_rgb=test_pattern_pixel(test_x,line_index);
     audio_phase_sum=audio_phase+AUDIO_SAMPLE_RATE_HZ;
     audio_sample_due=(audio_phase_sum>=AUDIO_CLOCK_HZ);
+  end
+
+  always_ff @(posedge pixel_clk or negedge dut.pixel_aresetn) begin
+    if (!dut.pixel_aresetn) begin
+      for (tb_rgb_pipe_index = 0; tb_rgb_pipe_index <= 10; tb_rgb_pipe_index = tb_rgb_pipe_index + 1)
+        tb_rgb_pipe[tb_rgb_pipe_index] <= 24'd0;
+    end else begin
+      tb_rgb_pipe[0] <= video_rgb;
+      for (tb_rgb_pipe_index = 1; tb_rgb_pipe_index <= 10; tb_rgb_pipe_index = tb_rgb_pipe_index + 1)
+        tb_rgb_pipe[tb_rgb_pipe_index] <= tb_rgb_pipe[tb_rgb_pipe_index-1];
+    end
   end
 
   always_ff @(posedge pixel_clk or negedge aresetn) begin
@@ -346,12 +359,12 @@ module tb_embedded_video_ip_7series_tx;
   // treating the VIC16/1080p60 slot as an invalid value.
 
   hdmi_rgb_to_ycbcr444 #(.COLORIMETRY(1), .YCC_RANGE(0)) u_ycbcr_reference (
-    .rgb_rbg(dut_ycbcr.rgb_pipe[10]), .ycbcr_rbg(ycc_reference_pixel)
+    .rgb_rbg(tb_rgb_pipe[10]), .ycbcr_rbg(ycc_reference_pixel)
   );
 
   always @(posedge pixel_clk) begin
     #1;
-    if (aresetn && dut_ycbcr.pixel_aresetn &&
+    if (aresetn && dut_ycbcr.pixel_aresetn && dut_ycbcr.de_pipe[10] &&
         dut_ycbcr.encoder_pixel_rbg !== ycc_reference_pixel)
       $fatal(1, "TX YCbCr 4:4:4 color select/mux mismatch");
     if (aresetn && dut_ycbcr.tmds_serializer_aresetn && !$isunknown(
@@ -373,7 +386,7 @@ module tb_embedded_video_ip_7series_tx;
     // Track the RGB/DE values at the SV encoder input. The three-cycle
     // mode pipe and two-cycle encoder pipeline are observed after the same
     // edge; this history aligns the displayed symbol with its source pixel.
-    encoder_rgb_d1 <= dut.rgb_pipe[10];
+    encoder_rgb_d1 <= tb_rgb_pipe[10];
     encoder_rgb_d2 <= encoder_rgb_d1;
     encoder_rgb_d3 <= encoder_rgb_d2;
     encoder_de_d1 <= dut.de_pipe[10];
@@ -481,7 +494,7 @@ module tb_embedded_video_ip_7series_tx;
 
     // The default TX profile remains RGB8 and keeps the existing RBG bytes.
     if (encoder_de_d3 && dut.u_hdmi_mode_mux.mode_pipe[2]==MODE_VIDEO) begin
-      if (dut.encoder_pixel_rbg !== dut.rgb_pipe[10])
+      if (dut.encoder_pixel_rbg !== tb_rgb_pipe[10])
         $fatal(1,"RGB8 compatibility path changed packed pixel bytes");
       if ($isunknown({dut.tmds_lane0,dut.tmds_lane1,dut.tmds_lane2}))
         $fatal(1,"SV TMDS symbols became unknown during active video");

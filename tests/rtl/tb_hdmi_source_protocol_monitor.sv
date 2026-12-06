@@ -341,6 +341,15 @@ module hdmi_source_protocol_case #(
     endcase
   endfunction
 
+  function automatic logic [9:0] control_symbol_for_sync(input logic [1:0] sync);
+    case (sync)
+      2'b00: control_symbol_for_sync=10'b1101010100;
+      2'b01: control_symbol_for_sync=10'b0010101011;
+      2'b10: control_symbol_for_sync=10'b0101010100;
+      default: control_symbol_for_sync=10'b1010101011;
+    endcase
+  endfunction
+
   function automatic logic decode_terc4(input logic [9:0] symbol,
                                          output logic [3:0] nibble);
     begin
@@ -703,6 +712,10 @@ module hdmi_source_protocol_case #(
                   $fatal(1,"video preamble symbol/length invalid at count=%0d",video_preamble_count);
                 if (!legal_video_codebook[lane0] && !is_control_symbol(lane0))
                   $fatal(1,"video preamble lane0 is not a TMDS/control symbol: %03h",lane0);
+                if (lane0 !== control_symbol_for_sync({
+                      dut.u_hdmi_mode_mux.vsync_pipe[2],
+                      dut.u_hdmi_mode_mux.hsync_pipe[2]}))
+                  $fatal(1,"video preamble lost HSYNC/VSYNC at symbol %0d",video_preamble_count);
                 video_preamble_count=video_preamble_count+1;
                 control_run=0;
                 if (video_preamble_count==8) begin
@@ -734,6 +747,11 @@ module hdmi_source_protocol_case #(
                   $fatal(1,"video guard-band appeared without an 8-symbol preamble");
                 end else if (is_control_symbol(lane0) && is_control_symbol(lane1) &&
                              is_control_symbol(lane2)) begin
+                  if (dut.hdmi_mode_active &&
+                      lane0 !== control_symbol_for_sync({
+                        dut.u_hdmi_mode_mux.vsync_pipe[2],
+                        dut.u_hdmi_mode_mux.hsync_pipe[2]}))
+                    $fatal(1,"control period lost HSYNC/VSYNC: lane0=%03h",lane0);
                   control_symbols=control_symbols+1;
                   if (lane1==CONTROL_00 && lane2==CONTROL_00) begin
                     control_run=control_run+1;
@@ -778,13 +796,19 @@ module hdmi_source_protocol_case #(
           if (data_preamble_count>=8 || lane1!==CONTROL_01 || lane2!==CONTROL_01 ||
               !is_control_symbol(lane0))
             $fatal(1,"data preamble symbol/length invalid at count=%0d",data_preamble_count);
+          if (lane0 !== control_symbol_for_sync({
+                dut.u_hdmi_mode_mux.vsync_pipe[2],
+                dut.u_hdmi_mode_mux.hsync_pipe[2]}))
+            $fatal(1,"data preamble lost HSYNC/VSYNC at symbol %0d",data_preamble_count);
           data_preamble_count=data_preamble_count+1;
           if (data_preamble_count==8) data_state=DATA_GUARD_A;
           control_run=0;
         end
         DATA_GUARD_A,DATA_GUARD_B,DATA_TRAIL_A,DATA_TRAIL_B: begin
           if (lane1!==DATA_GUARD_L1_L2 || lane2!==DATA_GUARD_L1_L2 ||
-              !decode_terc4(lane0,terc0) || terc0[3:2]!==2'b11)
+              !decode_terc4(lane0,terc0) || terc0[3:2]!==2'b11 ||
+              terc0[1:0] !== {dut.u_hdmi_mode_mux.vsync_pipe[2],
+                              dut.u_hdmi_mode_mux.hsync_pipe[2]})
             $fatal(1,"data guard-band symbol mismatch/state=%0d: %03h/%03h/%03h",
                    data_state,lane0,lane1,lane2);
           terc4_symbols=terc4_symbols+1;
@@ -807,11 +831,21 @@ module hdmi_source_protocol_case #(
         DATA_PAYLOAD: begin
           if (!decode_terc4(lane0,terc0) || !decode_terc4(lane1,terc1) ||
               !decode_terc4(lane2,terc2))
-            $fatal(1,"illegal TERC4 symbol in data payload %03h/%03h/%03h",
-                   lane0,lane1,lane2);
+            $fatal(1,"illegal TERC4 symbol in data payload profile=%0d VIC=%0d x=%0d phase=%0d second=%0d mode=%0d state=%0d index=%0d sync=%b%b symbols=%03h/%03h/%03h",
+                   mode_timing_profile,dut.active_video_vic,
+                   dut.u_line_slot_scheduler.x_count,
+                   dut.u_line_slot_scheduler.phase_count,
+                   dut.u_line_slot_scheduler.second_island_start_count,
+                   dut.u_hdmi_mode_mux.mode_pipe[2],data_state,data_payload_index,
+                   dut.u_hdmi_mode_mux.vsync_pipe[2],
+                   dut.u_hdmi_mode_mux.hsync_pipe[2],lane0,lane1,lane2);
           terc4_symbols=terc4_symbols+3;
           if (terc0[3] !== ((data_payload_index==0)?1'b0:1'b1))
             $fatal(1,"data-island header first-character/reserved D3 bit mismatch at %0d",
+                   data_payload_index);
+          if (terc0[1:0] !== {dut.u_hdmi_mode_mux.vsync_pipe[2],
+                              dut.u_hdmi_mode_mux.hsync_pipe[2]})
+            $fatal(1,"data-island payload lost HSYNC/VSYNC at index %0d",
                    data_payload_index);
           packet_header_bch[data_payload_index]=terc0[2];
           for (slot=0; slot<4; slot=slot+1) begin

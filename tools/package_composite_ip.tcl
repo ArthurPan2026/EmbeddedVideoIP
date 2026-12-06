@@ -72,6 +72,7 @@ set_property top embedded_video_ip_top [current_fileset]
 update_compile_order -fileset sources_1
 ipx::package_project -root_dir $package_root -vendor panfpga.org -library video -taxonomy /Video -import_files -force
 set core [ipx::current_core]
+set_property xpm_libraries {XPM_CDC XPM_FIFO} $core
 # The parent wrapper instantiates this generated child wrapper by module name;
 # the child wrapper in turn instantiates v_axi4s_vid_out_v4_0_20. Keep both
 # project-local in the package and register them for synthesis and simulation.

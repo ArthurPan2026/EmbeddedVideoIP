@@ -48,7 +48,8 @@ module tb_hdmi_line_slot_scheduler;
     end
   end
 
-  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10), .H_COUNT_WIDTH(16)) dut_high (
+  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10),
+    .SPREAD_PACKET_SLOTS(1'b0), .H_COUNT_WIDTH(16)) dut_high (
     .pixel_clk(pixel_clk), .aresetn(aresetn),
     .h_total(H_TOTAL), .h_active_size(active_size), .h_sync_start(H_SYNC_START),
     .hsync_active_level(1'b1),
@@ -60,7 +61,8 @@ module tb_hdmi_line_slot_scheduler;
     .line_prepare(prep_high), .symbol_mode(mode_high), .packet_start(start_high)
   );
 
-  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10), .H_COUNT_WIDTH(16)) dut_low (
+  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10),
+    .SPREAD_PACKET_SLOTS(1'b0), .H_COUNT_WIDTH(16)) dut_low (
     .pixel_clk(pixel_clk), .aresetn(aresetn),
     .h_total(H_TOTAL), .h_active_size(active_size), .h_sync_start(H_SYNC_START),
     .hsync_active_level(1'b0),
@@ -226,6 +228,7 @@ module hdmi_line_slot_profile_case #(
   logic packet_loaded=1'b0, packet_offer=1'b0, packet_cancel=1'b0;
   logic hdmi_mode_active;
   logic line_prepare;
+  logic packet_prepare_second_window;
   logic [2:0] symbol_mode;
   logic packet_start;
   logic update_issued=1'b0, geometry_reset_seen=1'b0;
@@ -269,7 +272,8 @@ module hdmi_line_slot_profile_case #(
     end
   end
 
-  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10), .H_COUNT_WIDTH(12)) dut (
+  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10),
+    .SPREAD_PACKET_SLOTS(1'b0), .H_COUNT_WIDTH(12)) dut (
     .pixel_clk(pixel_clk), .aresetn(aresetn),
     .h_total(H_TOTAL_PROFILE), .h_active_size(H_ACTIVE_PROFILE),
     .h_sync_start(profile_sync_start), .hsync_active_level(1'b1),
@@ -278,7 +282,9 @@ module hdmi_line_slot_profile_case #(
     .video_de_lookahead(1'b0), .video_de_delayed(1'b0),
     .hsync_delayed(hsync), .packet_loaded(packet_loaded),
     .packet_offer(packet_offer), .packet_cancel(packet_cancel),
-    .line_prepare(line_prepare), .symbol_mode(symbol_mode), .packet_start(packet_start)
+    .line_prepare(line_prepare),
+    .packet_prepare_second_window(packet_prepare_second_window),
+    .symbol_mode(symbol_mode), .packet_start(packet_start)
   );
 
   always @(posedge pixel_clk) begin
@@ -289,6 +295,9 @@ module hdmi_line_slot_profile_case #(
         $fatal(1,"profile %0d cached line-wrap coordinate mismatch",PROFILE_ID);
       if (line_index>=4'd1 && dut.x_count==H_ACTIVE_PROFILE-12'd20 && !line_prepare)
         $fatal(1,"profile %0d line_prepare坐标错误",PROFILE_ID);
+      if (packet_prepare_second_window !==
+          (dut.phase_active && dut.phase_count>=9'd44 && dut.phase_count<=9'd54))
+        $fatal(1,"profile %0d packet preparation window shifted from the original phase coordinates",PROFILE_ID);
 
       if (TEST_PROFILE_UPDATE && update_issued && !geometry_reset_seen) begin
         if (dut.phase_active !== 1'b0 || dut.phase_count !== 7'd0)
@@ -385,7 +394,8 @@ module hdmi_line_slot_edge_probe #(
       test_x<=test_x+1'b1;
   end
 
-  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10), .H_COUNT_WIDTH(7)) dut (
+  hdmi_line_slot_scheduler #(.VIDEO_LOOKAHEAD_CYCLES(10),
+    .SPREAD_PACKET_SLOTS(1'b0), .H_COUNT_WIDTH(7)) dut (
     .pixel_clk(pixel_clk), .aresetn(aresetn),
     .h_total(h_total), .h_active_size(7'd40), .h_sync_start(H_SYNC_START),
     .hsync_active_level(1'b1), .hdmi_mode_request(1'b0),

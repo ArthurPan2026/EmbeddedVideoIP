@@ -7,6 +7,14 @@ module tb_hdmi_rgb_quantization;
   integer sample;
   integer mode_index;
 
+  function automatic logic [7:0] reference_full_to_limited(input logic [7:0] component);
+    logic [17:0] product;
+    begin
+      product = (18'(component) * 18'd219) + 18'd127;
+      reference_full_to_limited = 8'd16 + (product / 18'd255);
+    end
+  endfunction
+
   hdmi_rgb_quantization dut (
     .video_vic(vic),
     .rgb_full_rbg(full_pixel),
@@ -28,8 +36,14 @@ module tb_hdmi_rgb_quantization;
       endcase
       previous_component = 8'd0;
       for (sample = 0; sample < 256; sample = sample + 1) begin
-        full_pixel = {8'(sample), 8'(sample), 8'(sample)};
+        full_pixel = {8'(sample), 8'(255-sample), 8'((sample*73+19) & 255)};
         #1;
+        if (default_pixel !== {
+              reference_full_to_limited(full_pixel[23:16]),
+              reference_full_to_limited(full_pixel[15:8]),
+              reference_full_to_limited(full_pixel[7:0])
+            })
+          $fatal(1, "VIC%0d exact quantization mismatch at input %06h: %06h", vic, full_pixel, default_pixel);
         if ((default_pixel[23:16] < 8'd16) ||
             (default_pixel[23:16] > 8'd235) ||
             (default_pixel[15:8] < 8'd16) ||

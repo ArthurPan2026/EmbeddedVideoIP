@@ -7,7 +7,7 @@ set part_name [lindex $argv 2]
 set out_dir [file normalize [lindex $argv 3]]
 set profile [lindex $argv 4]
 set generic_values [lrange $argv 5 end]
-if {$profile ni {composite_audio_off composite_audio_on}} {
+if {$profile ni {composite_audio_off composite_audio_on composite_audio_on_ycbcr}} {
   error "未知的 Composite 综合 profile： $profile"
 }
 file mkdir $out_dir
@@ -15,6 +15,7 @@ set project_dir [file join $out_dir project]
 create_project -force embedded_video_ip_synth $project_dir -part $part_name
 set_property target_language Verilog [current_project]
 set_property simulator_language Mixed [current_project]
+set_property XPM_LIBRARIES {XPM_CDC XPM_FIFO} [current_project]
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
@@ -31,9 +32,15 @@ foreach generic $generic_values {
 if {[llength $config] > 0} {
   set_property -dict $config $cell
 }
-set expected_audio [expr {$profile eq "composite_audio_on" ? "1" : "0"}]
+set expected_audio [expr {$profile eq "composite_audio_off" ? "0" : "1"}]
 if {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne $expected_audio} {
   error "音频静态参数与综合 profile 不一致"
+}
+if {$profile eq "composite_audio_on_ycbcr" &&
+    ([get_property CONFIG.OUTPUT_COLOR_MODE $cell] ne "1" ||
+     [get_property CONFIG.COLORIMETRY $cell] ne "1" ||
+     [get_property CONFIG.YCC_RANGE $cell] ne "1")} {
+  error "YCbCr stress synthesis profile did not select BT.709 full-range output"
 }
 foreach name {s_axi s_axis_vdma s_axis_hls s_axis_audio_pcm} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
@@ -78,11 +85,14 @@ if {![string match "*Complete*" [get_property STATUS $ooc_run]]} {
   error "EmbeddedVideoIP的OOC综合run未成功： [get_property STATUS $ooc_run]"
 }
 open_run $ooc_run
-# The composite top's XDC is scoped to the IP in the catalog project. Apply
-# the same CDC policy explicitly to this opened OOC run before reporting PPA.
+# The packaged IP's XDC is already present in the OOC run. Re-sourcing it here
+# duplicates all 16 runtime profile clocks and obscures static profile checks.
 set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints embedded_video_ip_clocks.xdc]
 if {![file isfile $cdc_xdc]} { error "缺少 EmbeddedVideoIP CDC XDC： $cdc_xdc" }
-source $cdc_xdc
+set runtime_profile_clocks [get_clocks -quiet evip_*]
+if {[llength $runtime_profile_clocks] != 16} {
+  error "OOC综合应加载16个运行时profile时钟；实际找到[llength $runtime_profile_clocks]个"
+}
 set axi_clock_group [get_clocks -quiet -include_generated_clocks *aclk*]
 set pcm_clock_group [get_clocks -quiet -include_generated_clocks *audio_pcm_clk*]
 set hdmi_clock_group [get_clocks -quiet -include_generated_clocks *hdmi_ref_clk*]

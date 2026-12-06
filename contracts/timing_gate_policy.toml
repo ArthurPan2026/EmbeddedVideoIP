@@ -1,0 +1,159 @@
+schema_version = 1
+policy_version = 1
+part = "xc7z020clg400-1"
+vivado_version = "2025.2.1"
+route_profile = "1080p60"
+
+[timing]
+setup_wns_min_ns = 0.500
+hold_whs_min_ns = 0.200
+tns_abs_max_ns = 0.0005
+ths_abs_max_ns = 0.0005
+metric_path_limit = 100000
+
+[hold_fix]
+candidate_slack_limit_ns = 0.200
+collection_scope = "per_static_profile"
+target_whs_ns = 0.200
+target_guardband_ns = 0.000
+collection_limit = 100000
+# Standard hold-fix only addresses paths below the signed +0.200 ns floor.
+# Four measured boundary endpoints are then routed individually to +0.225 ns.
+max_refinement_passes = 0
+max_profile_sweeps = 6
+stagnation_sweeps = 1
+max_lut_delta = 1024
+max_bram_tile_delta = 0
+directive = "ExploreWithHoldFix"
+route_detour_target_whs_ns = 0.225
+route_detour_fallback_method = "standard_hold_fix"
+route_detour_fallback_min_delay_ns = 0.250
+route_detours = [
+  { name = "rgb_format_to_stage0", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[2]/C", route_pin = "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D", to_pin = "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D", min_delay_ps = 172, max_delay_ps = 1000 },
+  { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub2_q_reg[5]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", min_delay_ps = 197, max_delay_ps = 1000 },
+  { name = "offset_to_snapshot", from_pin = "inst/video_core/u_regs/offsets_reg_reg[22]/C", route_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", to_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
+]
+
+[drc]
+errors_max = 0
+
+[methodology]
+profile_zero_warning_rules = ["TIMING-1", "TIMING-13", "TIMING-28", "TIMING-30", "TIMING-34", "TIMING-42"]
+profile_expected_warning_counts = { "TIMING-9" = 1 }
+
+[cdc]
+profile_zero_critical_rules = ["CDC-10", "CDC-11", "CDC-12"]
+profile_expected_critical_counts = { "CDC-4" = 2 }
+gray_pointer_read_source_regex = "u_audio_fifo/rd_gray_reg\\[4:0\\]/C$"
+gray_pointer_read_destination_regex = "u_audio_fifo/rd_gray_wsync1_reg\\[4:0\\]/D$"
+gray_pointer_write_source_regex = "u_audio_fifo/wr_gray_reg\\[4:0\\]/C$"
+gray_pointer_write_destination_regex = "u_audio_fifo/wr_gray_rsync1_reg\\[4:0\\]/D$"
+
+[bus_skew]
+required_skew_ns = 5.500
+required_constraints = [
+  { name = "audio_fifo_read_gray", from_regex = "u_audio_fifo/rd_gray_reg\\[[0-9]+\\]", to_regex = "u_audio_fifo/rd_gray_wsync1_reg\\[[0-9]+\\]", min_endpoints = 5, min_met_paths = 1, min_met_slack_ns = 0.0 },
+  { name = "audio_fifo_write_gray", from_regex = "u_audio_fifo/wr_gray_reg\\[[0-9]+\\]", to_regex = "u_audio_fifo/wr_gray_rsync1_reg\\[[0-9]+\\]", min_endpoints = 5, min_met_paths = 1, min_met_slack_ns = 0.0 },
+]
+
+[pulse_width]
+zero_violation_profiles = ["480p60", "720p60", "1080p30"]
+
+[[pulse_width.exceptions]]
+profile = "1080p60"
+clock = "raw_serial"
+check_type = "Min Period"
+lib_pin = "OSERDESE2/CLK"
+slack_ns = -0.320
+slack_tolerance_ns = 0.0005
+classification = "Accepted XC7Z020-1 1080p60 raw_serial over-spec exception; does not claim device-spec compliance."
+expected_endpoint_suffixes = [
+  "hdmi_tx/u_clock_serdes/serializer_master/CLK",
+  "hdmi_tx/u_clock_serdes/serializer_slave/CLK",
+  "hdmi_tx/u_data0_serdes/serializer_master/CLK",
+  "hdmi_tx/u_data0_serdes/serializer_slave/CLK",
+  "hdmi_tx/u_data1_serdes/serializer_master/CLK",
+  "hdmi_tx/u_data1_serdes/serializer_slave/CLK",
+  "hdmi_tx/u_data2_serdes/serializer_master/CLK",
+  "hdmi_tx/u_data2_serdes/serializer_slave/CLK",
+]
+
+[[pulse_width.exceptions]]
+profile = "1080p60"
+clock = "raw_serial"
+check_type = "Min Period"
+lib_pin = "BUFIO/I"
+slack_ns = -0.319
+slack_tolerance_ns = 0.0005
+classification = "Same accepted XC7Z020-1 1080p60 raw_serial over-spec clock class; does not claim device-spec compliance."
+expected_endpoint_suffixes = ["inst/video_output/clocks/u_tmds_bufio/I"]
+
+[[profiles]]
+id = 0
+name = "480p60"
+clock_prefix = "evip_480"
+ref_pin = "CLKIN1"
+ref_clock = "clkout2_raw"
+case_value = 1
+clkout0_divide_f = 5.0
+clkout1_divide = 25
+clkout2_divide = 25
+clkout3_divide = 5
+ref_period_ns = 7.943
+serial_period_ns = 7.943
+serdes_period_ns = 39.715
+pixel_period_ns = 39.715
+monitor_period_ns = 7.943
+
+[[profiles]]
+id = 1
+name = "720p60"
+clock_prefix = "evip_720"
+ref_pin = "CLKIN2"
+ref_clock = "hd_ref_raw"
+case_value = 0
+clkout0_divide_f = 2.0
+clkout1_divide = 10
+clkout2_divide = 10
+clkout3_divide = 5
+ref_period_ns = 6.7340067
+serial_period_ns = 2.693603
+serdes_period_ns = 13.468013
+pixel_period_ns = 13.468013
+monitor_period_ns = 6.734007
+
+[[profiles]]
+id = 2
+name = "1080p30"
+clock_prefix = "evip_1080p30"
+ref_pin = "CLKIN2"
+ref_clock = "hd_ref_raw"
+case_value = 0
+clkout0_divide_f = 2.0
+clkout1_divide = 10
+clkout2_divide = 10
+clkout3_divide = 5
+ref_period_ns = 6.7340067
+serial_period_ns = 2.693603
+serdes_period_ns = 13.468013
+pixel_period_ns = 13.468013
+monitor_period_ns = 6.734007
+
+[[profiles]]
+id = 3
+name = "1080p60"
+clock_prefix = "evip_1080p60"
+ref_pin = "CLKIN2"
+ref_clock = "hd_ref_raw"
+case_value = 0
+clkout0_divide_f = 1.0
+clkout1_divide = 5
+clkout2_divide = 5
+clkout3_divide = 5
+ref_period_ns = 6.7340067
+serial_period_ns = 1.346801
+serdes_period_ns = 6.734007
+pixel_period_ns = 6.734007
+monitor_period_ns = 6.734007

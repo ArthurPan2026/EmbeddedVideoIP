@@ -235,10 +235,18 @@
           "duration_seconds_min": 2
         }
       ],
-      "7-30_jitter_limit": "One horizontal line period plus one audio sample period."
+      "7-30_jitter_limit": "One horizontal line period plus one audio sample period.",
+      "7-30_project_target": {
+        "peak_to_limit": {
+          "operator": "<",
+          "numerator": 2,
+          "denominator": 3
+        },
+        "applies_to": "all measured project CTS 7-30 vectors"
+      }
     },
     "additional_engineering_long_check": {
-      "bench": "tb_hdmi_cts730_vic1_10s",
+    "bench": "tb_hdmi_cts730_vic1_10s_48k_phase",
       "vic": 1,
       "sample_rate_hz": 48000,
       "duration_seconds": 10,
@@ -275,11 +283,22 @@
       "relationship_to_cts": "Engineering waveform regression; not a CTS 7-29/7-30 tuple."
     },
     "additional_high_rate_stress": {
-      "bench": "tb_hdmi_cts730_vic1_96k_2s",
+      "bench": "tb_hdmi_cts730_vic1_96k_2s_phase",
       "vic": 1,
       "sample_rate_hz": 96000,
       "duration_seconds_min": 2,
       "classification": "Project robustness stress for the declared 96 kHz profile; not an additional mandatory CTS 7-29/7-30 tuple."
+    },
+    "additional_video_mode_extension": {
+      "video_vics": [4, 34, 16],
+      "sample_rate_hz": 192000,
+      "bench_names": [
+        "tb_hdmi_cts730_vic4_192k_2s_phase",
+        "tb_hdmi_cts730_vic34_192k_2s_phase",
+        "tb_hdmi_cts730_vic16_192k_2s_phase"
+      ],
+      "classification": "Project robustness extension for 720p60, 1080p30, and 1080p60; these tuples are outside the selected formal CTS 7-30 combinations.",
+      "target": "Each measured peak deviation is strictly less than two-thirds of its CTS 7-30 limit."
     }
   },
   "evidence_labels": {
@@ -492,9 +511,9 @@
       ],
       "duration_seconds_min": 2,
       "planned_benches": [
-        "tb_hdmi_cts730_vic1_32k_2s",
-        "tb_hdmi_cts730_vic1_44k1_2s",
-        "tb_hdmi_cts730_vic1_10s"
+      "tb_hdmi_cts730_vic1_32k_2s_phase",
+      "tb_hdmi_cts730_vic1_44k1_2s_phase",
+      "tb_hdmi_cts730_vic1_10s_48k_phase"
       ]
     },
     {
@@ -511,8 +530,8 @@
       "duration_seconds_min": 2,
       "limit": "One horizontal line period plus one audio sample period.",
       "planned_benches": [
-        "tb_hdmi_cts730_vic1_192k_2s",
-        "tb_hdmi_cts730_vic1_10s"
+      "tb_hdmi_cts730_vic1_192k_2s_phase",
+      "tb_hdmi_cts730_vic1_10s_48k_phase"
       ]
     },
     {

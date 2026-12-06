@@ -29,6 +29,11 @@ def main() -> int:
         raise SystemExit("release required suites disagree with HDMI CTS contract")
     if not set(required).issubset(suites):
         raise SystemExit("release policy references an unknown workflow suite")
+    target = contract["suite_policy"].get("long_cts_tuples", {}).get("7-30_project_target", {}).get("peak_to_limit", {})
+    if (target.get("operator"), target.get("numerator"), target.get("denominator")) != ("<", 2, 3):
+        raise SystemExit("project CTS 7-30 target must be strictly below two-thirds of the standard limit")
+    if "audio_cts_model_crosscheck" not in suites.get("audio-cts-long", []):
+        raise SystemExit("audio-cts-long must include the exact RTL/model CTS cross-check")
 
     for suite, members in suites.items():
         if not members:
@@ -63,6 +68,12 @@ def main() -> int:
     extra_rate = contract["suite_policy"].get("additional_high_rate_stress", {})
     if extra_rate and extra_rate.get("bench") not in bench_names:
         raise SystemExit("additional high-rate stress references an undeclared bench")
+    video_extension = contract["suite_policy"].get("additional_video_mode_extension", {})
+    missing_video_benches = set(video_extension.get("bench_names", [])) - set(bench_names)
+    if missing_video_benches:
+        raise SystemExit(
+            f"video-mode CTS extension references undeclared benches: {sorted(missing_video_benches)}"
+        )
 
     if "tb_hdmi_audio_packets" not in bench_names:
         raise SystemExit("missing IEC 60958 packet bench")

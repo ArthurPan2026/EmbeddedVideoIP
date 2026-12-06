@@ -125,8 +125,15 @@ SYNTH_PROFILE_GENERICS: dict[str, dict[str, int]] = {
     },
     "composite_audio_off": {**_COMPOSITE_VIDEO_PROFILE, "ENABLE_HDMI_AUDIO": 0},
     "composite_audio_on": {**_COMPOSITE_VIDEO_PROFILE, "ENABLE_HDMI_AUDIO": 1},
+    "composite_audio_on_ycbcr": {
+        **_COMPOSITE_VIDEO_PROFILE,
+        "ENABLE_HDMI_AUDIO": 1,
+        "OUTPUT_COLOR_MODE": 1,
+        "COLORIMETRY": 1,
+        "YCC_RANGE": 1,
+    },
 }
-COMPOSITE_SYNTH_PROFILES = {"composite_audio_off", "composite_audio_on"}
+COMPOSITE_SYNTH_PROFILES = {"composite_audio_off", "composite_audio_on", "composite_audio_on_ycbcr"}
 IGNORED_DIRS = {".git", ".Xil", "__pycache__", ".cache", "build"}
 IGNORED_SUFFIXES = {".pyc", ".pyo"}
 

@@ -41,6 +41,10 @@ CTS 音频长测按指定组合执行：
 - 7-30 在 VIC 1 下测试 192 kHz（组合 1）和 48 kHz（组合 2），每组至少测量 2 秒。抖动限值为一个水平行周期加一个音频样本周期。
 - 现有的 VIC 1、48 kHz、10 秒测试同时覆盖 7-29 的 48 kHz 和 7-30 组合 2，测量时间超过 2 秒下限。
 - VIC 1、96 kHz、2 秒为项目额外的高采样率包调度压力测试，用于防止样本包占满时隙并饿死 ACR/InfoFrame；它不是 CTS 7-29/7-30 的额外强制组合。
+- 当前长测还包括 VIC 1 的 32、44.1、48、96、192 kHz 各 2.1 秒向量，以及 48 kHz 的 10.1 秒长窗；VIC 4、34、16 各增加 192 kHz 向量，作为 720p60、1080p30、1080p60 的工程扩展，不宣称为 CTS 7-30 额外强制组合。
+- 项目增加严格裕量门槛：每个测量向量都必须满足 `peak_deviation < (2/3) * CTS_7_30_limit`。这个门槛严于 CTS 标准限值，不替代 CTS 的 `<=` 判据。
+- 每个长测保存 Audio Sample Packet 轨迹。`tools/cts730_model.py` 用整数皮秒和有理数精确重算峰值、实际采样率与限值；`tools/validate_cts730_model.py` 将其与同一 RTL 日志交叉核对并执行严格 2/3 门槛。`audio-cts-long` 只有 RTL 测量和模型交叉核对都通过才算通过。
+- `tools/run_cts730_flow_suite.py` 只回灌前次 `bench.json` 状态为 passed 且日志/轨迹哈希匹配的 bench 结果；`run_video_tests.py` 随后再按当前 RTL、bench 和 Vivado 指纹决定是否命中缓存。输入不匹配的 bench 会重新仿真。
 
 ## 证据标签
 
