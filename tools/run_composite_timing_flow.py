@@ -59,11 +59,12 @@ def write_profile_manifest(policy: dict, path: Path) -> None:
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
-def write_route_detour_manifest(hold_policy: dict, path: Path) -> None:
+def write_route_detour_manifest(hold_policy: dict, path: Path, profile: str) -> None:
     target_whs = Decimal(str(hold_policy.get("route_detour_target_whs_ns", "0")))
     fallback_method = str(hold_policy.get("route_detour_fallback_method", "none"))
     fallback_min_delay = Decimal(str(hold_policy.get("route_detour_fallback_min_delay_ns", "0")))
-    detours = hold_policy.get("route_detours", [])
+    detours = (hold_policy.get("ycbcr_route_detours", [])
+               if "ycbcr" in profile.lower() else hold_policy.get("route_detours", []))
     if target_whs <= 0 or not isinstance(detours, list) or not detours:
         raise RuntimeError("Hold policy must declare a positive route-detour target and endpoint set")
     if fallback_method not in {"none", "standard_hold_fix"}:
@@ -151,6 +152,7 @@ def main() -> int:
         raise RuntimeError("Timing policy is missing the routed hold-fix policy")
     required_hold_fields = (
         "candidate_slack_limit_ns", "collection_scope", "target_whs_ns", "target_guardband_ns",
+        "ycbcr_candidate_slack_limit_ns", "ycbcr_target_whs_ns", "ycbcr_target_guardband_ns",
         "collection_limit", "max_refinement_passes", "max_profile_sweeps", "max_lut_delta",
         "max_bram_tile_delta", "directive", "stagnation_sweeps", "route_detour_target_whs_ns", "route_detours",
         "route_detour_fallback_method", "route_detour_fallback_min_delay_ns",
@@ -170,6 +172,13 @@ def main() -> int:
         raise RuntimeError(
             "candidate_slack_limit_ns must cover target_whs_ns plus target_guardband_ns"
         )
+    ycbcr_target = Decimal(str(hold_policy["ycbcr_target_whs_ns"]))
+    ycbcr_guard = Decimal(str(hold_policy["ycbcr_target_guardband_ns"]))
+    ycbcr_candidate = Decimal(str(hold_policy["ycbcr_candidate_slack_limit_ns"]))
+    if ycbcr_target < Decimal(str(policy["timing"]["hold_whs_min_ns"])):
+        raise RuntimeError("YCbCr hold target must meet the signed global WHS floor")
+    if ycbcr_candidate < ycbcr_target + ycbcr_guard:
+        raise RuntimeError("YCbCr candidate limit must cover target WHS plus guardband")
     if int(hold_policy["max_profile_sweeps"]) < 1:
         raise RuntimeError("max_profile_sweeps must be positive")
     if int(hold_policy["stagnation_sweeps"]) < 1:
@@ -183,7 +192,7 @@ def main() -> int:
     manifest_path = timing_root / "profile_manifest.tsv"
     write_profile_manifest(policy, manifest_path)
     route_detour_manifest = timing_root / "hold_route_detours.tsv"
-    write_route_detour_manifest(hold_policy, route_detour_manifest)
+    write_route_detour_manifest(hold_policy, route_detour_manifest, args.profile)
 
     model_script = ROOT / "tools/rgb_quantization_model.py"
     model = subprocess.run(
@@ -235,6 +244,13 @@ def main() -> int:
     route_profile = str(policy["route_profile"])
     if route_profile not in profile_names:
         raise RuntimeError(f"Canonical route profile {route_profile!r} is missing")
+    profile_is_ycbcr = "ycbcr" in args.profile.lower()
+    hold_directive = str(hold_policy["ycbcr_directive"] if profile_is_ycbcr else hold_policy["directive"])
+    profile_candidate_limit = (hold_policy["ycbcr_candidate_slack_limit_ns"] if profile_is_ycbcr else hold_policy["candidate_slack_limit_ns"])
+    profile_target_whs = (hold_policy["ycbcr_target_whs_ns"] if profile_is_ycbcr else hold_policy["target_whs_ns"])
+    profile_target_guardband = (hold_policy["ycbcr_target_guardband_ns"] if profile_is_ycbcr else hold_policy["target_guardband_ns"])
+    if hold_directive not in {"ExploreWithHoldFix", "ExploreWithAggressiveHoldFix", "standard_hold_fix", "timing_driven_route"}:
+        raise RuntimeError(f"Unsupported hold-fix strategy: {hold_directive}")
     profile_root = timing_root / "hold_profiles"
     if profile_root.exists():
         raise RuntimeError(f"Refusing to mix hold evidence from another run: {profile_root}")
@@ -262,9 +278,9 @@ def main() -> int:
                 [
                     "hold-pass", str(ROOT), str(checkpoint), str(timing_root), str(runtime_xdc), str(manifest_path),
                     profile_name, str(sweep), str(sweep_dir),
-                    str(hold_policy["candidate_slack_limit_ns"]), str(hold_policy["target_whs_ns"]),
-                    str(hold_policy["target_guardband_ns"]), str(hold_policy["collection_limit"]),
-                    str(hold_policy["directive"]), str(hold_policy["max_refinement_passes"]),
+                    str(profile_candidate_limit), str(profile_target_whs),
+                    str(profile_target_guardband), str(hold_policy["collection_limit"]),
+                    hold_directive, str(hold_policy["max_refinement_passes"]),
                 ],
                 timing_root,
                 sweep_dir / "vivado_hold.log",

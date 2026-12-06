@@ -311,6 +311,20 @@ module hdmi_source_protocol_case #(
   logic dvi_terc0, dvi_terc1, dvi_terc2;
   integer i, slot, interval;
   integer phy_was_released, protocol_warmup=0;
+  logic [23:0] rgb_pipe [0:10];
+  integer rgb_pipe_index;
+
+  // Independent reference delay for the ten-cycle RGB quantization path.
+  always_ff @(posedge pixel_clk or negedge aresetn) begin
+    if (!aresetn) begin
+      for (rgb_pipe_index = 0; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1)
+        rgb_pipe[rgb_pipe_index] <= 24'd0;
+    end else begin
+      rgb_pipe[0] <= video_rgb;
+      for (rgb_pipe_index = 1; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1)
+        rgb_pipe[rgb_pipe_index] <= rgb_pipe[rgb_pipe_index-1];
+    end
+  end
 
   embedded_video_ip_7series_tx #(
     .ENABLE_HDMI_AUDIO(ENABLE_AUDIO), .PIXEL_CLOCK_HZ(1_000_000),
@@ -690,10 +704,10 @@ module hdmi_source_protocol_case #(
                lane0,lane1,lane2);
       if (COLOR_MODE==0 && dut.active_profile_valid &&
           dut.active_video_vic===expected_vic(mode_timing_profile)) begin
-        if (dut.encoder_pixel_rbg !== expected_rgb(dut.rgb_pipe[10],dut.active_video_vic))
+        if (dut.encoder_pixel_rbg !== expected_rgb(rgb_pipe[10],dut.active_video_vic))
           $fatal(1,"RGB default quantization mismatch VIC%0d: input=%06h encoded_pixel=%06h expected=%06h",
-                 dut.active_video_vic,dut.rgb_pipe[10],dut.encoder_pixel_rbg,
-                 expected_rgb(dut.rgb_pipe[10],dut.active_video_vic));
+                 dut.active_video_vic,rgb_pipe[10],dut.encoder_pixel_rbg,
+                 expected_rgb(rgb_pipe[10],dut.active_video_vic));
         quantizer_checks=quantizer_checks+1;
       end
 

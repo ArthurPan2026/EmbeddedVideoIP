@@ -25,6 +25,10 @@ stagnation_sweeps = 1
 max_lut_delta = 1024
 max_bram_tile_delta = 0
 directive = "ExploreWithHoldFix"
+ycbcr_directive = "timing_driven_route"
+ycbcr_candidate_slack_limit_ns = 0.201
+ycbcr_target_whs_ns = 0.201
+ycbcr_target_guardband_ns = 0.000
 route_detour_target_whs_ns = 0.225
 route_detour_fallback_method = "standard_hold_fix"
 route_detour_fallback_min_delay_ns = 0.250
@@ -35,6 +39,13 @@ route_detours = [
   { name = "offset_to_snapshot", from_pin = "inst/video_core/u_regs/offsets_reg_reg[22]/C", route_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", to_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", min_delay_ps = 162, max_delay_ps = 1000 },
   { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
 ]
+ycbcr_route_detours = [
+  { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub2_q_reg[5]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", min_delay_ps = 197, max_delay_ps = 1000 },
+  { name = "offset_to_snapshot", from_pin = "inst/video_core/u_regs/offsets_reg_reg[22]/C", route_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", to_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
+]
+
 
 [drc]
 errors_max = 0

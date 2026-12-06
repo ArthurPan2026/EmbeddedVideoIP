@@ -386,7 +386,19 @@ proc evip_hold_optimize_routed_checkpoint {checkpoint report_dir policy} {
 
         if {$applied > 0} {
             puts "EVIP_HOLD_REPAIR_START: candidates=$candidate_count targets=$applied min_slack_ns=$minimum_slack"
-            phys_opt_design -directive [dict get $policy directive]
+            set hold_fix_strategy [dict get $policy directive]
+            if {$hold_fix_strategy eq "standard_hold_fix"} {
+                # Vivado 2025.2.1 ExploreWithHoldFix and standard hold-fix both crash in HAPSHoldFix for this YCbCr profile; serialize this isolated standard-hold attempt.
+                set_param general.maxThreads 1
+                puts "EVIP_HOLD_FIX_MODE: standard -hold_fix maxThreads=1"
+                phys_opt_design -hold_fix
+            } elseif {$hold_fix_strategy eq "timing_driven_route"} {
+                puts "EVIP_HOLD_FIX_MODE: timing-driven route under per-target set_min_delay"
+                route_design -directive Explore
+            } else {
+                puts "EVIP_HOLD_FIX_MODE: directive=$hold_fix_strategy"
+                phys_opt_design -directive $hold_fix_strategy
+            }
             update_timing
             set target_summary [evip_hold_target_violation_summary $targets]
             set remaining_target_count [dict get $target_summary violating_target_count]

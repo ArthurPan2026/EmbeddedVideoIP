@@ -40,8 +40,13 @@ def hold_utilization(path: Path) -> dict[str, int]:
     }
 
 
+def route_detour_specs(hold_policy: dict[str, Any], profile_name: str) -> dict[str, Any]:
+    key = "ycbcr_route_detours" if "ycbcr" in profile_name.lower() else "route_detours"
+    return {str(row["name"]): row for row in hold_policy.get(key, [])}
+
+
 def route_detour_apply_gate(timing_root: Path, hold_policy: dict[str, Any]) -> dict[str, Any]:
-    expected = {str(row["name"]): row for row in hold_policy.get("route_detours", [])}
+    expected = route_detour_specs(hold_policy, timing_root.name)
     detour_root = timing_root / "hold_profiles" / "route_detours"
     manifest_path = timing_root / "hold_route_detours.tsv"
     route_profile_xdc = timing_root / "route_1080p60_static.xdc"
@@ -143,9 +148,15 @@ def hold_repair_gate(
     policy: dict[str, Any],
     profiles: dict[str, Any],
 ) -> dict[str, Any]:
-    hold_policy = policy["hold_fix"]
+    hold_policy = dict(policy["hold_fix"])
+    if "ycbcr" in timing_root.name.lower():
+        hold_policy["candidate_slack_limit_ns"] = hold_policy["ycbcr_candidate_slack_limit_ns"]
+        hold_policy["target_whs_ns"] = hold_policy["ycbcr_target_whs_ns"]
+        hold_policy["target_guardband_ns"] = hold_policy["ycbcr_target_guardband_ns"]
+    validation_policy = dict(policy)
+    validation_policy["hold_fix"] = hold_policy
     route_detour_target = float(hold_policy["route_detour_target_whs_ns"])
-    expected_route_detours = {str(row["name"]): row for row in hold_policy["route_detours"]}
+    expected_route_detours = route_detour_specs(hold_policy, timing_root.name)
     before = hold_utilization(timing_root / "hold_util_before.rpt")
     after = hold_utilization(timing_root / "hold_util_after.rpt")
     lut_delta = after["slice_luts"] - before["slice_luts"]
@@ -192,7 +203,7 @@ def hold_repair_gate(
             profile_dir / "hold_candidates.tsv",
             profile_dir / "hold_targets.tsv",
             audit,
-            policy,
+            validation_policy,
         )
 
         final_check = key_values(profile_dir / "final_hold_check.tsv")
@@ -268,7 +279,7 @@ def hold_repair_gate(
                 sweep_dir / "hold_candidates.tsv",
                 sweep_dir / "hold_targets.tsv",
                 sweep_audit,
-                policy,
+                validation_policy,
             )
             sweep_match = re.fullmatch(r"sweep_(\d+)", sweep_dir.name)
             sweep_number = int(sweep_match.group(1)) if sweep_match else -1

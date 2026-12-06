@@ -345,7 +345,7 @@ module tb_embedded_video_ip_7series_tx;
           acr_payload[23:16]!==cts[15:8] || acr_payload[31:24]!==cts[7:0] ||
           acr_payload[39:32]!==8'h00 || acr_payload[47:40]!==8'h18 || acr_payload[55:48]!==8'h00)
         $fatal(1,"runtime ACR N/CTS mismatch for VIC %0d: pclk=%0d CTS=%h payload=%h",vic,pclk,cts,acr_payload);
-      avi_payload=dut_runtime_profile.color_avi_subpacket[0];
+      avi_payload=dut_runtime_profile.u_audio_packet_source.g_hdmi_audio_enabled.avi_sub[0];
       if (avi_payload[39:32]!==vic || avi_payload[23:16]!==pb2)
         $fatal(1,"runtime AVI VIC/aspect mismatch: VIC=%0d PB2=%h PB4=%h",vic,avi_payload[23:16],avi_payload[39:32]);
       if (dut_runtime_profile.u_line_slot_scheduler.h_total!==htotal ||
@@ -519,11 +519,11 @@ module tb_embedded_video_ip_7series_tx;
     repeat(6) @(posedge pixel_clk);
     @(negedge pixel_clk); aresetn=1; hdmi_audio_enable=1;
     #1;
-    if ((dut_ycbcr.color_avi_header !== 24'h0D0282) ||
-        (dut_ycbcr.color_avi_subpacket[0][15:8] !== 8'h50) ||
-        (dut_ycbcr.color_avi_subpacket[0][23:16] !== 8'h98) ||
-        (dut_ycbcr.color_avi_subpacket[0][31:24] !== 8'h00) ||
-        (dut_ycbcr.color_avi_subpacket[0][47:40] !== 8'h00))
+    if ((dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_header !== 24'h0D0282) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][15:8] !== 8'h50) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][23:16] !== 8'h98) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][31:24] !== 8'h00) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][47:40] !== 8'h00))
       $fatal(1, "TX YCbCr AVI InfoFrame does not advertise BT.709 limited-range 4:4:4");
 
     // 等待一个尚未启动的数据包，切路由前验证它会被安全取消。
