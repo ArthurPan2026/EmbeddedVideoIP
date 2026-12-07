@@ -24,7 +24,10 @@ max_profile_sweeps = 6
 stagnation_sweeps = 1
 max_lut_delta = 1024
 max_bram_tile_delta = 0
-directive = "ExploreWithHoldFix"
+# Vivado 2025.2.1 crashes in HAPSHoldFix::optimizeBufferInsert for this routed
+# IP. Use the project timing-driven route path under per-endpoint min-delay
+# constraints instead of invoking the failing post-route physical optimizer.
+directive = "timing_driven_route"
 ycbcr_directive = "timing_driven_route"
 ycbcr_candidate_slack_limit_ns = 0.201
 ycbcr_target_whs_ns = 0.201
@@ -32,17 +35,20 @@ ycbcr_target_guardband_ns = 0.000
 route_detour_target_whs_ns = 0.225
 route_detour_fallback_method = "standard_hold_fix"
 route_detour_fallback_min_delay_ns = 0.250
+# These v1.1 runtime RGB formatter paths were measured as the final shared-DCP
+# WHS limiters; each target includes a 10 ps route-delay guardband.
 route_detours = [
-  { name = "rgb_format_to_stage0", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[2]/C", route_pin = "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D", to_pin = "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D", min_delay_ps = 172, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
   { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
-  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub2_q_reg[5]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", min_delay_ps = 197, max_delay_ps = 1000 },
-  { name = "offset_to_snapshot", from_pin = "inst/video_core/u_regs/offsets_reg_reg[22]/C", route_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", to_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
   { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
 ]
 ycbcr_route_detours = [
+  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
   { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
-  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub2_q_reg[5]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D", min_delay_ps = 197, max_delay_ps = 1000 },
-  { name = "offset_to_snapshot", from_pin = "inst/video_core/u_regs/offsets_reg_reg[22]/C", route_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", to_pin = "inst/video_core/cfg_snapshot_reg[y_offset][6]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
   { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
 ]
 

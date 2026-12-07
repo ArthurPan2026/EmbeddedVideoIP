@@ -6,6 +6,7 @@ module tb_hdmi_tmds_mode_mux;
                          MODE_DATA_PAYLOAD=3'd6;
   logic pixel_clk=0, aresetn=0;
   logic [2:0] symbol_mode=MODE_CONTROL;
+  logic symbol_payload_active;
   logic hsync=0, vsync=0;
   logic [8:0] packet_data=0;
   logic [9:0] video_lane0=10'h155, video_lane1=10'h266, video_lane2=10'h0AA;
@@ -14,8 +15,10 @@ module tb_hdmi_tmds_mode_mux;
   logic [9:0] expected_lane0;
 
   always #5 pixel_clk=~pixel_clk;
-  hdmi_tmds_mode_mux #(.ENCODER_LATENCY(3)) dut (
+  always_comb symbol_payload_active = (symbol_mode == MODE_DATA_PAYLOAD);
+  hdmi_tmds_mode_mux #(.ENCODER_LATENCY(3), .USE_DIRECT_PAYLOAD_ACTIVE(1'b1)) dut (
     .pixel_clk(pixel_clk), .aresetn(aresetn), .symbol_mode(symbol_mode),
+    .symbol_payload_active(symbol_payload_active),
     .hsync(hsync), .vsync(vsync), .packet_data(packet_data),
     .video_lane0(video_lane0), .video_lane1(video_lane1), .video_lane2(video_lane2),
     .tmds_lane0(tmds_lane0), .tmds_lane1(tmds_lane1), .tmds_lane2(tmds_lane2)

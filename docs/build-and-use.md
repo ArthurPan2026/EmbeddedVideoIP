@@ -1,35 +1,40 @@
-# 构建和使用
+# Build and Use EmbeddedVideoIP
 
-## 在独立工程中使用 Vivado IP
+## Requirements
 
-1. 从 [GitHub Releases](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases) 下载对应 Vivado 版本的 IP ZIP。
-2. 解压后，在工程的 **Settings → IP → Repository** 添加包中的 `ip_repo/`。
-3. 刷新 Catalog，实例化 VLNV `panfpga.org:video:embedded_video_ip:1.0`。
-4. 参考 [组合式 IP 接口](composite-ip-api.md)、[寄存器映射](register-map.md) 与 [架构](architecture.md) 配置 AXI、视频时序、音频和 HDMI 输出。
+- Vivado 2025.2.1 for package, Catalog, example project, synthesis and implementation checks.
+- Python 3.15 through the configured uv environment for host tests and release tools.
+- The target FPGA board and its clock/pin constraints for board-level validation.
 
-Vivado 工程只需 IP ZIP。修改 IP 源码、重新打包或运行完整回归时，使用完整源码仓库。
+AMD licensed tools are not downloaded by the project. The tool host must already provide Vivado.
 
-## Vitis PS library
+## Repository workflow
 
-若 PS 应用需要视频输出 API，从 Releases 下载 `EmbeddedVideoIP-PS-Zynq7000-<version>.zip`，并将包内 `Video/Lib/` 放入应用源码树。加入头文件目录：
+The FPGAFlow manifest declares the active package, host tests, RTL benches and release gates. Run the plan to see selected stages and source fingerprints. Use fast mode for focused edits; use release mode for complete acceptance.
 
-- `Video/Lib/Inc`
-- `Video/Lib/XilinxZynq7000`
+Typical commands:
 
-将以下源文件加入 Vitis 应用：
+    fpga-flow --project fpga-project.toml plan
+    fpga-flow --project fpga-project.toml package --validate
+    fpga-flow --project fpga-project.toml sim
+    fpga-flow --project fpga-project.toml synth --part xc7z020clg400-1 --profile generic
+    fpga-flow --project fpga-project.toml release
 
-- `Video/Lib/Src/video_out.c`
-- `Video/Lib/XilinxZynq7000/video_out_xilinx.c`
+The generic synthesis profile includes all four EVIP output modes. Additional synthesis profiles cover DVI-only, HDMI audio and YCbCr configurations. Synthesis results describe EVIP only; VPSS resource and timing reports must come from the consumer project.
 
-该软件包使用 Apache-2.0。GBA-Zynq7020 将此库作为项目源码的一部分，并在 `fpga-project.toml` 声明版本与包来源。FPGAFlow 根据实际文件生成输入锁。
+Build output is written under build/fpga-flow. Package generation builds VLNV 2.0 from the canonical source and checks registered files. The release stage creates the hardware IP ZIP, the Zynq-7000 PS C library ZIP and SHA256SUMS.
 
-## 源码构建
+## Consumer integration
 
-源码开发基线为 Vivado 2025.2.1。工具版本与测试台定义保存在 `fpga-project.toml`。常用维护流程：
+The consumer converts its source to the AMD AXI4-Stream Video contract: 24-bit RBG, one pixel per beat, SOF in TUSER[0], EOL in TLAST and standard TREADY backpressure. When scaling is needed, the consumer configures AMD VPSS Scaler Only upstream and ensures its output dimensions equal the selected EVIP VIC.
 
-```sh
-fpga-flow inventory --project fpga-project.toml
-fpga-flow build --project fpga-project.toml --stage release --with-deps
-```
+The consumer platform adapter handles HPD/DDC/EDID. Application order:
 
-构建输出位于 `build/fpga-flow/runs/<run-id>/`，发布包位于发布 run 的 `work/artifacts/releases/`。`build/fpga-flow/current/` 提供当前交付视图。主机工具路径在仓库外的 FPGAFlow 本地配置中设置。源文件与发布资产版本通过 `VERSION`、Git tag 和 `RELEASE-METADATA.json` 关联。
+1. Read the sink EDID and select a compiled mode.
+2. Configure source or VPSS output format and size.
+3. Commit output mode, DVI/HDMI link, runtime RGB/YCbCr choice and optional audio using VideoOut_ConfigureMode.
+4. Poll status and inspect frame-size errors.
+
+For invalid EDID/DDC after three retries with HPD high, VideoOut_UpdateConnection returns a VIC 1 DVI-safe fallback request. Configure the source/VPSS to 640x480 before committing it. HPD low instead disables input and waits.
+
+See [the composite API](composite-ip-api.md), [register map](register-map.md), [migration guide](compatibility.md) and [VPSS consumer contract](vpss-integration.md).

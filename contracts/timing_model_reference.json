@@ -79,8 +79,42 @@
   },
   "current_hold_diagnostic": {
     "source_run_id": "20261206T082932Z-3aaed50112",
-    "evidence_status": "Completed Flow run; four routed endpoint classes cleared to the +0.225 ns target, then the serial-monitor divider became the +0.201 ns global bottleneck.",
+    "evidence_status": "The static_profile_worst_hold_paths entries remain historical 1.0 evidence. The 1.1.0 routed attempt removed the cross-clock setup failure and retimed the YCbCr arithmetic; it then failed with +0.489 ns 1080p60 WNS and two formatter-to-runtime-RGB hold endpoints at +0.181/+0.183 ns. These current measurements calibrate the next route targets; only a later complete timing_gate.json can establish acceptance.",
+    "current_source_checkpoint_sha256": "c6c4ded98764bf853dd3d6db9608766ba35989a3f042f1021c15228afe57e183",
     "route_detour_target_whs_ns": "0.225",
+    "current_v1_1_failed_signoff_observations": {
+      "source_checkpoint_sha256": "c6c4ded98764bf853dd3d6db9608766ba35989a3f042f1021c15228afe57e183",
+      "status": "Full route/signoff completed; gate failed and requires timing/hold-route repair",
+      "audio_hold_path": {
+        "from_pin": "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C",
+        "to_pin": "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D",
+        "profile_observations": {
+          "480p60": {"slack_ns": "0.189", "data_delay_ns": "0.280", "logic_delay_ns": "0.164", "route_delay_ns": "0.116"},
+          "720p60": {"slack_ns": "0.189", "data_delay_ns": "0.280", "logic_delay_ns": "0.164", "route_delay_ns": "0.116"},
+          "1080p30": {"slack_ns": "0.189", "data_delay_ns": "0.280", "logic_delay_ns": "0.164", "route_delay_ns": "0.116"},
+          "1080p60": {"slack_ns": "0.189", "data_delay_ns": "0.280", "logic_delay_ns": "0.164", "route_delay_ns": "0.116"}
+        }
+      },
+      "ycbcr_1080p60_setup_path": {
+        "from_pin": "inst/hdmi_tx/u_line_slot_scheduler/phase_count_reg[3]/C",
+        "to_pin": "inst/hdmi_tx/u_hdmi_mode_mux/payload_active_reg/D",
+        "slack_ns": "0.489",
+        "data_delay_ns": "6.227",
+        "logic_delay_ns": "2.345",
+        "route_delay_ns": "3.882",
+        "logic_levels": 7
+      },
+      "runtime_rgb_hold_paths": {
+        "bit21": {"from_pin": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", "to_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", "slack_ns": "0.181", "data_delay_ns": "0.280", "logic_delay_ns": "0.141", "route_delay_ns": "0.139"},
+        "bit23": {"from_pin": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", "to_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", "slack_ns": "0.183", "data_delay_ns": "0.279", "logic_delay_ns": "0.141", "route_delay_ns": "0.138"}
+      },
+      "output_color_cdc_setup_path": {
+        "from_pin": "inst/tx_output_color_ycbcr_reg/C",
+        "to_pin": "inst/hdmi_tx/output_color_meta_reg/D",
+        "slack_ns_1080p60": "-2.202",
+        "classification": "Asynchronous configuration synchronizer; first stage must be excluded from ordinary setup analysis"
+      }
+    },
     "static_profile_worst_hold_paths": {
       "480p60": {
         "source": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[2]/C",
@@ -109,15 +143,28 @@
     },
     "boundary_hold_path_classes": [
       {
-        "name": "rgb_format_to_stage0",
-        "from_pin": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[2]/C",
-        "route_pin": "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D",
-        "to_pin": "inst/hdmi_tx/g_rgb_8bit.u_color_pipeline/rgb_stage0_reg[2]/D",
-        "baseline_whs_ns": "0.194",
-        "data_delay_ns": "0.295",
-        "logic_delay_ns": "0.164",
-        "route_delay_ns": "0.131",
-        "clock_skew_ns": "0.016",
+        "name": "runtime_rgb_stage0_bit21",
+        "from_pin": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C",
+        "route_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D",
+        "to_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D",
+        "baseline_whs_ns": "0.181",
+        "data_delay_ns": "0.280",
+        "logic_delay_ns": "0.141",
+        "route_delay_ns": "0.139",
+        "clock_skew_ns": "0.013",
+        "logic_levels": 0,
+        "profiles": ["480p60", "720p60", "1080p30", "1080p60"]
+      },
+      {
+        "name": "runtime_rgb_stage0_bit23",
+        "from_pin": "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C",
+        "route_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D",
+        "to_pin": "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D",
+        "baseline_whs_ns": "0.183",
+        "data_delay_ns": "0.279",
+        "logic_delay_ns": "0.141",
+        "route_delay_ns": "0.138",
+        "clock_skew_ns": "0.013",
         "logic_levels": 0,
         "profiles": ["480p60", "720p60", "1080p30", "1080p60"]
       },
@@ -136,27 +183,14 @@
       },
       {
         "name": "audio_subpacket_to_assembler",
-        "from_pin": "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub2_q_reg[5]/C",
-        "route_pin": "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D",
-        "to_pin": "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[2][5]/D",
-        "baseline_whs_ns": "0.200",
-        "data_delay_ns": "0.303",
-        "logic_delay_ns": "0.141",
-        "route_delay_ns": "0.162",
-        "clock_skew_ns": "0.032",
-        "logic_levels": 0,
-        "profiles": ["480p60", "720p60", "1080p30", "1080p60"]
-      },
-      {
-        "name": "offset_to_snapshot",
-        "from_pin": "inst/video_core/u_regs/offsets_reg_reg[22]/C",
-        "route_pin": "inst/video_core/cfg_snapshot_reg[y_offset][6]/D",
-        "to_pin": "inst/video_core/cfg_snapshot_reg[y_offset][6]/D",
-        "baseline_whs_ns": "0.200",
-        "data_delay_ns": "0.268",
-        "logic_delay_ns": "0.141",
-        "route_delay_ns": "0.127",
-        "clock_skew_ns": "0.022",
+        "from_pin": "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C",
+        "route_pin": "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D",
+        "to_pin": "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D",
+        "baseline_whs_ns": "0.189",
+        "data_delay_ns": "0.280",
+        "logic_delay_ns": "0.164",
+        "route_delay_ns": "0.116",
+        "clock_skew_ns": "0.013",
         "logic_levels": 0,
         "profiles": ["480p60", "720p60", "1080p30", "1080p60"]
       },

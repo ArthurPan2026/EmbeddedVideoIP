@@ -1,34 +1,71 @@
-# EmbeddedVideoIP AXI-Lite 寄存器表
+# EmbeddedVideoIP 1.1.0 AXI-Lite Register Map
 
-寄存器宽度为 32 bit，地址按字节计，小端。AXI-Lite 的 AW 和 W 通道独立握手。接口支持 byte strobe，地址窗口至少为 0x40 字节。
+All addresses are byte offsets. Registers are 32 bits wide. Writes honor WSTRB; the AXI-Lite write response is SLVERR when a mode commit requests an unsupported mode, mismatched dimensions, an invalid DVI/HDMI combination, or a value outside a register's legal range.
 
-## 控制与状态
+## Registers
 
-CTRL bit 8 提交视频几何。bit 9 启动一帧 BRAM 读取。bit 10 清除 sticky 错误。bit 11 暂停输入并丢弃当前不完整帧。bit 12 恢复输入。bit 13 选择 DVI 或 HDMI framing。复位时进入 DVI-safe 状态。
+| Offset | Name | Access | Meaning |
+|---:|---|---|---|
+| 0x00 | CONTROL | R/W | Stream enable, output VIC, link/color/audio policy, commit pulse and sticky-error clear |
+| 0x04 | INPUT_SIZE | R/W | [15:0] input width, [31:16] input height |
+| 0x08 | STATUS | R | Stream/mode state, compiled-mode mask, DVI-only capability, HDMI diagnostics and PHY error bits |
+| 0x0C | FRAME_COUNT | R | Number of accepted SOF markers |
+| 0x10 | FRAME_ERRORS | R | Sticky AXI Video SOF/EOL size-monitor flags |
+| 0x14 | AUDIO_GAIN_Q15 | R/W | HDMI PCM gain, unsigned Q1.15, 0..32768 |
+| 0x18 | AUDIO_STATUS | R | HDMI audio active, FIFO underflow/overflow sticky bits and PHY error bits |
 
-模式请求放在 CTRL[15:14]。模式 0、1、2、3 分别对应 VIC 1、4、34、16，即 480p60、720p60、1080p30、1080p60。同一次 CTRL 写入同时置 bit 8 和 bit 16，提交新模式和 scaler 几何。
+### CONTROL (0x00)
 
-| 偏移 | 名称 | 访问 | 字段 |
-|---|---|---|---|
-| 0x00 | CTRL | RW/W1P | bit 0 视频使能；bits [2:1] 视频源；bit 3 最近邻 scaler；bit 4 stretch；bits [6:5] 像素格式；bit 8 几何提交；bit 9 BRAM frame start；bit 10 清错；bit 11 暂停/中止；bit 12 恢复；bit 13 link mode；bits [15:14] 输出模式；bit 16 mode commit 脉冲 |
-| 0x04 | INPUT_SIZE | RW | bits [15:0] 输入宽度；bits [31:16] 输入高度 |
-| 0x08 | STRIDE_BYTES | RW | 源帧相邻行首地址的字节间距 |
-| 0x0C | BRAM_BASE_WORD | RW | BRAM 读取器起始地址，单位为 32-bit word |
-| 0x10 | STATUS | RO | 模式错误、切换忙、活动模式、HDMI 遥测、活动视频源、BRAM/pipeline busy、配置待提交、stream held 和视频使能 |
-| 0x14 | FRAME_COUNT | RO | 已完成输出帧数 |
-| 0x18 | ERROR_FLAGS | RO | scaler、输入 profile 和 BRAM 的 sticky 错误 |
-| 0x1C | ACTIVE_SIZE_CFG | RW | 活动画面宽度和高度 |
-| 0x20 | OFFSETS | RW | 输出画布 x/y offset |
-| 0x24 | SOURCE_ORIGIN | RW | 输入裁剪起点 |
-| 0x28 | X_RATIO | RW | source step 和 DDA remainder |
-| 0x2C | Y_RATIO | RW | source step 和 DDA remainder |
-| 0x30 | ACTIVE_SIZE | RO | 活动画面宽度和高度 |
-| 0x34 | AUDIO_CTRL | RW | bit 0 HDMI 音频使能；bit 1 静音 |
-| 0x38 | AUDIO_GAIN_Q15 | RW | Q15 增益，0～32768；32768 为 unity gain |
-| 0x3C | AUDIO_STATUS | RO | 音频使能状态和欠载 sticky |
+| Bits | Name | Meaning |
+|---:|---|---|
+| 0 | STREAM_ENABLE | Gates AXI Video input acceptance |
+| 2:1 | MODE | 0: VIC 1 640×480p60; 1: VIC 4 1280×720p60; 2: VIC 34 1920×1080p30; 3: VIC 16 1920×1080p60 |
+| 3 | HDMI_LINK | 0: DVI-compatible framing; 1: HDMI packet framing, unavailable in DVI-only builds |
+| 4 | YCBCR | Runtime color selection: 0 RGB, 1 YCbCr 4:4:4. Ignored in DVI-safe framing and DVI-only builds |
+| 5 | HDMI_AUDIO_ENABLE | Runtime audio request, available only when compiled and using HDMI |
+| 6 | AUDIO_MUTE | Mute request |
+| 7 | MODE_COMMIT | Write-one pulse. Atomically commits mode, link and color settings after input dimensions were staged |
+| 8 | CLEAR_ERRORS | Write-one pulse clearing the mode, frame and audio sticky error flags |
 
-EDID 读取和输出模式选择由外部控制软件完成。PL 在旧帧边界等待，再切换像素时钟、时序和 scaler 几何。时钟未锁定、几何无效或新时序未出现 VSYNC 时，控制器保持 reset hold 和 DVI-safe framing。
+Changing bits 4:1 requires setting MODE_COMMIT in the same write. A rejected write leaves the current configuration unchanged. The clock/mode transition controller is pulsed when the selected VIC changes or when a failed mode must be retried; link/color/audio changes for the same VIC still commit atomically without restarting the output clock. Bits 7:8 are pulses and read back as zero.
 
-## PCM AXI4-Stream 格式
+### STATUS (0x08)
 
-Composite 顶层提供 `audio_pcm_clk` 和 48-bit AXI4-Stream PCM 输入。`TDATA[23:0]` 是有符号 24-bit 左声道，`TDATA[47:24]` 是有符号 24-bit 右声道。每个 `TVALID && TREADY` 握手表示一对立体声样本。源端在背压期间保持 `TDATA` 和 `TVALID` 稳定。默认采样率为 48 kHz。
+| Bits | Meaning |
+|---:|---|
+| 0 | Stream enabled |
+| 1 | Output mode transition busy |
+| 2 | Output mode transition error |
+| 4:3 | Active mode ID |
+| 5 | Staged dimensions and selected mode are valid and compiled |
+| 9:6 | Compile-time mode mask: bit 0 VIC 1 is always one; bits 1–3 are VIC 4, 34 and 16 |
+| 10 | DVI-only build |
+| 11 | Current software-requested HDMI link bit |
+| 12 | One or more frame-size errors are sticky |
+| 18:13 | HDMI clock/runtime diagnostic status, passed through from the transmitter monitor |
+| 20:19 | Synchronized TMDS PHY error bits |
+| 21 | HDMI audio capability was compiled into this build |
+| 24:22 | Compiled audio rate ID: 0=32 kHz, 1=44.1 kHz, 2=48 kHz, 3=96 kHz, 4=192 kHz |
+
+### FRAME_ERRORS (0x10)
+
+| Bit | Meaning |
+|---:|---|
+| 0 | Accepted line length differs from the configured input width |
+| 1 | Frame line count differs from the configured input height; checked at the next SOF |
+| 2 | A video beat arrived before the first SOF |
+
+The core forwards valid AXI Video beats without scaling. It checks accepted beats only (TVALID and TREADY); a frame-size error is diagnostic and does not rewrite or crop the stream.
+
+### AUDIO_STATUS (0x18)
+
+| Bit | Meaning |
+|---:|---|
+| 0 | HDMI audio packets currently enabled |
+| 1 | Audio FIFO underflow sticky flag |
+| 2 | Audio FIFO overflow sticky flag |
+| 4:3 | Synchronized TMDS PHY error bits |
+
+## Commit order
+
+The consumer configures its source or VPSS scaler first. It then writes the expected input dimensions to INPUT_SIZE, writes the selected VIC/link/color/audio settings and MODE_COMMIT to CONTROL, and waits for STATUS[1] to clear. Input width and height must exactly equal the selected output mode; no EVIP scaler geometry or source registers exist.

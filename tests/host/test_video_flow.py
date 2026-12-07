@@ -33,7 +33,7 @@ Hold  :            0  Failing Endpoints,  Worst Slack        0.100ns,  Total Vio
 
 
 def write_synth_fixture(output_dir: Path, name: str = "fixture",
-                        checkpoint_name: str = "video_pipeline.dcp",
+                        checkpoint_name: str = "embedded_video_ip.dcp",
                         timing_report: str = TIMING_FIXTURE) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "utilization.rpt").write_text(UTILIZATION_FIXTURE, encoding="utf-8")
@@ -48,54 +48,26 @@ def write_synth_fixture(output_dir: Path, name: str = "fixture",
 
 class VideoFlowProfileTests(unittest.TestCase):
     def test_profile_parameter_maps(self) -> None:
-        self.assertEqual(video_flow.synth_profile_generics("generic"), {})
-        lutram = video_flow.synth_profile_generics("vdma_scaler_lutram")
-        self.assertEqual(lutram["MAX_INPUT_WIDTH"], 640)
-        self.assertEqual(lutram["MAX_INPUT_HEIGHT"], 480)
-        self.assertEqual(lutram["OUTPUT_WIDTH"], 640)
-        self.assertEqual(lutram["OUTPUT_HEIGHT"], 480)
-        self.assertEqual(lutram["ENABLE_BRAM_SOURCE"], 0)
-        self.assertEqual(lutram["ENABLE_HLS_SOURCE"], 0)
-        self.assertEqual(lutram["ENABLE_VDMA_SOURCE"], 1)
-        self.assertEqual(lutram["SOURCE_SELECT_MODE"], 1)
-        self.assertEqual(lutram["FIXED_SOURCE"], 2)
-        self.assertEqual(lutram["FORMAT_SELECT_MODE"], 1)
-        self.assertEqual(lutram["FIXED_FORMAT"], 2)
-        self.assertEqual(lutram["MAX_SCALER_INPUT_WIDTH"], 640)
-        self.assertEqual(lutram["MAX_SCALER_INPUT_HEIGHT"], 480)
-        self.assertEqual(lutram["ENABLE_SCALER"], 1)
-        self.assertEqual(lutram["LINE_BUFFER_IMPLEMENTATION"], 0)
+        all_modes = video_flow.synth_profile_generics("generic")
+        self.assertEqual(all_modes["ENABLE_720P60"], 1)
+        self.assertEqual(all_modes["ENABLE_1080P30"], 1)
+        self.assertEqual(all_modes["ENABLE_1080P60"], 1)
+        self.assertEqual(all_modes["ENABLE_HDMI_AUDIO"], 0)
+        self.assertEqual(all_modes["DVI_ONLY"], 0)
 
-        bram = video_flow.synth_profile_generics("vdma_scaler_bram")
-        self.assertEqual(bram["MAX_SCALER_INPUT_WIDTH"], 640)
-        self.assertEqual(bram["ENABLE_SCALER"], 1)
-        self.assertEqual(bram["LINE_BUFFER_IMPLEMENTATION"], 1)
+        audio = video_flow.synth_profile_generics("composite_hdmi_audio_all_modes")
+        self.assertEqual(audio["ENABLE_HDMI_AUDIO"], 1)
+        self.assertEqual(audio["DVI_ONLY"], 0)
+        dvi = video_flow.synth_profile_generics("composite_dvi_all_modes")
+        self.assertEqual(dvi["DVI_ONLY"], 1)
+        self.assertEqual(dvi["ENABLE_HDMI_AUDIO"], 0)
+        vga = video_flow.synth_profile_generics("composite_hdmi_480p")
+        self.assertEqual(vga["ENABLE_720P60"], 0)
+        self.assertEqual(vga["ENABLE_1080P30"], 0)
+        self.assertEqual(vga["ENABLE_1080P60"], 0)
 
-        passthrough = video_flow.synth_profile_generics("passthrough")
-        self.assertEqual(passthrough["ENABLE_BRAM_SOURCE"], 0)
-        self.assertEqual(passthrough["ENABLE_HLS_SOURCE"], 0)
-        self.assertEqual(passthrough["ENABLE_VDMA_SOURCE"], 1)
-        self.assertEqual(passthrough["SOURCE_SELECT_MODE"], 1)
-        self.assertEqual(passthrough["FIXED_SOURCE"], 2)
-        self.assertEqual(passthrough["FORMAT_SELECT_MODE"], 1)
-        self.assertEqual(passthrough["FIXED_FORMAT"], 2)
-        self.assertEqual(passthrough["OUTPUT_WIDTH"], 640)
-        self.assertEqual(passthrough["OUTPUT_HEIGHT"], 480)
-        self.assertEqual(passthrough["ENABLE_SCALER"], 0)
-        self.assertNotIn("MAX_SCALER_INPUT_WIDTH", passthrough)
-
-        audio_off = video_flow.synth_profile_generics("composite_audio_off")
-        audio_on = video_flow.synth_profile_generics("composite_audio_on")
-        self.assertEqual(audio_off["ENABLE_HDMI_AUDIO"], 0)
-        self.assertEqual(audio_on["ENABLE_HDMI_AUDIO"], 1)
-        self.assertEqual(audio_off["MAX_SCALER_INPUT_WIDTH"], 240)
-        self.assertEqual(audio_off["MAX_SCALER_INPUT_HEIGHT"], 160)
-        self.assertEqual(
-            {key: value for key, value in audio_off.items() if key != "ENABLE_HDMI_AUDIO"},
-            {key: value for key, value in audio_on.items() if key != "ENABLE_HDMI_AUDIO"},
-        )
-        self.assertEqual(video_flow.synth_checkpoint_name("composite_audio_on"), "embedded_video_ip.dcp")
-        self.assertEqual(video_flow.synth_checkpoint_name("vdma_scaler_lutram"), "video_pipeline.dcp")
+        self.assertEqual(video_flow.synth_checkpoint_name("generic"), "embedded_video_ip.dcp")
+        self.assertEqual(video_flow.synth_checkpoint_name("composite_dvi_all_modes"), "embedded_video_ip.dcp")
 
         with self.assertRaises(video_flow.FlowError):
             video_flow.synth_profile_generics("unknown")
@@ -116,13 +88,13 @@ class VideoFlowProfileTests(unittest.TestCase):
         self.assertNotIn("--standard-xsim", args[1])
         self.assertEqual(kwargs["success_marker"], "VIDEO_TESTS_PASS")
 
-    def test_synth_tcl_adds_validated_generic_pairs(self) -> None:
-        synth_tcl = (REPO_ROOT / "tools/synth_core.tcl").read_text(encoding="utf-8")
-        self.assertEqual(synth_tcl.count("lappend synth_command -generic"), 1)
-        self.assertIn("lappend synth_command -generic $generic", synth_tcl)
-        self.assertIn("eval $synth_command", synth_tcl)
-        self.assertNotIn("synth_design {*}$synth_command", synth_tcl)
-        self.assertIn('puts "VIDEO_SYNTH_COMMAND: $synth_command"', synth_tcl)
+    def test_composite_synth_tcl_validates_mode_and_dvi_capabilities(self) -> None:
+        synth_tcl = (REPO_ROOT / "tools/synth_composite.tcl").read_text(encoding="utf-8")
+        self.assertIn("panfpga.org:video:embedded_video_ip:2.0", synth_tcl)
+        self.assertIn("CONFIG.ENABLE_720P60", synth_tcl)
+        self.assertIn("CONFIG.MAX_INPUT_WIDTH", synth_tcl)
+        self.assertIn("CONFIG.DVI_ONLY", synth_tcl)
+        self.assertIn("s_axis_video", synth_tcl)
 
     def test_synth_report_parser_collects_resources_and_setup_hold(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -143,34 +115,29 @@ class VideoFlowProfileTests(unittest.TestCase):
 
     def test_command_synth_forwards_selected_generics_and_profile_path(self) -> None:
         vivado = Path("/fake/vivado")
-        args = SimpleNamespace(vivado=str(vivado), part="xc7z020clg400-1", profile="vdma_scaler_lutram")
+        args = SimpleNamespace(vivado=str(vivado), part="xc7z020clg400-1", profile="composite_hdmi_all_modes")
         with patch.object(video_flow, "resolve_vivado", return_value=vivado), patch.object(video_flow, "vivado_version", return_value="2025.2.1"), patch.object(video_flow, "input_manifest", return_value={"rtl": "sha"}), patch.object(video_flow, "run_stage") as run_stage:
             video_flow.command_synth(args)
 
         command = run_stage.call_args.args[1]
         self.assertEqual(run_stage.call_args.args[0], "synth")
-        self.assertIn("profiles/vdma_scaler_lutram", Path(command[command.index("-tclargs") + 3]).as_posix())
+        self.assertIn("profiles/composite_hdmi_all_modes", Path(command[command.index("-tclargs") + 4]).as_posix())
         forwarded = set(command[command.index("-tclargs") + 4:])
-        self.assertIn("ENABLE_BRAM_SOURCE=0", forwarded)
-        self.assertIn("ENABLE_HLS_SOURCE=0", forwarded)
-        self.assertIn("ENABLE_VDMA_SOURCE=1", forwarded)
-        self.assertIn("FIXED_SOURCE=2", forwarded)
-        self.assertIn("FIXED_FORMAT=2", forwarded)
-        self.assertIn("MAX_SCALER_INPUT_WIDTH=640", forwarded)
-        self.assertIn("MAX_SCALER_INPUT_HEIGHT=480", forwarded)
-        self.assertIn("ENABLE_SCALER=1", forwarded)
-        self.assertIn("LINE_BUFFER_IMPLEMENTATION=0", forwarded)
-        self.assertEqual(run_stage.call_args.kwargs["profile"], "vdma_scaler_lutram")
+        self.assertIn("ENABLE_720P60=1", forwarded)
+        self.assertIn("ENABLE_1080P30=1", forwarded)
+        self.assertIn("ENABLE_1080P60=1", forwarded)
+        self.assertIn("DVI_ONLY=0", forwarded)
+        self.assertEqual(run_stage.call_args.kwargs["profile"], "composite_hdmi_all_modes")
 
     def test_command_synth_uses_composite_script_and_audio_static_parameter(self) -> None:
         vivado = Path("/fake/vivado")
-        args = SimpleNamespace(vivado=str(vivado), part="xc7z020clg400-1", profile="composite_audio_on")
+        args = SimpleNamespace(vivado=str(vivado), part="xc7z020clg400-1", profile="composite_hdmi_audio_all_modes")
         with patch.object(video_flow, "resolve_vivado", return_value=vivado), patch.object(video_flow, "vivado_version", return_value="2025.2.1"), patch.object(video_flow, "input_manifest", return_value={"rtl": "sha"}), patch.object(video_flow, "run_stage") as run_stage:
             video_flow.command_synth(args)
 
         command = run_stage.call_args.args[1]
         self.assertTrue(any("synth_composite.tcl" in arg for arg in command))
-        self.assertIn("profiles/composite_audio_on", Path(command[command.index("-tclargs") + 4]).as_posix())
+        self.assertIn("profiles/composite_hdmi_audio_all_modes", Path(command[command.index("-tclargs") + 4]).as_posix())
         self.assertIn("ENABLE_HDMI_AUDIO=1", command)
         self.assertEqual(run_stage.call_args.kwargs["success_marker"], "EMBEDDED_VIDEO_IP_SYNTH_PASS")
 
@@ -178,7 +145,7 @@ class VideoFlowProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             part = "xc7z020clg400-1"
-            profile = "composite_audio_off"
+            profile = "composite_hdmi_all_modes"
             timing = TIMING_FIXTURE.replace(
                 "0.100        0.000                      0                   10",
                 "-2.182       -4.365                      2                   10",
@@ -194,7 +161,7 @@ class VideoFlowProfileTests(unittest.TestCase):
                 )
                 return SimpleNamespace(
                     returncode=0,
-                    stdout="EMBEDDED_VIDEO_IP_SYNTH_PASS: profile=composite_audio_off\n",
+                    stdout="EMBEDDED_VIDEO_IP_SYNTH_PASS: profile=composite_hdmi_all_modes\n",
                     stderr="",
                 )
 
@@ -204,7 +171,7 @@ class VideoFlowProfileTests(unittest.TestCase):
                 profile=profile, runner=runner,
                 success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
-            record = video_flow.read_manifest(root)["stages"]["synth:composite_audio_off"]
+            record = video_flow.read_manifest(root)["stages"]["synth:composite_hdmi_all_modes"]
             self.assertFalse(record["qor"]["timing"]["hold_pass"])
             self.assertFalse(record["qor"]["timing_signoff"])
             self.assertIn("pre-route OOC", record["qor"]["timing_scope"])
@@ -222,46 +189,50 @@ class VideoFlowProfileTests(unittest.TestCase):
                     write_synth_fixture(output_dir, profile)
                     return SimpleNamespace(
                         returncode=0,
-                        stdout=f"VIDEO_SYNTH_PASS: profile={profile}\\n",
+                        stdout=f"EMBEDDED_VIDEO_IP_SYNTH_PASS: profile={profile}\\n",
                         stderr="",
                     )
                 return runner
 
             inputs = {"rtl": "same-inputs"}
-            for profile in ("generic", "vdma_scaler_lutram", "vdma_scaler_bram", "passthrough"):
-                command = ["vivado", "synth_core.tcl", profile]
+            profiles = ("generic", "composite_hdmi_audio_all_modes",
+                        "composite_dvi_all_modes", "composite_hdmi_480p")
+            for profile in profiles:
+                command = ["vivado", "synth_composite.tcl", profile]
                 video_flow.run_stage(
                     "synth", command, Path("/fake/vivado"), inputs, part,
                     root=root, tool_version="2025.2.1", profile=profile,
-                    runner=runner_for(profile), success_marker="VIDEO_SYNTH_PASS",
+                    runner=runner_for(profile), success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
                 )
 
             generic_dir = root / "build/fpga-flow/synth" / part
-            lutram_dir = root / "build/fpga-flow/synth" / part / "profiles/vdma_scaler_lutram"
-            bram_dir = root / "build/fpga-flow/synth" / part / "profiles/vdma_scaler_bram"
-            passthrough_dir = root / "build/fpga-flow/synth" / part / "profiles/passthrough"
+            audio_dir = root / "build/fpga-flow/synth" / part / "profiles/composite_hdmi_audio_all_modes"
+            dvi_dir = root / "build/fpga-flow/synth" / part / "profiles/composite_dvi_all_modes"
+            vga_dir = root / "build/fpga-flow/synth" / part / "profiles/composite_hdmi_480p"
             generic_before = (generic_dir / "utilization.rpt").read_text(encoding="utf-8")
-            self.assertEqual((lutram_dir / "utilization.rpt").read_text(encoding="utf-8"), UTILIZATION_FIXTURE)
-            self.assertTrue((bram_dir / "qor.json").is_file())
+            self.assertEqual((audio_dir / "utilization.rpt").read_text(encoding="utf-8"), UTILIZATION_FIXTURE)
+            self.assertTrue((dvi_dir / "qor.json").is_file())
             self.assertEqual(
-                json.loads((bram_dir / "qor.json").read_text(encoding="utf-8"))["profile"],
-                "vdma_scaler_bram",
+                json.loads((dvi_dir / "qor.json").read_text(encoding="utf-8"))["profile"],
+                "composite_dvi_all_modes",
             )
-            self.assertNotEqual(lutram_dir, passthrough_dir)
+            self.assertNotEqual(audio_dir, vga_dir)
 
             hit = video_flow.run_stage(
-                "synth", ["vivado", "synth_core.tcl", "vdma_scaler_lutram"], Path("/fake/vivado"),
-                inputs, part, root=root, tool_version="2025.2.1", profile="vdma_scaler_lutram",
-                runner=runner_for("vdma_scaler_lutram"), success_marker="VIDEO_SYNTH_PASS",
+                "synth", ["vivado", "synth_composite.tcl", "composite_hdmi_audio_all_modes"], Path("/fake/vivado"),
+                inputs, part, root=root, tool_version="2025.2.1", profile="composite_hdmi_audio_all_modes",
+                runner=runner_for("composite_hdmi_audio_all_modes"),
+                success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertFalse(hit)
-            self.assertEqual(calls, ["generic", "vdma_scaler_lutram", "vdma_scaler_bram", "passthrough"])
+            self.assertEqual(calls, list(profiles))
             self.assertEqual((generic_dir / "utilization.rpt").read_text(encoding="utf-8"), generic_before)
 
             manifest = video_flow.read_manifest(root)
             self.assertEqual(
                 set(manifest["stages"]),
-                {"synth:generic", "synth:vdma_scaler_lutram", "synth:vdma_scaler_bram", "synth:passthrough"},
+                {"synth:generic", "synth:composite_hdmi_audio_all_modes",
+                 "synth:composite_dvi_all_modes", "synth:composite_hdmi_480p"},
             )
 
     def test_sim_restores_exact_success_beyond_the_recent_run_window(self) -> None:
@@ -430,12 +401,10 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
     def make_source_tree(self, root: Path) -> None:
         files = [
             "tools/video_flow.py",
-            "tools/package_ip.tcl",
             "tools/package_composite_ip.tcl",
             "tools/package_all.tcl",
             "tools/generate_package_metadata.py",
             "tools/validate_ip_catalog.tcl",
-            "tools/synth_core.tcl",
             "tools/synth_composite.tcl",
             "tools/run_video_tests.sh",
             "tools/rtl_manifest.py",
@@ -448,6 +417,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv",
             "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0_wrapper.v",
             "ip/video_pipeline_1_0/hdl/embedded_video_ip_top.v",
+            "ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv",
             "ip/video_pipeline_1_0/hdl/embedded_video_ip_timing_gen_wrapper.v",
             "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc",
             "ip/video_pipeline_1_0/hdl/audio_event_pulse_sync.sv",
@@ -474,6 +444,8 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv",
             "ip_repo/if/tmds_v1_0/tmds.xml",
             "ip_repo/if/tmds_v1_0/tmds_rtl.xml",
+            *(f"ip/video_pipeline_1_0/hdl/{name}" for name in video_flow.PACKAGE_HDL_FILES),
+            "ip/video_pipeline_1_0/xgui/embedded_video_ip_top_v1_0.tcl",
             "fpga-project.toml",
             "contracts/video_contract.json",
             "contracts/pcm_contract.json",
@@ -511,9 +483,10 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             self.make_source_tree(root)
             before = video_flow.input_manifest("synth", root)
             selected = set(before)
-            self.assertIn("tools/synth_core.tcl", selected)
+            self.assertIn("tools/synth_composite.tcl", selected)
             self.assertIn("ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc", selected)
-            self.assertIn("ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv", selected)
+            self.assertIn("ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv", selected)
+            self.assertNotIn("ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv", selected)
             self.assertNotIn("docs/architecture.md", selected)
             self.assertNotIn("tests/rtl/tb_video_pipeline_v1_0.sv", selected)
             self.assertNotIn("software/video_out.c", selected)
@@ -528,7 +501,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             )
             self.assertNotEqual(video_flow.input_manifest("synth", root), before)
 
-            (root / "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv").write_text(
+            (root / "ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv").write_text(
                 "RTL changed\n", encoding="utf-8"
             )
             self.assertNotEqual(video_flow.input_manifest("synth", root), before)
@@ -540,7 +513,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             package = set(video_flow.input_manifest("package", root))
             sim = set(video_flow.input_manifest("sim", root))
 
-            self.assertIn("tools/package_ip.tcl", package)
+            self.assertNotIn("tools/package_ip.tcl", package)
             self.assertIn("tools/package_composite_ip.tcl", package)
             self.assertIn("tools/package_all.tcl", package)
             self.assertIn("fpga-project.toml", package)
@@ -548,10 +521,11 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             self.assertIn("ip_repo/if/tmds_v1_0/tmds_rtl.xml", package)
             self.assertFalse(any(path.endswith((".vhd", ".vhdl")) for path in package))
             self.assertFalse(any(path.startswith("third_party/") for path in package))
-            self.assertIn("ip/video_pipeline_1_0/hdl/video_pipeline_v1_0_wrapper.v", package)
+            self.assertIn("ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv", package)
+            self.assertNotIn("ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv", package)
             self.assertNotIn("docs/architecture.md", package)
             self.assertNotIn("software/video_out.c", package)
-            self.assertIn("tests/rtl/tb_video_pipeline_v1_0.sv", sim)
+            self.assertIn("tests/rtl/tb_embedded_video_ip_axis_core.sv", sim)
             self.assertIn("ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", sim)
             self.assertIn("ip/video_pipeline_1_0/hdl/hdmi_gain_bus_cdc.sv", sim)
             self.assertIn("tests/rtl/tb_hdmi_gain_bus_cdc.sv", sim)
@@ -579,8 +553,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
                 "tb_hdmi_four_mode_clocks",
                 "tb_hdmi_mode_transition_ctrl",
                 "tb_hdmi_video_timing_gen",
-                "tb_axis_video_nn_scaler_output_dims",
-                "tb_video_pipeline_output_mode",
+                "tb_embedded_video_ip_axis_core",
                 "tb_hdmi_color_avi_infoframe",
                 "tb_hdmi_7series_output_serdes",
                 "tb_hdmi_pcm_profile_rates",
@@ -589,17 +562,13 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             self.assertIn("run_video_tests.py", runner)
             self.assertNotIn("xvhdl", runner)
 
-            packaged_root = root / "build/fpga-flow/packages/ip_repo/panfpga/video_pipeline"
             composite_root = root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip"
-            for package_root in (packaged_root, composite_root):
-                (package_root / "src").mkdir(parents=True)
-                (package_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
-                (package_root / "src/hdl.sv").write_text("packaged RTL\n", encoding="utf-8")
+            (composite_root / "src").mkdir(parents=True)
+            (composite_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
+            (composite_root / "src/hdl.sv").write_text("packaged RTL\n", encoding="utf-8")
             catalog = set(video_flow.input_manifest("ip_catalog", root))
             self.assertIn("tools/validate_ip_catalog.tcl", catalog)
-            self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/video_pipeline/component.xml", catalog)
             self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/component.xml", catalog)
-            self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/video_pipeline/src/hdl.sv", catalog)
             self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/src/hdl.sv", catalog)
             self.assertNotIn("tools/package_ip.tcl", catalog)
             self.assertNotIn("software/video_out.c", catalog)
@@ -626,7 +595,7 @@ class VideoFlowCacheTests(unittest.TestCase):
             write_synth_fixture(output_dir, f"call-{len(calls)}")
             return SimpleNamespace(
                 returncode=0,
-                stdout="VIDEO_SYNTH_PASS: part=xc7z020clg400-1\n",
+                stdout="EMBEDDED_VIDEO_IP_SYNTH_PASS: part=xc7z020clg400-1\n",
                 stderr="",
             )
         return runner
@@ -639,17 +608,17 @@ class VideoFlowCacheTests(unittest.TestCase):
             inputs = {"ip/video_pipeline_1_0/hdl/core.sv": "abc"}
 
             executed = video_flow.run_stage(
-                "synth", ["vivado", "synth_core.tcl"], Path("/fake/vivado"),
+                "synth", ["vivado", "synth_composite.tcl"], Path("/fake/vivado"),
                 inputs, "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertTrue(executed)
             self.assertEqual(runner.call_count, 1)
 
             executed = video_flow.run_stage(
-                "synth", ["vivado", "synth_core.tcl"], Path("/fake/vivado"),
+                "synth", ["vivado", "synth_composite.tcl"], Path("/fake/vivado"),
                 inputs, "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertFalse(executed)
             self.assertEqual(runner.call_count, 1)
@@ -661,15 +630,12 @@ class VideoFlowCacheTests(unittest.TestCase):
 
             def runner(command, cwd, text, capture_output, check, env):
                 calls.append(command)
-                for package_root in (
-                    root / "build/fpga-flow/packages/ip_repo/panfpga/video_pipeline",
-                    root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip",
-                ):
-                    (package_root / "src").mkdir(parents=True, exist_ok=True)
-                    (package_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
-                    (package_root / "src/hdl.sv").write_text(
-                        "module video_pipeline; endmodule\n", encoding="utf-8"
-                    )
+                package_root = root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip"
+                (package_root / "src").mkdir(parents=True, exist_ok=True)
+                (package_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
+                (package_root / "src/hdl.sv").write_text(
+                    "module embedded_video_ip; endmodule\n", encoding="utf-8"
+                )
                 project_dir = root / "build/fpga-flow/package_composite_project"
                 required = (
                     "embedded_video_ip_package.xpr",
@@ -716,17 +682,17 @@ class VideoFlowCacheTests(unittest.TestCase):
             root = Path(directory)
             calls: list[list[str]] = []
             runner = Mock(side_effect=self.make_synth_runner(calls))
-            command = ["vivado", "synth_core.tcl"]
+            command = ["vivado", "synth_composite.tcl"]
 
             video_flow.run_stage(
                 "synth", command, Path("/fake/vivado"), {"rtl": "v1"},
                 "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             video_flow.run_stage(
                 "synth", command, Path("/fake/vivado"), {"rtl": "v2"},
                 "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertEqual(runner.call_count, 2)
 
@@ -735,7 +701,7 @@ class VideoFlowCacheTests(unittest.TestCase):
             video_flow.run_stage(
                 "synth", command, Path("/fake/vivado"), {"rtl": "v2"},
                 "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertEqual(runner.call_count, 3)
 
@@ -840,19 +806,19 @@ class VideoFlowCacheTests(unittest.TestCase):
             root = Path(directory)
             calls: list[list[str]] = []
             runner = Mock(side_effect=self.make_synth_runner(calls))
-            command = ["vivado", "synth_core.tcl"]
+            command = ["vivado", "synth_composite.tcl"]
             inputs = {"rtl": "v1"}
 
             video_flow.run_stage(
                 "synth", command, Path("/fake/vivado"), inputs,
                 "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
-            (root / "build/fpga-flow/synth/xc7z020clg400-1/video_pipeline.dcp").unlink()
+            (root / "build/fpga-flow/synth/xc7z020clg400-1/embedded_video_ip.dcp").unlink()
             video_flow.run_stage(
                 "synth", command, Path("/fake/vivado"), inputs,
                 "xc7z020clg400-1", root=root, tool_version="2025.2.1",
-                runner=runner, success_marker="VIDEO_SYNTH_PASS",
+                runner=runner, success_marker="EMBEDDED_VIDEO_IP_SYNTH_PASS",
             )
             self.assertEqual(runner.call_count, 2)
 

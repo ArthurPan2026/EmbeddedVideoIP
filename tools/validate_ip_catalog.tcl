@@ -1,4 +1,6 @@
-if {$argc != 3} { error "用法：validate_ip_catalog.tcl 仓库根目录 IP仓库目录 输出目录" }
+if {$argc != 3} {
+  error "Usage: validate_ip_catalog.tcl REPOSITORY_ROOT IP_REPOSITORY VALIDATION_OUTPUT"
+}
 set repo_root [file normalize [lindex $argv 0]]
 set ip_repo [file normalize [lindex $argv 1]]
 set validation_dir [file normalize [lindex $argv 2]]
@@ -7,37 +9,72 @@ create_project -force embedded_video_ip_catalog_validation $validation_dir -part
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
-set definitions [get_ipdefs -all panfpga.org:video:embedded_video_ip:1.0]
-if {[llength $definitions] != 1} { error "Catalog 中应只有一个 EmbeddedVideoIP VLNV" }
+set definitions [get_ipdefs -all panfpga.org:video:embedded_video_ip:2.0]
+if {[llength $definitions] != 1} {
+  error "Catalog must contain exactly one EmbeddedVideoIP 2.0 definition"
+}
 create_bd_design embedded_video_ip_catalog_validation
-create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:1.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
-foreach name {s_axi s_axis_vdma s_axis_hls s_axis_audio_pcm tmds_tx} {
+
+foreach name {s_axi s_axis_video s_axis_audio_pcm tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
-  if {[llength $intf] != 1} { error "缺少必需的接口： $name" }
+  if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 2.0 interface: $name" }
   make_bd_intf_pins_external $intf
 }
-foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk bram_en bram_addr bram_dout bram_busy bram_frame_done} {
+foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk} {
   set pin [get_bd_pins -quiet $cell/$name]
-  if {[llength $pin] != 1} { error "缺少必需的端口： $name" }
+  if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 2.0 port: $name" }
   make_bd_pins_external $pin
 }
-foreach forbidden {hdmi_tx_hpd HDMI_DDC_IIC ac_bclk ac_mclk ac_pbdat ac_pblrc ac_muten} {
+foreach forbidden {s_axis_vdma s_axis_hls bram_en bram_addr bram_dout bram_busy bram_frame_done ENABLE_SCALER SOURCE_SELECT_MODE FIXED_SOURCE FIXED_FORMAT MAX_SCALER_INPUT_WIDTH} {
   if {[llength [get_bd_pins -quiet $cell/$forbidden]] > 0 ||
       [llength [get_bd_intf_pins -quiet $cell/$forbidden]] > 0} {
-    error "EmbeddedVideoIP 不得包含外部系统专属或 I2S 接口： $forbidden"
+    error "Removed source/scaler interface is still present: $forbidden"
   }
 }
-set_property -dict [list CONFIG.ENABLE_HDMI_AUDIO {0}] $cell
-if {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "0"} { error "未能保留音频关闭参数" }
+
+set masks {}
+for {set state 0} {$state < 8} {incr state} {
+  set enable_720 [expr {($state & 1) ? 1 : 0}]
+  set enable_1080p30 [expr {($state & 2) ? 1 : 0}]
+  set enable_1080p60 [expr {($state & 4) ? 1 : 0}]
+  set expected_mask [expr {1 | ($enable_720 << 1) |
+                           ($enable_1080p30 << 2) | ($enable_1080p60 << 3)}]
+  set expected_width [expr {($expected_mask & 12) ? 1920 : (($expected_mask & 2) ? 1280 : 640)}]
+  set expected_height [expr {($expected_mask & 12) ? 1080 : (($expected_mask & 2) ? 720 : 480)}]
+  set_property -dict [list \
+    CONFIG.ENABLE_720P60 $enable_720 \
+    CONFIG.ENABLE_1080P30 $enable_1080p30 \
+    CONFIG.ENABLE_1080P60 $enable_1080p60] $cell
+  if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
+      [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
+    error "XGUI mode capability derivation failed for state $state"
+  }
+  lappend masks $expected_mask
+  validate_bd_design
+}
+if {[llength [lsort -unique $masks]] != 8} {
+  error "The eight optional mode combinations did not produce distinct masks"
+}
+
+set_property CONFIG.DVI_ONLY 0 $cell
+set_property CONFIG.ENABLE_HDMI_AUDIO 0 $cell
 validate_bd_design
-set_property -dict [list CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
-if {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "1"} { error "未能保留音频开启参数" }
+set_property CONFIG.ENABLE_HDMI_AUDIO 1 $cell
 validate_bd_design
+set_property CONFIG.ENABLE_HDMI_AUDIO 0 $cell
+set_property CONFIG.DVI_ONLY 1 $cell
+if {[get_property CONFIG.DVI_ONLY $cell] ne "1"} {
+  error "Could not set DVI-only build capability"
+}
+validate_bd_design
+
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
-if {[llength $bd_file] != 1} { error "Catalog 验证 BD 未保存" }
-set cell_vlnv [get_property VLNV $cell]
-if {$cell_vlnv ne "panfpga.org:video:embedded_video_ip:1.0"} { error "Composite IP VLNV 不符合预期： $cell_vlnv" }
-puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: $cell_vlnv audio_off=0 audio_on=1"
+if {[llength $bd_file] != 1} { error "Catalog validation Block Design was not saved" }
+if {[get_property VLNV $cell] ne "panfpga.org:video:embedded_video_ip:2.0"} {
+  error "Composite IP VLNV does not match version 2.0"
+}
+puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: panfpga.org:video:embedded_video_ip:2.0 mode_masks=8 dvi_only=2 audio_capability=2"
 close_project

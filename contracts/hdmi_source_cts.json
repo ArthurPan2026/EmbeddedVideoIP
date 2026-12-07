@@ -1,5 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "product_version": "1.1.0",
+  "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
   "standard": {
     "specification": "HDMI Specification 1.4b",
     "compliance_test_specification": "HDMI CTS 1.4b, Section 7 (Source)",
@@ -22,7 +24,7 @@
           "encoding": "RGB",
           "sampling": "4:4:4",
           "bits_per_component": 8,
-          "range_policy": "GBA CDF sets Source_Q_FullRange=N. VIC 1 is full by default; VIC 4/16/34 are limited (16-235) by default. An alternate model configuration may set Source_Q_FullRange=Y only when sink VCDB QS=1 and AVI Q matches the actual output."
+          "range_policy": "Follow the HDMI VIC defaults unless the sink EDID VCDB QS capability and selected AVI Q value permit another range."
         },
         {
           "encoding": "YCbCr",
@@ -34,7 +36,7 @@
             "unclaimed_CEA_SD_model_vector": "BT.601 / SMPTE 170M; AVI C[1:0]=01 for CEA 480/576-line VICs only. These VICs are outside the declared supported_vic set."
           },
           "range_policy": "Limited by default. Full range is selectable only when sink VCDB QY=1, and AVI YQ must match the transmitted range.",
-          "build_scope": "EVIP parameterized YCbCr build profiles; not the default GBA hardware XCI."
+          "build_scope": "Runtime PS selection in HDMI-capable builds when the sink EDID declares YCbCr 4:4:4 support."
         }
       ],
       "unsupported_features": [
@@ -65,65 +67,27 @@
     },
     "build_profiles": [
       {
-        "id": "gba_default_xci",
-        "configuration": "OUTPUT_COLOR_MODE=0",
+        "id": "hdmi_capable",
+        "runtime_modes": [1, 4, 34, 16],
+        "compiled_mode_policy": "VIC 1 is mandatory; VIC 4, 34 and 16 are independently enabled in XGUI and intersected with EDID at runtime.",
+        "runtime_color_modes": ["RGB 4:4:4", "YCbCr 4:4:4"],
+        "dvi_safe_startup_encoding": "RGB",
+        "hdmi_audio_compiled": "optional",
+        "claim_boundary": "The exact active XGUI capability set, PS mode selection and sink EDID are recorded with each build."
+      },
+      {
+        "id": "dvi_only",
+        "dvi_only": true,
+        "compiled_mode_policy": "VIC 1 is mandatory; the same optional output mode set is retained.",
         "pixel_encoding": "RGB 4:4:4, 8 bits per component",
-        "cdf_fields": {
-          "Source_HDMI_YCBCR": "N",
-          "Source_Q_FullRange": "N",
-          "Source_YQ_FullRange": "N"
-        },
-        "range_defaults_by_vic": {
-          "1": "RGB full by VIC default; sRGB colorimetry, AVI C=00",
-          "4": "RGB limited, 16-235",
-          "16": "RGB limited, 16-235",
-          "34": "RGB limited, 16-235"
-        },
-        "claim_boundary": "RGB-only hardware build. The default VGA full range is still declared when Source_Q_FullRange=N."
-      },
-      {
-        "id": "evip_ycbcr_limited_model",
-        "configuration": "parameterized EVIP model profile",
-        "pixel_encoding": "YCbCr 4:4:4, 8 bits per component",
-        "cdf_fields": {
-          "Source_HDMI_YCBCR": "Y",
-          "Source_Q_FullRange": "N",
-          "Source_YQ_FullRange": "N"
-        },
-        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim.",
-        "colorimetry_scope": "Use sRGB/AVI C=00 for the VIC 1 other-format default and BT.709/AVI C=10 for active HD VICs. BT.601/SMPTE 170M is only a model vector for CEA SD VICs outside the declared product mode set."
-      },
-      {
-        "id": "evip_ycbcr_selectable_full_model",
-        "configuration": "parameterized EVIP model profile",
-        "pixel_encoding": "YCbCr 4:4:4, 8 bits per component",
-        "cdf_fields": {
-          "Source_HDMI_YCBCR": "Y",
-          "Source_Q_FullRange": "N",
-          "Source_YQ_FullRange": "Y"
-        },
-        "required_sink_capability": "VCDB QY=1",
-        "avi_range_field": "YQ must match the transmitted range.",
-        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim.",
-        "colorimetry_scope": "Use sRGB/AVI C=00 for the VIC 1 other-format default and BT.709/AVI C=10 for active HD VICs. BT.601/SMPTE 170M is only a model vector for CEA SD VICs outside the declared product mode set."
-      },
-      {
-        "id": "evip_rgb_selectable_full_model",
-        "configuration": "parameterized EVIP model profile",
-        "pixel_encoding": "RGB 4:4:4, 8 bits per component",
-        "cdf_fields": {
-          "Source_HDMI_YCBCR": "N",
-          "Source_Q_FullRange": "Y",
-          "Source_YQ_FullRange": "N"
-        },
-        "required_sink_capability": "VCDB QS=1",
-        "avi_range_field": "Q must match the transmitted range.",
-        "claim_boundary": "Model configuration only; not the default GBA XCI or a GBA board claim."
+        "hdmi_packets": false,
+        "hdmi_audio": false,
+        "claim_boundary": "DVI-only compile profile; selected output VICs remain limited to the modes enabled in XGUI."
       }
     ]
   },
-  "cdf_and_avi_policy": {
-    "binding": "Bind the CDF claims and AVI fields to the exact build profile, active VIC, and sink EDID capabilities. Do not combine capabilities from different builds.",
+  "avi_and_edid_policy": {
+    "binding": "Bind the AVI fields to the exact active VIC, selected runtime color mode, XGUI build capabilities and sink EDID. Do not combine capabilities from different builds.",
     "defaults_by_vic": [
       {
         "vic": 1,
@@ -160,33 +124,17 @@
       "unclaimed_CEA_SD_model_vector": "AVI C[1:0]=01 (BT.601 / SMPTE 170M) only for CEA 480/576-line model vectors, not in supported_vic."
     },
     "rgb_quantization": {
-      "gba_default_cdf": {
-        "Source_Q_FullRange": "N",
-        "VIC_1": "full by VIC default; this remains valid when Source_Q_FullRange=N",
+      "vic_default": {
+        "VIC_1": "full by the HDMI/VIC default",
         "VIC_4_16_34": "limited 16-235 by VIC default"
       },
-      "selectable_full_range_model_condition": "Only a separate model profile with Source_Q_FullRange=Y and sink VCDB QS=1 may select RGB full on VICs whose default is limited.",
+      "selectable_full_range_condition": "PS may select RGB full on a VIC whose default is limited only when sink VCDB QS=1.",
       "avi_field": "AVI Q must identify the actual output range; the default build uses the VIC default."
     },
     "ycbcr_quantization": {
-      "gba_default_cdf": {
-        "Source_HDMI_YCBCR": "N",
-        "Source_YQ_FullRange": "N"
-      },
-      "parameterized_model_profiles": "YCbCr is limited by default. A selectable-full profile requires Source_YQ_FullRange=Y and sink VCDB QY=1.",
+      "runtime_selection": "PS may select YCbCr 4:4:4 only when an HDMI-capable build and sink EDID advertise the required support.",
+      "selectable_full_range_condition": "YCbCr full range requires sink VCDB QY=1.",
       "avi_field": "AVI YQ must identify the actual output range; use limited range when QY is not advertised."
-    },
-    "cdf_fields_by_build": {
-      "gba_default_xci": {
-        "Source_HDMI_YCBCR": "N",
-        "Source_Q_FullRange": "N",
-        "Source_YQ_FullRange": "N",
-        "note": "VIC 1 is a VESA/VGA other format: its default colorimetry is sRGB (AVI C=00), and its RGB range is full even with Source_Q_FullRange=N. Other claimed CEA VICs default to limited."
-      },
-      "evip_parameterized_model_profiles": {
-        "ycbcr": "Source_HDMI_YCBCR=Y. Source_YQ_FullRange=Y only for the selectable-full model profile, tested with VCDB QY=1.",
-        "rgb_selectable_full": "Source_Q_FullRange=Y only for the separate RGB selectable-full model profile, tested with VCDB QS=1."
-      }
     }
   },
   "suite_policy": {
@@ -267,9 +215,7 @@
     "default_fast_regression": {
       "included_benches": "All manifest benches except suite audio-cts-long and suite audio-tone.",
       "preserves": [
-        "scaler",
-        "AXI",
-        "BRAM",
+        "single AXI4-Stream Video input and SOF/EOL monitor",
         "clock",
         "mode",
         "host tests"

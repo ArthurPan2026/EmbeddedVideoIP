@@ -1,30 +1,17 @@
-# Zybo Z7-20 Vivado GUI example — EmbeddedVideoIP 1.0.4
+# Zybo Z7-20 Vivado GUI example
 
-This directory contains a directly openable Vivado project for the EmbeddedVideoIP 1.0.4 composite IP. The target device is the Zybo Z7-20 Zynq-7000 part, xc7z020clg400-1. The project and package were generated with Vivado 2025.2.1.
+This folder contains the source-controlled generator for a directly openable Vivado project using EmbeddedVideoIP 1.1.0 and VLNV panfpga.org:video:embedded_video_ip:2.0. The committed GUI_1_0_4 XPR remains a historical 1.0.4 example.
 
-## Open the project
+## Generate an 1.1.0 XPR
 
-Open this project file in Vivado:
+First build the 1.1.0 IP package, then run the generator from the EmbeddedVideoIP repository:
 
-    EmbeddedVideoIP_Zybo_Z7_20_GUI_1_0_4/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_0_4.xpr
+    vivado -mode gui -source examples/vivado/zybo_z7_20/create_gui_project.tcl -tclargs build/fpga-flow/packages/ip_repo
 
-The XPR contains its Block Design, generated HDL wrapper, and a local copy of the 1.0.4 IP repository. It does not depend on the stale 0.3.0-dev.28 IP copy that was previously present in the repository root.
+The project is written beneath build/fpga-flow/gui-examples/zybo_z7_20_v1.1.0. The script copies the package into the project, creates a Block Design with all four modes enabled, and refuses to overwrite an existing output directory.
 
-## Regenerate a separate copy
+The generated project demonstrates the single S_AXIS_VIDEO input, S_AXI, optional stereo PCM and TMDS interfaces. It does not include a Zynq Processing System, DDR/VDMA source, VPSS, DDC/EDID adapter, board constraints or a bitstream.
 
-From the EmbeddedVideoIP repository root, run the project generator using the IP repository produced by the current package stage or extracted from the matching release ZIP:
+## Legacy example
 
-    vivado -mode gui -source examples/vivado/zybo_z7_20/create_gui_project.tcl -tclargs /path/to/extracted/embedded-video-ip/ip_repo /path/to/new/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_0_4
-
-The generator creates an XPR, Block Design, wrapper, and local IP repository copy. It stops if the output directory already exists; use a new directory for another copy.
-
-## XGUI pages
-
-The customizer has Video, HDMI Output, and Advanced pages. Page tabs, parameter labels, and choice values use English for consistent rendering; section headings and tooltips show Chinese and English. Conditional parameters initialize from current choice values and update when their controlling option changes. When the source is fixed to BRAM RGB565, both format-selection parameters are disabled because that source has a fixed pixel format.
-
-## Design scope
-
-This is an IP integration shell for GUI inspection and as a starting point for a larger system. It exposes AXI-Lite control, VDMA and HLS video streams, PCM audio, TMDS, clocks, reset, and BRAM video-source pins. HDMI audio is enabled in this example instance to expose the audio configuration.
-
-The project does not contain a Zynq Processing System, DDR/VDMA subsystem, video source, board pin assignments, or board-level timing constraints. It is not ready to generate a board bitstream until those system components and constraints are added. The example targets the current composite IP package for Zynq-7000 and does not claim Artix-7 support.
-
+The committed EmbeddedVideoIP_Zybo_Z7_20_GUI_1_0_4 project is preserved to inspect the 1.0.4 interface and its matching package. It cannot be upgraded into 1.1.0; create a new 2.0 IP instance and reconnect the consumer stream.

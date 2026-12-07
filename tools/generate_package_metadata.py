@@ -13,6 +13,17 @@ import subprocess
 from typing import Iterable
 import xml.etree.ElementTree as ET
 
+RETIRED_RTL_FILES = {
+    "axi_lite_video_regs.sv",
+    "axis_rgb888.sv",
+    "axis_video_mux3.sv",
+    "axis_video_nn_scaler.sv",
+    "axis_video_nn_scaler_prefetch.sv",
+    "video_bram_rgb565_reader.sv",
+    "video_pipeline_v1_0.sv",
+    "video_pipeline_v1_0_wrapper.v",
+}
+
 
 def reproducible_core_creation_datetime(root: Path) -> str:
     raw_epoch = os.environ.get("SOURCE_DATE_EPOCH")
@@ -68,7 +79,11 @@ def canonical_files(root: Path) -> list[Path]:
     selected: list[Path] = []
     for base in (root / "ip/video_pipeline_1_0/hdl", root / "ip/video_pipeline_1_0/constraints"):
         if base.is_dir():
-            selected.extend(path for path in base.rglob("*") if path.is_file() and not path.is_symlink())
+            selected.extend(
+                path for path in base.rglob("*")
+                if path.is_file() and not path.is_symlink()
+                and path.name not in RETIRED_RTL_FILES
+            )
     return selected
 
 
@@ -83,7 +98,8 @@ def check_registered_canonical_sources(root: Path, package: Path) -> dict[str, s
     references = {element.text for element in tree.iter() if element.tag.endswith("}name") and element.text}
     compared: dict[str, str] = {}
     for source in sorted(canonical.iterdir()):
-        if source.suffix.lower() not in {".sv", ".v"} or not source.is_file():
+        if (source.suffix.lower() not in {".sv", ".v"} or not source.is_file()
+                or source.name in RETIRED_RTL_FILES):
             continue
         relative = "src/" + source.name
         if relative not in references:

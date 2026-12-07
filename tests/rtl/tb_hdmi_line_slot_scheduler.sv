@@ -230,6 +230,7 @@ module hdmi_line_slot_profile_case #(
   logic line_prepare;
   logic packet_prepare_second_window;
   logic [2:0] symbol_mode;
+  logic symbol_payload_active;
   logic packet_start;
   logic update_issued=1'b0, geometry_reset_seen=1'b0;
   logic line_has_packet;
@@ -284,12 +285,15 @@ module hdmi_line_slot_profile_case #(
     .packet_offer(packet_offer), .packet_cancel(packet_cancel),
     .line_prepare(line_prepare),
     .packet_prepare_second_window(packet_prepare_second_window),
-    .symbol_mode(symbol_mode), .packet_start(packet_start)
+    .symbol_mode(symbol_mode), .symbol_payload_active(symbol_payload_active),
+    .packet_start(packet_start)
   );
 
   always @(posedge pixel_clk) begin
     if (aresetn && !done) begin
       #1;
+      if (symbol_payload_active !== (symbol_mode == MODE_DATA_PAYLOAD))
+        $fatal(1,"payload-active sideband differs from symbol_mode");
       if (!dut.profile_geometry_changed && dut.profile_h_total_last_q !==
           (H_TOTAL_PROFILE - 12'd1))
         $fatal(1,"profile %0d cached line-wrap coordinate mismatch",PROFILE_ID);

@@ -35,25 +35,21 @@ PRODUCT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 DEFAULT_VIVADO = Path("vivado")
 PACKAGE_REPO = OUT / "packages/ip_repo"
 
-PACKAGE_HDL_FILES = (
-    "axis_video_nn_scaler.sv",
-    "axis_video_nn_scaler_prefetch.sv",
+RETIRED_HDL_FILES = {
+    "axi_lite_video_regs.sv",
     "axis_rgb888.sv",
     "axis_video_mux3.sv",
+    "axis_video_nn_scaler.sv",
+    "axis_video_nn_scaler_prefetch.sv",
     "video_bram_rgb565_reader.sv",
-    "axi_lite_video_regs.sv",
     "video_pipeline_v1_0.sv",
     "video_pipeline_v1_0_wrapper.v",
-)
-SYNTH_HDL_FILES = (
-    "axis_video_nn_scaler.sv",
-    "axis_video_nn_scaler_prefetch.sv",
-    "axis_rgb888.sv",
-    "axis_video_mux3.sv",
-    "video_bram_rgb565_reader.sv",
-    "axi_lite_video_regs.sv",
-    "video_pipeline_v1_0.sv",
-)
+}
+PACKAGE_HDL_FILES = tuple(sorted(
+    path.name for path in (ROOT / "ip/video_pipeline_1_0/hdl").iterdir()
+    if path.suffix.lower() in {".sv", ".v"} and path.name not in RETIRED_HDL_FILES
+))
+SYNTH_HDL_FILES = PACKAGE_HDL_FILES
 CONTRACT_FILES = ("contracts/video_contract.json", "contracts/pcm_contract.json")
 SIM_SOFTWARE_FILES = (
     "video_out.c",
@@ -68,72 +64,76 @@ CATALOG_BD_REL = Path(
 SIM_LOG_REL = Path("build/fpga-flow/tests/video-tests.log")
 SIM_MANIFEST_REL = Path("fpga-project.toml")
 SYNTH_REPORT_NAMES = ("utilization.rpt", "timing_summary.rpt", "qor.json")
-_VDMA_SCALER_PROFILE = {
-    "MAX_INPUT_WIDTH": 640,
-    "MAX_INPUT_HEIGHT": 480,
-    "OUTPUT_WIDTH": 640,
-    "OUTPUT_HEIGHT": 480,
-    "ENABLE_BRAM_SOURCE": 0,
-    "ENABLE_HLS_SOURCE": 0,
-    "ENABLE_VDMA_SOURCE": 1,
-    "SOURCE_SELECT_MODE": 1,
-    "FIXED_SOURCE": 2,
-    "FORMAT_SELECT_MODE": 1,
-    "FIXED_FORMAT": 2,
-    "MAX_SCALER_INPUT_WIDTH": 640,
-    "MAX_SCALER_INPUT_HEIGHT": 480,
-    "ENABLE_SCALER": 1,
-}
-_COMPOSITE_VIDEO_PROFILE = {
-    "MAX_INPUT_WIDTH": 640,
-    "MAX_INPUT_HEIGHT": 480,
-    "ENABLE_BRAM_SOURCE": 0,
-    "ENABLE_HLS_SOURCE": 0,
-    "ENABLE_VDMA_SOURCE": 1,
-    "SOURCE_SELECT_MODE": 1,
-    "FIXED_SOURCE": 2,
-    "FORMAT_SELECT_MODE": 1,
-    "FIXED_FORMAT": 2,
-    "MAX_SCALER_INPUT_WIDTH": 240,
-    "MAX_SCALER_INPUT_HEIGHT": 160,
-    "ENABLE_SCALER": 1,
-    "LINE_BUFFER_IMPLEMENTATION": 0,
-}
 SYNTH_PROFILE_GENERICS: dict[str, dict[str, int]] = {
-    "generic": {},
-    "vdma_scaler_lutram": {
-        **_VDMA_SCALER_PROFILE,
-        "LINE_BUFFER_IMPLEMENTATION": 0,
+    "generic": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 0,
+        "DVI_ONLY": 0,
     },
-    "vdma_scaler_bram": {
-        **_VDMA_SCALER_PROFILE,
-        "LINE_BUFFER_IMPLEMENTATION": 1,
+    "composite_hdmi_all_modes": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 0,
+        "DVI_ONLY": 0,
     },
-    "passthrough": {
-        "MAX_INPUT_WIDTH": 640,
-        "MAX_INPUT_HEIGHT": 480,
-        "OUTPUT_WIDTH": 640,
-        "OUTPUT_HEIGHT": 480,
-        "ENABLE_BRAM_SOURCE": 0,
-        "ENABLE_HLS_SOURCE": 0,
-        "ENABLE_VDMA_SOURCE": 1,
-        "SOURCE_SELECT_MODE": 1,
-        "FIXED_SOURCE": 2,
-        "FORMAT_SELECT_MODE": 1,
-        "FIXED_FORMAT": 2,
-        "ENABLE_SCALER": 0,
-    },
-    "composite_audio_off": {**_COMPOSITE_VIDEO_PROFILE, "ENABLE_HDMI_AUDIO": 0},
-    "composite_audio_on": {**_COMPOSITE_VIDEO_PROFILE, "ENABLE_HDMI_AUDIO": 1},
-    "composite_audio_on_ycbcr": {
-        **_COMPOSITE_VIDEO_PROFILE,
+    "composite_hdmi_audio_all_modes": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
         "ENABLE_HDMI_AUDIO": 1,
-        "OUTPUT_COLOR_MODE": 1,
+        "DVI_ONLY": 0,
+    },
+    "composite_hdmi_ycbcr_all_modes": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 1,
+        "DVI_ONLY": 0,
+        "COLORIMETRY": 1,
+        "YCC_RANGE": 1,
+    },
+    "composite_dvi_all_modes": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 0,
+        "DVI_ONLY": 1,
+    },
+    "composite_hdmi_480p": {
+        "ENABLE_720P60": 0,
+        "ENABLE_1080P30": 0,
+        "ENABLE_1080P60": 0,
+        "ENABLE_HDMI_AUDIO": 0,
+        "DVI_ONLY": 0,
+    },
+    "composite_audio_off": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 0,
+        "DVI_ONLY": 0,
+    },
+    "composite_audio_on": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 1,
+        "DVI_ONLY": 0,
+    },
+    "composite_audio_on_ycbcr": {
+        "ENABLE_720P60": 1,
+        "ENABLE_1080P30": 1,
+        "ENABLE_1080P60": 1,
+        "ENABLE_HDMI_AUDIO": 1,
+        "DVI_ONLY": 0,
         "COLORIMETRY": 1,
         "YCC_RANGE": 1,
     },
 }
-COMPOSITE_SYNTH_PROFILES = {"composite_audio_off", "composite_audio_on", "composite_audio_on_ycbcr"}
+COMPOSITE_SYNTH_PROFILES = set(SYNTH_PROFILE_GENERICS)
 IGNORED_DIRS = {".git", ".Xil", "__pycache__", ".cache", "build"}
 IGNORED_SUFFIXES = {".pyc", ".pyo"}
 
@@ -198,12 +198,11 @@ def stage_input_paths(stage: str, root: Path = ROOT,
     if stage == "package":
         package_hdl = [
             path for path in _tree_files(hdl_dir)
-            if path.suffix.lower() in {".sv", ".v"}
+            if path.suffix.lower() in {".sv", ".v"} and path.name not in RETIRED_HDL_FILES
         ]
         paths = [
             *common,
             root / "tools/package_all.tcl",
-            root / "tools/package_ip.tcl",
             root / "tools/package_composite_ip.tcl",
             root / "tools/generate_package_metadata.py",
             root / "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc",
@@ -215,7 +214,6 @@ def stage_input_paths(stage: str, root: Path = ROOT,
         ]
     elif stage == "ip_catalog":
         package_roots = [
-            output_root(root) / "packages/ip_repo/panfpga/video_pipeline",
             output_root(root) / "packages/ip_repo/panfpga/embedded_video_ip",
         ]
         package_files = []
@@ -242,16 +240,13 @@ def stage_input_paths(stage: str, root: Path = ROOT,
     elif stage == "synth":
         paths = [
             *common,
-            root / "tools/synth_core.tcl",
+            root / "tools/synth_composite.tcl",
             root / "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc",
             *(hdl_dir / name for name in SYNTH_HDL_FILES),
         ]
         if profile in COMPOSITE_SYNTH_PROFILES:
             package_outputs = stage_output_paths("package", root)
-            paths.extend([
-                root / "tools/synth_composite.tcl",
-                *package_outputs,
-            ])
+            paths.extend(package_outputs)
     else:
         raise FlowError(f"Unknown stage input partition: {stage!r}")
 
@@ -282,17 +277,15 @@ def synth_profile_output_dir(part: str, profile: str, root: Path = ROOT) -> Path
 
 
 def synth_checkpoint_name(profile: str) -> str:
-    return "embedded_video_ip.dcp" if profile in COMPOSITE_SYNTH_PROFILES else "video_pipeline.dcp"
+    return "embedded_video_ip.dcp"
 
 
 def synth_output_names(profile: str) -> tuple[str, ...]:
-    if profile in COMPOSITE_SYNTH_PROFILES:
-        return (
-            "utilization.rpt", "timing_summary.rpt", "clock_interaction.rpt",
-            "ignored_timing_exceptions.rpt", "methodology.rpt", "cdc.rpt",
-            "bus_skew.rpt", synth_checkpoint_name(profile), "qor.json",
-        )
-    return (*SYNTH_REPORT_NAMES[:2], synth_checkpoint_name(profile), SYNTH_REPORT_NAMES[2])
+    return (
+        "utilization.rpt", "timing_summary.rpt", "clock_interaction.rpt",
+        "ignored_timing_exceptions.rpt", "methodology.rpt", "cdc.rpt",
+        "bus_skew.rpt", synth_checkpoint_name(profile), "qor.json",
+    )
 
 
 def stage_manifest_key(name: str, profile: str | None = None) -> str:
@@ -370,11 +363,8 @@ def vivado_version(vivado: Path) -> str:
 def stage_output_paths(name: str, root: Path = ROOT, part: str | None = None,
                        profile: str | None = None) -> list[Path]:
     if name == "package":
-        core_root = output_root(root) / "packages/ip_repo/panfpga/video_pipeline"
         composite_root = output_root(root) / "packages/ip_repo/panfpga/embedded_video_ip"
-        paths = [*_tree_files(core_root), *_tree_files(composite_root), *_tree_files(root / "ip_repo/if")]
-        if not (core_root / "component.xml").is_file():
-            raise FlowError(f"Internal video IP is missing: {core_root / 'component.xml'}")
+        paths = [*_tree_files(composite_root), *_tree_files(root / "ip_repo/if")]
         if not (composite_root / "component.xml").is_file():
             raise FlowError(f"Composite IP is missing: {composite_root / 'component.xml'}")
         return paths
@@ -731,6 +721,7 @@ def command_package(args: argparse.Namespace, validate: bool = False) -> None:
     ]
     package_env = os.environ.copy()
     package_env["VIDEO_IP_PACKAGE_WORK_DIR"] = str(output_root() / "package_project_static_profile")
+    package_env["FPGA_FLOW_PYTHON"] = sys.executable
     run_stage(
         "package", package, vivado, input_manifest("package"),
         tool_version=version, env=package_env, success_marker="EMBEDDED_VIDEO_IP_PACKAGE_STAGE_PASS",
@@ -756,23 +747,13 @@ def command_synth(args: argparse.Namespace) -> None:
     generics = synth_profile_generics(profile)
     output_dir = synth_profile_output_dir(part, profile)
     generic_args = [f"{name}={value}" for name, value in generics.items()]
-    if profile in COMPOSITE_SYNTH_PROFILES:
-        script = ROOT / "tools/synth_composite.tcl"
-        command = [
-            str(vivado), "-mode", "batch", "-source", str(script),
-            "-tclargs", str(ROOT), str(output_root() / "packages/ip_repo"), part,
-            str(output_dir), profile, *generic_args,
-        ]
-    else:
-        script = ROOT / "tools/synth_core.tcl"
-        command = [
-            str(vivado), "-mode", "batch", "-source", str(script),
-            "-tclargs", str(ROOT), part, str(output_dir), profile, *generic_args,
-        ]
-    success_marker = (
-        "EMBEDDED_VIDEO_IP_SYNTH_PASS"
-        if profile in COMPOSITE_SYNTH_PROFILES else "VIDEO_SYNTH_PASS"
-    )
+    script = ROOT / "tools/synth_composite.tcl"
+    command = [
+        str(vivado), "-mode", "batch", "-source", str(script),
+        "-tclargs", str(ROOT), str(output_root() / "packages/ip_repo"), part,
+        str(output_dir), profile, *generic_args,
+    ]
+    success_marker = "EMBEDDED_VIDEO_IP_SYNTH_PASS"
     run_stage(
         "synth", command, vivado, input_manifest("synth", profile=profile),
         part, tool_version=version, profile=profile,

@@ -1,72 +1,53 @@
-# EmbeddedVideoIP
+# EmbeddedVideoIP 1.1.0
 
-EmbeddedVideoIP 是面向 AMD 7-series FPGA 的 HDMI 视频输出 IP 与 Zynq-7000 PS C 库。它提供视频源适配、最近邻缩放、四模式时序、PCM 音频封包和 TMDS 发送。当前源码与消费包版本为 `1.0.0`，Vivado IP 的 `coreRevision` 为 `32`。
+EmbeddedVideoIP is a single-stream video display output core for AMD 7-series devices. It receives one normalized 24-bit AMD AXI4-Stream Video stream and provides selectable 480p60, 720p60, 1080p30 and 1080p60 timing with DVI/HDMI transmission. Product version is 1.1.0 and Vivado VLNV is panfpga.org:video:embedded_video_ip:2.0.
 
-## 架构总览
+This release is a breaking interface change from 1.0.4. Video source conversion, source selection, scaler geometry and format/stride configuration are now consumer responsibilities. Old 1.0.4 XCI instances must be replaced and reconnected; Git history and the 1.0.4 example are retained.
 
-![EmbeddedVideoIP 音视频架构](docs/figures/video-overview.svg)
+## Responsibilities
 
-图 1 展示视频、PCM、控制、时钟与 TMDS 的系统边界。缩放器内部数据路径见图 2，完整结构见[架构说明](docs/architecture.md)。
-
-![双行 BRAM 预取缩放器数据路径](docs/figures/scaler-prefetch.svg)
-
-图 2 输入帧校验、双行缓存、同步 BRAM 读取和旁路输出路径。
-
-![Scaler 水平读路径与输出窗口](docs/figures/scaler-timing-path.svg)
-
-图 3 SOF 参数装载、X-DDA 读地址状态、逐行活动窗口与 AXI 背压之间的关系。
-
-![HDMI 编码和数据岛调度](docs/figures/packet-pipeline.svg)
-
-图 4 视频编码与音频封包在行时隙调度下合成为 TMDS 符号，再由四通道串行器输出。完整时钟路径见[时钟与复位图](docs/figures/clock-domains.svg)。
-
-![HDMI 行时隙 lookahead 与 packet 暂存](docs/figures/packet-staging-boundary.svg)
-
-图 5 `line_prepare_q` 前移与单项 `packet_offer` 暂存、握手和取消边界。
-
-## 功能与接口
-
-| 项目 | 当前配置 |
+| EmbeddedVideoIP | Consumer project |
 |---|---|
-| 输出模式 | 640×480p60、1280×720p60、1920×1080p30、1920×1080p60，对应 VIC 1、4、34、16 |
-| 视频输入 | AXI4-Stream Video，RGB565、RGB888 或 XRGB8888 适配，支持旁路与最近邻缩放 |
-| 音频输入 | 48-bit AXI4-Stream，双声道 24-bit LPCM，静态配置 48/96/192 kHz |
-| 控制接口 | AXI-Lite，几何与模式原子提交，DVI/HDMI framing，音频静音和增益 |
-| 输出接口 | 三路 TMDS 数据差分对与一路时钟差分对 |
-| 软件库 | 平台中立 C API 与 Zynq-7000 适配 |
+| Accept 24-bit AXI Video, RBG pixel packing, SOF/EOL and TREADY | Adapt source memory or AXIS data to the required video stream |
+| Check actual input line/frame dimensions | Configure the source and maintain the required dimensions |
+| Generate output timing and DVI/HDMI TMDS transmission | Read HPD/DDC/EDID using the platform hardware |
+| Select a compiled output mode through the PS API | Configure optional VPSS Scaler Only before EVIP |
+| Optional HDMI PCM packets and runtime RGB/YCbCr selection | Coordinate VPSS reset and source geometry with mode changes |
 
-1080p60 使用 148.5 MHz 像素时钟和 742.5 MHz 串行时钟，在 XC7Z020-1 上运行。实现报告单列 OSERDESE2 pulse-width 例外。dev.28 的 XSim、主机测试、包身份和 GBA 实板结果见[2026-12-03 验证记录](docs/validation-2026-12-03-dev28.md)。
+## Input contract
 
-## 集成到工程
+The video input is one pixel per accepted beat. TUSER[0] marks Start of Frame, TLAST marks End of Line, and TREADY provides backpressure. TDATA uses AMD UG934 RBG packing: bits 23:16 are R, bits 15:8 are B, and bits 7:0 are G.
 
-1. 从 [GitHub Releases](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases) 选择目标版本与 Vivado 版本匹配的硬件 IP ZIP，使用 `SHA256SUMS` 核验下载文件。
-2. 在 Vivado 的 IP Repository 中加入包内 `ip_repo/`，实例化 `panfpga.org:video:embedded_video_ip:1.0`。
-3. 按[快速开始](docs/ip-package-quickstart.md) 连接系统时钟、复位、AXI-Lite、视频、PCM 和 TMDS。
-4. Zynq 应用使用同版本的 PS ZIP，配置 `Video/Lib/Inc` 和平台适配目录。
+The input width and height must exactly match the selected output mode. The XGUI always enables 640x480p60/VIC 1; 1280x720p60/VIC 4, 1920x1080p30/VIC 34 and 1920x1080p60/VIC 16 are optional. The maximum input limits shown in XGUI are derived from the largest compiled mode.
 
-dev.28 的生产包 SHA-256、canonical 源码哈希与 GBA 导入目录树摘要见[交付验证记录](docs/validation-2026-12-03-dev28.md)。GitHub Releases 页面列出已发布版本。
+If the consumer needs scaling, use AMD Video Processing Subsystem in Scaler Only mode upstream and configure/reset that IP according to PG231. EVIP does not package VPSS or source conversion logic.
 
-## 源码开发与发布产物
+## HDMI and DVI
 
-使用 Vivado 2025.2.1 和 FPGAFlow 1.0.0。
+DVI-only is an optional build capability. It fixes RGB/DVI framing and removes the HDMI packet/audio path from synthesis while keeping the same compiled output mode set. HDMI-capable builds let PS select DVI or HDMI after EDID reading and can select RGB or YCbCr 4:4:4 at runtime. DVI-safe startup and fault fallback use RGB.
 
-```sh
-git clone https://github.com/ArthurPan2026/EmbeddedVideoIP.git
-cd EmbeddedVideoIP
-fpga-flow --project fpga-project.toml plan
-fpga-flow --project fpga-project.toml release
-```
+The PS policy treats a valid EDID without HDMI VSDB as a normal DVI sink. HPD low disables the input stream while waiting for a sink. Three invalid DDC/EDID read attempts return a 640x480p60 DVI-safe fallback request; the consumer first reconfigures its source or VPSS to VGA before committing this mode. A valid sink with no common compiled mode returns NO_COMMON_MODE.
 
-canonical RTL 位于 `ip/video_pipeline_1_0/`。打包阶段生成 IP 并比较注册源码，release 阶段生成硬件 ZIP、PS ZIP 与 `SHA256SUMS`。消费工程通过 FPGAFlow workspace 校验并导入同一生产产物。维护说明见[构建和使用](docs/build-and-use.md)。
+## Install and build
 
-## 文档与验证
+1. Download the matching 1.1.0 hardware IP ZIP and PS library ZIP from GitHub Releases. Verify both against SHA256SUMS.
+2. Add the extracted hardware package ip_repo directory to Vivado and instantiate panfpga.org:video:embedded_video_ip:2.0.
+3. Connect S_AXIS_VIDEO, S_AXI, clocks/reset and TMDS. Connect S_AXIS_AUDIO_PCM only for an HDMI-audio-capable build.
+4. In the consumer application, read EDID, configure the source/VPSS output size, then use VideoOut_ConfigureMode from the paired 1.1.0 PS library.
 
-- [接口与四模式参数](docs/composite-ip-api.md)、[寄存器表](docs/register-map.md)。
-- [HDMI 1.4b 实现与测试映射](docs/hdmi-1.4b-conformance.md)。
-- [验证方法](docs/validation.md)、[2026-12-03 dev.28 源码与产物记录](docs/validation-2026-12-03-dev28.md)、[2026-12-02 dev.18 历史记录](docs/validation-2026-12-02-dev18.md)、[2026-11-25 历史交付记录](docs/validation-2026-11-25.md)。
+The directly openable 1.1.0 example project is generated by examples/vivado/zybo_z7_20/create_gui_project.tcl. The committed GUI_1_0_4 project is a historical 1.0.4 example.
 
-RTL/XSim 结果按测试台记录。消费工程实板结果按器件、时钟配置、图像采集、音频采集和人工观察分别归档。
+For source development, use the repository's FPGAFlow project:
 
-## 许可
+    fpga-flow --project fpga-project.toml plan
+    fpga-flow --project fpga-project.toml release
 
-RTL 与硬件接口使用 CERN-OHL-W-2.0，PS C 库使用 Apache-2.0，文档使用 CC-BY-4.0。完整归属见[许可范围](LICENSES/README.md)。
+The package stage generates and validates the current IP Catalog entry. The release stage creates hardware and PS archives with hashes. See [build and use](docs/build-and-use.md), [composite API](docs/composite-ip-api.md), [register map](docs/register-map.md) and [compatibility/migration](docs/compatibility.md).
+
+## Validation scope
+
+The release regression covers the PS EDID/mode policy, 24-bit AXI Video pass-through and backpressure, the four output timing profiles, DVI/HDMI packet behavior, XGUI capability derivation, IP Catalog creation and full-mode synthesis reports. VPSS resource use and timing belong to the consuming design and must be validated there.
+
+## Licenses
+
+RTL/hardware interface: CERN-OHL-W-2.0. PS library: Apache-2.0. Documentation: CC-BY-4.0. See LICENSES for details.

@@ -1,28 +1,42 @@
-# 兼容性与支持矩阵
+# Compatibility and Migration
 
-## 已实现配置
+## Release identity
 
-| 层级 | 配置 |
-| --- | --- |
-| 工具链 | Vivado/Vitis 2025.2.1 |
-| 目标范围 | AMD/Xilinx 7-series；提供可选 Zynq-7000 adapter |
-| 视频输出 | VIC 1、4、34、16，480p60、720p60、1080p30、1080p60 |
-| 视频颜色 | RGB 4:4:4 8 bpc；可选 YCbCr 4:4:4 |
-| HDMI 音频 | 双声道 24-bit LPCM，默认 48 kHz；静态 profile 支持 96/192 kHz |
-| 输入接口 | VDMA MM2S、HLS AXI4-Stream、BRAM RGB565 |
+| Item | 1.1.0 |
+|---|---|
+| Product package | EmbeddedVideoIP 1.1.0 |
+| Vivado VLNV | panfpga.org:video:embedded_video_ip:2.0 |
+| Required output mode | 640x480p60 / VIC 1 |
+| Optional output modes | 1280x720p60 / VIC 4, 1920x1080p30 / VIC 34, 1920x1080p60 / VIC 16 |
+| Video input | One 24-bit AMD AXI4-Stream Video interface, RBG packing |
+| Scaling | External consumer subsystem, for example VPSS Scaler Only |
 
-输出时序由外部系统根据 sink 能力请求。PL 根据输入尺寸计算缩放几何，并在帧边界安全切换 profile。
+The IP VLNV major version changed from 1.0 to 2.0 because the top-level video interface and AXI-Lite register map changed. Vivado cannot automatically upgrade a 1.0.4 XCI to 2.0.
 
-## 验证层级
+## 1.0.4 to 1.1.0 migration
 
-| 层级 | 验证方式 |
-| --- | --- |
-| 视频 scaler、模式控制、时序发生器和时钟 mux | Vivado Simulator SystemVerilog RTL bench |
-| HDMI TMDS、AVI InfoFrame、LPCM packet 和 ACR | Vivado Simulator SystemVerilog RTL bench |
-| PS EDID parser、模式选择和几何计算 | Host C tests，由集成系统提供或复用 |
-| Composite IP 结构 | Vivado IP Catalog / Block Design validation |
-| 板级输出 | 目标器件和板卡单独验证 |
+1. Remove the old 1.0.4 IP instance and add the 2.0 IP from the 1.1.0 release package.
+2. Reconnect its single S_AXIS_VIDEO input. Adapt the consumer's source to one 24-bit pixel per transfer, TUSER[0]=SOF, TLAST=EOL, AMD UG934 RBG component order, and TREADY backpressure.
+3. Configure source or external VPSS output dimensions to equal the selected EVIP VIC. EVIP no longer accepts source format, stride, crop, fit/stretch or scaler geometry.
+4. Reconnect S_AXI, clocks/reset and TMDS. Reconnect the PCM stream only for an HDMI-audio build.
+5. Replace old PS VideoOutConfig source/format/stride/scale/aspect initialization with VideoOut_ConfigureMode and the explicit VideoOutBuildCapabilities matching the XGUI configuration.
+6. Move physical HPD/DDC logic and EDID reads into the consumer/platform adapter, then pass the valid VideoEdidSelection to the PS API.
 
-## 新平台适配
+## Removed from EVIP
 
-新增器件 profile 时，配置 HDMI 时钟、TMDS I/O、复位和板级管脚。综合与实现记录器件资源和 setup/hold，目标板记录显示和音频结果。XC7Z020-1 的 1080p60 使用超频串行化配置，结果见[dev.28 验证记录](validation-2026-12-03-dev28.md)。
+- BRAM RGB565, HLS AXIS and VDMA MM2S source ports and run-time source selection.
+- RGB565/RGB888/XRGB/BGRX conversion, stride/frame-base configuration and VDMA setup adapter.
+- EVIP nearest-neighbor scaler, line buffers, crop/fit/stretch geometry and scaler enable switch.
+- Old AXI-Lite geometry/source registers and associated VideoOutConfig fields.
+
+Consumers with a frame-buffer or another source format must convert it into the 24-bit AXI Video contract before EVIP. Consumers needing size conversion configure an AMD VPSS Scaler Only in their own Block Design; VPSS is not packaged with EVIP 1.1.0.
+
+## DVI-only and EDID policy
+
+DVI-only builds compile RGB/DVI behavior without HDMI packet/audio capability. They retain the selected output mode subset. In an HDMI-capable build, a valid EDID without HDMI VSDB is a normal DVI sink, not an EDID fault.
+
+HPD low means disconnected and disables stream input. With HPD high, the portable policy retries invalid DDC/EDID reads three times before returning a 480p60 DVI-safe selection. The application configures its source or VPSS to 640x480 before committing that selection. A valid EDID with no common compiled VIC returns NO_COMMON_MODE and does not trigger fallback.
+
+## Historical packages
+
+The 1.0.4 release package, commit history and committed 1.0.4 GUI XPR remain historical records. They do not auto-upgrade into VLNV 2.0. Root-level 0.3.0-dev.28 component snapshots are removed to avoid duplicate/stale Catalog entries; the project TMDS interface definition remains available to the packager.

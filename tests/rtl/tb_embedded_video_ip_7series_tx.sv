@@ -35,6 +35,8 @@ module tb_embedded_video_ip_7series_tx;
   logic [2:0] tmds_tx_data_ycc_p,tmds_tx_data_ycc_n;
   logic ycc_audio_tready, ycc_underflow_event, ycc_overflow_event;
   logic [23:0] ycc_reference_pixel;
+  logic [23:0] rgb_reference_pixel;
+  logic runtime_color_ycbcr=1'b1;
   logic audio_underflow_event,audio_overflow_event;
   logic [1:0] phy_errors, ycc_phy_errors, runtime_phy_errors;
   logic [31:0] audio_phase=0, audio_phase_sum;
@@ -245,6 +247,7 @@ module tb_embedded_video_ip_7series_tx;
     .pixel_clk(pixel_clk), .serial_clk(serial_clk),
     .serdes_pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
+    .output_color_ycbcr(1'b0),
     .video_rgb(video_rgb), .video_de(video_de),
     .hsync(hsync), .vsync(vsync), .mode_timing_profile(2'd0), .audio_pcm_tdata(audio_pcm_tdata),
     .audio_pcm_tvalid(audio_pcm_tvalid), .audio_pcm_tready(audio_pcm_tready),
@@ -263,12 +266,14 @@ module tb_embedded_video_ip_7series_tx;
     .AUDIO_SAMPLE_RATE_HZ(AUDIO_SAMPLE_RATE_HZ),
     .H_ACTIVE_SIZE(H_ACTIVE_SIZE), .HBLANK_PIXELS(HBLANK_PIXELS),
     .H_TOTAL(H_TOTAL), .H_SYNC_START(H_SYNC_START), .HSYNC_ACTIVE_LEVEL(1'b1),
-    .ACR_N(6144), .OUTPUT_COLOR_MODE(1), .COLORIMETRY(1), .YCC_RANGE(0),
+    .ACR_N(6144), .OUTPUT_COLOR_MODE(0), .DYNAMIC_COLOR_MODE(1'b1),
+    .COLORIMETRY(1), .YCC_RANGE(0),
     .OUTPUT_COLOR_DEPTH(8)
   ) dut_ycbcr (
     .pixel_clk(pixel_clk), .serial_clk(serial_clk),
     .serdes_pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
+    .output_color_ycbcr(runtime_color_ycbcr),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
     .mode_timing_profile(2'd0), .audio_pcm_tdata(48'd0), .audio_pcm_tvalid(1'b0), .audio_pcm_tready(ycc_audio_tready),
     .hdmi_audio_enable(1'b0), .audio_mute(1'b0), .audio_gain_q15(17'd32768),
@@ -290,6 +295,7 @@ module tb_embedded_video_ip_7series_tx;
     .pixel_clk(pixel_clk), .serial_clk(serial_clk),
     .serdes_pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
+    .output_color_ycbcr(1'b0),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
     .mode_timing_profile(runtime_timing_profile), .audio_pcm_tdata(48'd0),
     .audio_pcm_tvalid(1'b0), .audio_pcm_tready(runtime_audio_tready),
@@ -361,12 +367,22 @@ module tb_embedded_video_ip_7series_tx;
   hdmi_rgb_to_ycbcr444 #(.COLORIMETRY(1), .YCC_RANGE(0)) u_ycbcr_reference (
     .rgb_rbg(tb_rgb_pipe[10]), .ycbcr_rbg(ycc_reference_pixel)
   );
+  hdmi_rgb_quantization_pipeline #(.LATENCY(10)) u_rgb_reference (
+    .pixel_clk(pixel_clk), .resetn(dut_ycbcr.pixel_aresetn),
+    .video_vic(8'd1), .rgb_full_rbg(video_rgb),
+    .rgb_default_rbg(rgb_reference_pixel)
+  );
 
   always @(posedge pixel_clk) begin
     #1;
-    if (aresetn && dut_ycbcr.pixel_aresetn && dut_ycbcr.de_pipe[10] &&
-        dut_ycbcr.encoder_pixel_rbg !== ycc_reference_pixel)
-      $fatal(1, "TX YCbCr 4:4:4 color select/mux mismatch");
+    if (aresetn && dut_ycbcr.pixel_aresetn && dut_ycbcr.de_pipe[10]) begin
+      if (dut_ycbcr.output_color_sync &&
+          dut_ycbcr.encoder_pixel_rbg !== ycc_reference_pixel)
+        $fatal(1, "Runtime TX YCbCr 4:4:4 color select/mux mismatch");
+      if (!dut_ycbcr.output_color_sync &&
+          dut_ycbcr.encoder_pixel_rbg !== rgb_reference_pixel)
+        $fatal(1, "Runtime TX RGB color select/mux mismatch");
+    end
     if (aresetn && dut_ycbcr.tmds_serializer_aresetn && !$isunknown(
         {tmds_tx_clk_ycc_p,tmds_tx_clk_ycc_n,tmds_tx_data_ycc_p,tmds_tx_data_ycc_n})) begin
       if ((tmds_tx_clk_ycc_p === tmds_tx_clk_ycc_n) ||
@@ -518,13 +534,26 @@ module tb_embedded_video_ip_7series_tx;
   initial begin
     repeat(6) @(posedge pixel_clk);
     @(negedge pixel_clk); aresetn=1; hdmi_audio_enable=1;
+    repeat(4) @(posedge pixel_clk);
     #1;
     if ((dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_header !== 24'h0D0282) ||
         (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][15:8] !== 8'h50) ||
         (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][23:16] !== 8'h98) ||
         (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][31:24] !== 8'h00) ||
         (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][47:40] !== 8'h00))
-      $fatal(1, "TX YCbCr AVI InfoFrame does not advertise BT.709 limited-range 4:4:4");
+      $fatal(1, "Runtime YCbCr AVI InfoFrame does not advertise BT.709 limited-range 4:4:4");
+    @(negedge pixel_clk); runtime_color_ycbcr=1'b0;
+    repeat (5) @(posedge pixel_clk);
+    #1;
+    if ((dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][15:8] !== 8'h10) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][23:16] !== 8'h18))
+      $fatal(1, "Runtime RGB AVI InfoFrame did not follow the PS color-mode change");
+    @(negedge pixel_clk); runtime_color_ycbcr=1'b1;
+    repeat (5) @(posedge pixel_clk);
+    #1;
+    if ((dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][15:8] !== 8'h50) ||
+        (dut_ycbcr.u_audio_packet_source.g_hdmi_audio_disabled.avi_sub[0][23:16] !== 8'h98))
+      $fatal(1, "Runtime YCbCr AVI InfoFrame did not return after the PS color-mode change");
 
     // 等待一个尚未启动的数据包，切路由前验证它会被安全取消。
     wait_cycles=0;

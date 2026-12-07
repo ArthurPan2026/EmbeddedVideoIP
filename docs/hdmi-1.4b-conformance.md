@@ -4,15 +4,15 @@
 
 ## 声明配置
 
-支持的时序为 VIC 1（640×480p）、VIC 4（720p60）、VIC 34（1080p30）和 VIC 16（1080p60）。视频格式包括 8-bit RGB 4:4:4。EVIP 的参数化 YCbCr 配置另行支持 8-bit YCbCr 4:4:4。
+时序包括 VIC 1（640×480p60，始终编入）、可选 VIC 4（720p60）、VIC 34（1080p30）和 VIC 16（1080p60）。HDMI-capable build 的 PS 在运行时选择 RGB 或 8-bit YCbCr 4:4:4。
 
-音频格式为双声道 24-bit LPCM，采样率为 32、44.1、48、96 和 192 kHz。不声明 Deep Color、xvYCC、扩展色彩空间、HBR 音频、One-Bit 音频、3D、4K×2K 或第二路模拟/未压缩数字视频输出。
+音频格式为双声道 24-bit LPCM，采样率为 32、44.1、48、96 和 192 kHz。DVI-only build 不声明 HDMI packet/audio 能力。不声明 Deep Color、xvYCC、扩展色彩空间、HBR 音频、One-Bit 音频、3D、4K×2K 或第二路模拟/未压缩数字视频输出。
 
-GBA 默认硬件 XCI 的 OUTPUT_COLOR_MODE=0，只声明 RGB。其 CDF 字段 Source_HDMI_YCBCR、Source_Q_FullRange 和 Source_YQ_FullRange 均为 N。VIC 1 仍按时序默认使用 RGB Full；VIC 4、16、34 默认使用 RGB Limited（16～235）。EVIP 的参数化 YCbCr 和可选范围配置只作为模型配置测试，不代表 GBA 硬件声明。
+EVIP 1.1.0 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capable build 根据 EDID 选择 DVI/HDMI 链路，并允许 PS 在接收端能力允许时选择 YCbCr 4:4:4；AVI InfoFrame 必须与实际色彩编码、colorimetry 和量化范围一致。
 
-## CDF、色彩和 AVI
+## 能力声明、色彩和 AVI
 
-CDF 声明必须绑定到实际构建、当前 VIC 和接收端 EDID。发送的 AVI 字段必须与实际像素编码和范围一致。
+若消费产品提交 HDMI 能力声明，声明必须绑定到实际 EVIP 构建能力、当前 VIC 和接收端 EDID。发送的 AVI 字段必须与实际像素编码和范围一致。
 
 | VIC | 时序 | 色彩空间 | RGB 默认范围 |
 | --- | --- | --- | --- |
@@ -21,9 +21,9 @@ CDF 声明必须绑定到实际构建、当前 VIC 和接收端 EDID。发送的
 | 34 | 1080p30 | BT.709 | Limited |
 | 16 | 1080p60 | BT.709 | Limited |
 
-VIC 1 是 VESA/VGA 格式，默认色彩空间为 sRGB，AVI C[1:0]=00。VIC 4、16、34 使用 BT.709，AVI C[1:0]=10。BT.601/SMPTE 170M 的 AVI C[1:0]=01 只用于 CEA 480/576-line 格式；这些 VIC 不在当前声明中。VIC 1 的 RGB 默认使用 Full。其他已声明 CEA VIC 默认使用 Limited（16～235）。GBA 默认 XCI 的 Source_Q_FullRange=N，因此不声明可选 RGB Full。独立模型配置只有在 Source_Q_FullRange=Y 且接收端 VCDB QS=1 时，才可选择 Full。AVI Q 必须反映实际输出范围。
+VIC 1 是 VESA/VGA 格式，默认色彩空间为 sRGB，AVI C[1:0]=00。VIC 4、16、34 使用 BT.709，AVI C[1:0]=10。BT.601/SMPTE 170M 的 AVI C[1:0]=01 只用于相应 CEA SD 格式。RGB 量化范围按 HDMI 默认规则随 VIC 选择；如果应用选择其他 range，必须确认接收端 VCDB QS 声明允许该选择。AVI Q 必须反映实际输出范围。
 
-参数化 YCbCr 模型配置按 VIC 使用色彩空间：VIC 1 默认 sRGB，HD VIC 4、16、34 使用 BT.709。BT.601/SMPTE 170M 仅用于不在当前支持列表中的 CEA SD 模型向量。YCbCr 默认使用 Limited。只有 CDF 的 Source_YQ_FullRange=Y 且接收端 VCDB QY=1 时，模型配置才可选择 YCbCr Full。AVI YQ 必须与实际范围一致。接收端未声明 QY 时，必须使用 Limited。
+YCbCr 模式按当前 VIC 和 XGUI colorimetry/range 设置生成 AVI InfoFrame。只有接收端 VCDB QY 允许时才选择 YCbCr 全范围；未声明时使用 Limited。DVI framing 必须使用 RGB。
 
 ## CTS 范围和发布门禁
 
@@ -33,7 +33,7 @@ CTS 7-16～7-19、7-21～7-33 按当前声明纳入检查。7-22 仅在 Source �
 
 CTS 7-28 的模型检查覆盖 32、44.1、48、96、192 kHz LPCM 的 IEC 60958 采样率/原采样率状态位，并检查 B 位每 192 个双声道帧出现一次。tb_hdmi_audio_packets 提供 MODEL_EQUIVALENT 证据；真实 TMDS 捕获和 ATC 测试仍按对应证据标签单独记录。
 
-发布必须运行 default、hdmi-source-digital-cts、audio-cts-long、edid-system-integration、audio-tone、host-tools、manifest-validation 和 iec60958。default 套件保留现有 scaler、AXI、BRAM、clock、mode 和主机测试；它排除 audio-cts-long 与 audio-tone。按路径创建的 fast plan 只运行匹配的定向套件，变更 fpga-project.toml 或 CTS 能力清单时运行 manifest-validation。发布运行默认回归、视频/音频 CTS 阶段、选定的 7-29/7-30 长测、EDID 解析器主机测试、host 工具测试和 tone WAV 工程回归。定向视频、音频和 IEC 60958 套件共享部分短测试，Flow 按精确逐 bench 指纹复用已通过结果。快速音频矩阵覆盖 4 个 VIC × 5 个采样率，共 20 个配置。所有长 CTS 测量都不属于默认快速回归。
+发布必须运行 default、hdmi-source-digital-cts、audio-cts-long、edid-system-integration、audio-tone、host-tools、manifest-validation 和 iec60958。default 套件覆盖单路 AXI Video pass-through/尺寸监测、clock/mode、HDMI packet 和主机测试；已从 1.1.0 package 移除的 1.0.x scaler/source 核不属于发布回归。默认快速套件排除 audio-cts-long 与 audio-tone。按路径创建的 fast plan 只运行匹配的定向套件，变更 fpga-project.toml 或 CTS 能力清单时运行 manifest-validation。发布运行默认回归、视频/音频 CTS 阶段、选定的 7-29/7-30 长测、EDID 解析器主机测试、host 工具测试和 tone WAV 工程回归。定向视频、音频和 IEC 60958 套件共享部分短测试，Flow 按精确逐 bench 指纹复用已通过结果。快速音频矩阵覆盖 4 个 VIC × 5 个采样率，共 20 个配置。所有长 CTS 测量都不属于默认快速回归。
 
 CTS 音频长测按指定组合执行：
 

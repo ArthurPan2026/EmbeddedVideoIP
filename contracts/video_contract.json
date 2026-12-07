@@ -1,35 +1,33 @@
 {
-  "schema_version": 1,
-  "scope": "default composite IP parameterization",
-  "max_input_width": 1280,
-  "max_input_height": 720,
-  "max_output_width": 1920,
-  "max_output_height": 1080,
-  "input_formats": [
-    "RGB565",
-    "RGB888",
-    "XRGB8888",
-    "BGRX8888"
+  "schema_version": 2,
+  "scope": "EmbeddedVideoIP 1.1.0 / VLNV 2.0",
+  "input": {
+    "interface": "AMD AXI4-Stream Video",
+    "data_width_bits": 24,
+    "pixels_per_beat": 1,
+    "sof": "TUSER[0]",
+    "eol": "TLAST",
+    "component_order": "RBG",
+    "tdata_component_lanes": {
+      "R": "TDATA[23:16]",
+      "B": "TDATA[15:8]",
+      "G": "TDATA[7:0]"
+    },
+    "backpressure": "TREADY"
+  },
+  "output_modes": [
+    {"vic": 1, "width": 640, "height": 480, "refresh_hz": 60, "required": true},
+    {"vic": 4, "width": 1280, "height": 720, "refresh_hz": 60, "required": false},
+    {"vic": 34, "width": 1920, "height": 1080, "refresh_hz": 30, "required": false},
+    {"vic": 16, "width": 1920, "height": 1080, "refresh_hz": 60, "required": false}
   ],
-  "video_stream_component_order": "RBG",
-  "stride_unit": "bytes",
-  "supported_vic": [
-    1,
-    4,
-    16,
-    34
-  ],
-  "scaler_modes": [
-    "bypass",
-    "nearest_neighbor"
-  ],
-  "aspect_modes": [
-    "fit",
-    "stretch"
-  ],
-  "line_buffer_mode": {
-    "lutram": 0,
-    "bram": 1
+  "input_size_policy": "Must exactly equal the selected output mode; maximum width and height are derived from the enabled output mode mask.",
+  "scaling_in_evip": false,
+  "external_scaler": "Consumer project owns optional VPSS Scaler Only configuration and reset.",
+  "runtime_color": ["RGB", "YCbCr 4:4:4"],
+  "dvi_only": {
+    "default": false,
+    "forces": ["RGB", "DVI framing", "HDMI audio disabled", "HDMI packet path removed"]
   },
   "hdmi": {
     "standard_subset": "HDMI 1.4b",

@@ -12,8 +12,14 @@ set_property target_language Verilog [current_project]
 set_property simulator_language Verilog [current_project]
 set_property ip_repo_paths [list [file join $repo_root ip_repo]] [current_project]
 update_ip_catalog
+set retired_rtl {
+  axi_lite_video_regs.sv axis_rgb888.sv axis_video_mux3.sv
+  axis_video_nn_scaler.sv axis_video_nn_scaler_prefetch.sv
+  video_bram_rgb565_reader.sv video_pipeline_v1_0.sv video_pipeline_v1_0_wrapper.v
+}
 foreach source [lsort [concat [glob -nocomplain -directory $hdl_dir *.sv] [glob -nocomplain -directory $hdl_dir *.v]]] {
   if {![file isfile $source]} { error "缺少 HDL 源文件： $source" }
+  if {[file tail $source] in $retired_rtl} { continue }
   add_files -norecurse $source
 }
 set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints embedded_video_ip_clocks.xdc]
@@ -96,14 +102,14 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 37 $core
+set_property core_revision 1 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
 set_property name embedded_video_ip $core
 set_property display_name "EmbeddedVideoIP $product_version" $core
-set_property description "EmbeddedVideoIP product release $product_version; composite 7-series HDMI video with optional audio." $core
-set_property version 1.0 $core
+set_property description "EmbeddedVideoIP $product_version: single 24-bit AMD AXI4-Stream Video display core, DVI/HDMI output, no scaler." $core
+set_property version 2.0 $core
 set_property vendor_display_name {Personal FPGA IP} $core
 set supported {}
 foreach family {zynq} {
@@ -131,7 +137,7 @@ foreach {logical physical} {
   set_property physical_name $physical $port_map
 }
 foreach {clock_name frequency bus_list} {
-  aclk 100000000 {S_AXI S_AXIS_HLS S_AXIS_VDMA}
+  aclk 100000000 {S_AXI S_AXIS_VIDEO}
   audio_pcm_clk 100000000 {S_AXIS_AUDIO_PCM}
   hdmi_ref_clk 50000000 {}
 } {
@@ -162,27 +168,15 @@ if {[llength $reset_if] > 0} {
 foreach {param value} {
   ENABLE_HDMI_AUDIO 0
   AUDIO_SAMPLE_RATE_HZ 48000
-  OUTPUT_COLOR_MODE 0
   COLORIMETRY 0
   YCC_RANGE 0
-  OUTPUT_COLOR_DEPTH 8
-  MAX_INPUT_WIDTH 1280
-  MAX_INPUT_HEIGHT 720
-  OUTPUT_WIDTH 1920
-  OUTPUT_HEIGHT 1080
-  BRAM_ADDR_WIDTH 18
+  MAX_INPUT_WIDTH 640
+  MAX_INPUT_HEIGHT 480
+  ENABLE_720P60 0
+  ENABLE_1080P30 0
+  ENABLE_1080P60 0
+  DVI_ONLY 0
   AXI_ADDR_WIDTH 6
-  ENABLE_BRAM_SOURCE 1
-  ENABLE_HLS_SOURCE 1
-  ENABLE_VDMA_SOURCE 1
-  SOURCE_SELECT_MODE 0
-  FIXED_SOURCE 2
-  FORMAT_SELECT_MODE 0
-  FIXED_FORMAT 2
-  MAX_SCALER_INPUT_WIDTH 1280
-  MAX_SCALER_INPUT_HEIGHT 720
-  ENABLE_SCALER 1
-  LINE_BUFFER_IMPLEMENTATION 1
 } {
   set iparam [ipx::get_user_parameters $param -of_objects $core]
   if {[llength $iparam] > 0} { set_property value $value $iparam }
@@ -202,36 +196,17 @@ proc evip_set_range {core name minimum maximum} {
     value_validation_range_maximum $maximum] $iparam
 }
 
-foreach name {ENABLE_BRAM_SOURCE ENABLE_HLS_SOURCE ENABLE_VDMA_SOURCE ENABLE_SCALER ENABLE_HDMI_AUDIO} {
+foreach name {ENABLE_720P60 ENABLE_1080P30 ENABLE_1080P60 DVI_ONLY ENABLE_HDMI_AUDIO} {
   evip_set_pairs $core $name [list {Off} 0 {On} 1]
 }
-evip_set_pairs $core SOURCE_SELECT_MODE [list \
-  {Runtime AXI-Lite} 0 \
-  {Compile-Time Fixed} 1]
-evip_set_pairs $core FIXED_SOURCE [list \
-  {BRAM RGB565} 0 \
-  {HLS AXI4-Stream} 1 \
-  {VDMA MM2S} 2]
-evip_set_pairs $core FORMAT_SELECT_MODE [list \
-  {Runtime AXI-Lite} 0 \
-  {Compile-Time Fixed} 1]
-evip_set_pairs $core FIXED_FORMAT [list \
-  {RGB565} 0 {RGB888} 1 {XRGB8888} 2 {BGRX8888} 3]
-evip_set_pairs $core LINE_BUFFER_IMPLEMENTATION [list \
-  {Single-Line LUTRAM} 0 \
-  {Dual-Line BRAM Prefetch} 1]
 evip_set_pairs $core AUDIO_SAMPLE_RATE_HZ [list \
-  {48 kHz} 48000 {96 kHz} 96000 {192 kHz} 192000]
-evip_set_pairs $core OUTPUT_COLOR_MODE [list {RGB} 0 {YCbCr 4:4:4} 1]
+  {32 kHz} 32000 {44.1 kHz} 44100 {48 kHz} 48000 \
+  {96 kHz} 96000 {192 kHz} 192000]
 evip_set_pairs $core COLORIMETRY [list {BT.601} 0 {BT.709} 1]
 evip_set_pairs $core YCC_RANGE [list {Limited} 0 {Full} 1]
-evip_set_range $core MAX_INPUT_WIDTH 1 1280
-evip_set_range $core MAX_INPUT_HEIGHT 1 720
-evip_set_range $core MAX_SCALER_INPUT_WIDTH 1 1280
-evip_set_range $core MAX_SCALER_INPUT_HEIGHT 1 720
+evip_set_range $core MAX_INPUT_WIDTH 640 1920
+evip_set_range $core MAX_INPUT_HEIGHT 480 1080
 evip_set_range $core AXI_ADDR_WIDTH 6 32
-evip_set_range $core BRAM_ADDR_WIDTH 1 32
-evip_set_range $core OUTPUT_COLOR_DEPTH 8 8
 
 ipx::save_core $core
 

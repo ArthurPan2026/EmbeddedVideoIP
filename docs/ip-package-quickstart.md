@@ -1,25 +1,28 @@
-# EmbeddedVideoIP Vivado IP 包
+# EmbeddedVideoIP 1.1.0 Package Quickstart
 
-本指南适用于只需要 Vivado 硬件 IP 的工程。发布 ZIP 已包含 Catalog 所需的 IP 文件、接口定义、版本元数据和 CERN-OHL-W-2.0 许可。
+1. Download the Vivado-compatible 1.1.0 hardware package ZIP and verify it using SHA256SUMS.
+2. Extract it and add its ip_repo directory to Vivado IP Repository.
+3. Refresh the catalog and add VLNV panfpga.org:video:embedded_video_ip:2.0 to the Block Design.
+4. Select the required output modes in XGUI. 640x480p60/VIC 1 is always present; the maximum input dimensions are derived from the checked modes.
+5. Connect one AMD AXI4-Stream Video input, AXI-Lite control, clocks/reset and TMDS. Connect PCM/audio clock only for an HDMI-audio-capable design.
+6. Configure the consumer source or VPSS output to the same width/height and RBG 24-bit stream contract as the selected EVIP mode.
+7. Install the matching PS library ZIP and call VideoOut_SelectEdidMode followed by VideoOut_ConfigureMode after source/VPSS configuration.
 
-## 加入 Vivado IP Catalog
+## AXI Video input
 
-1. 下载与本机 Vivado 版本匹配的 `EmbeddedVideoIP-<version>-vivado-<version>.zip`。
-2. 解压至本机依赖目录。
-3. 在 Vivado 工程打开 **Settings → IP → Repository**。
-4. 添加解压目录下的 `ip_repo/`，刷新 Catalog。
-5. 在 Block Design 中加入 `panfpga.org:video:embedded_video_ip:1.0`。
+- One pixel per beat; TDATA is 24 bits.
+- AMD UG934 RBG component packing: TDATA[23:16]=R, [15:8]=B, [7:0]=G.
+- TUSER[0] indicates Start of Frame.
+- TLAST indicates End of Line.
+- The source must hold TDATA, TUSER and TLAST stable while TVALID=1 and TREADY=0.
+- Input dimensions must equal the output mode selected through the PS API.
 
-完整接口说明见 [组合式 IP 接口](composite-ip-api.md) 和 [寄存器映射](register-map.md)。发布包的来源提交、工具版本与文件哈希记录在 `RELEASE-METADATA.json`。
+## Consumer scaling
 
-## 打开 Vivado GUI 示例
+EmbeddedVideoIP contains no scaler. For dimension conversion, add AMD Video Processing Subsystem in Scaler Only mode upstream, connect its AXI4-Stream output to EVIP S_AXIS_VIDEO and let the consumer application configure/reset VPSS. See [VPSS integration contract](vpss-integration.md).
 
-仓库提供 [Zybo Z7-20 Vivado GUI 示例](../examples/vivado/zybo_z7_20/README.md)。运行其中的 Tcl 脚本后，Vivado 会生成可打开的 XPR、Block Design 和 HDL wrapper，供检查 IP 接口并作为更大系统的集成起点。
+## DVI-only and HDMI capability
 
-1.0.4 示例的 XGUI 使用英文页签、参数名和选项值，避免 Vivado 当前 Qt 字体在这些控件中把部分中文显示为方框；中文保留在已确认能正常显示的分组标题和悬浮提示中。音频、色彩、固定源、格式选择和缩放参数会按当前选项状态初始化，并在控制项变化时实时更新。
+DVI-only fixes RGB/DVI framing and removes active HDMI packet and audio logic from synthesis. An HDMI-capable build keeps runtime DVI/HDMI and RGB/YCbCr selection. HPD/DDC/EDID electrical handling and source/VPSS setup remain in the consumer system.
 
-视频输入格式选项为 RGB565、RGB888、XRGB8888 和 BGRX8888。音频采样率选项为 48 kHz、96 kHz 和 192 kHz。
-
-## 通过 Vitis 使用 PS 库
-
-Vitis 软件组件单独发布为 `EmbeddedVideoIP-PS-Zynq7000-<version>.zip`。该包包含 `Video/Lib` 目录、集成说明、版本和 Apache-2.0 许可。应用集成步骤见 [构建和使用](build-and-use.md#vitis-ps-library)。
+An opened project example for 1.1.0 can be generated with examples/vivado/zybo_z7_20/create_gui_project.tcl. The repository's committed GUI_1_0_4 XPR is retained as a historical 1.0.4 project.

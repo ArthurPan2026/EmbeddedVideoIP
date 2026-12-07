@@ -16,17 +16,25 @@ class ContractTests(unittest.TestCase):
     def test_video_contract_matches_composite_rtl_and_public_api(self) -> None:
         contract = self._load("video_contract.json")
         top = (ROOT / "ip/video_pipeline_1_0/hdl/embedded_video_ip_top.v").read_text()
+        core = (ROOT / "ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv").read_text()
         tx = (ROOT / "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv").read_text()
         header = (ROOT / "software/video_out.h").read_text()
-        for name in ("MAX_INPUT_WIDTH", "MAX_INPUT_HEIGHT"):
-            self.assertRegex(top, rf"parameter integer {name}\s*=\s*{contract[name.lower()]}\b")
-        for name in ("OUTPUT_WIDTH", "OUTPUT_HEIGHT"):
-            self.assertIn(f".{name}({contract['max_' + name.lower()]})", top)
+        self.assertIn("input wire [23:0] s_axis_video_tdata", top)
+        self.assertIn("localparam [3:0] OUTPUT_MODE_MASK", top)
+        self.assertIn("parameter integer DVI_ONLY", top)
+        self.assertIn("output_color_ycbcr", top)
+        self.assertIn("TUSER[0]", core)
+        self.assertIn("TDATA[23:16]=R", core)
+        self.assertIn("TDATA[15:8]=B", core)
+        self.assertIn("TDATA[7:0]=G", core)
+        self.assertIn("s_axis_video_tready = m_axis_video_tready", core)
         rtl_vics = {int(value) for value in re.findall(r"active_video_vic\s*(?:<=|=)\s*8'd(\d+)", tx)} - {0}
-        self.assertEqual(set(contract["supported_vic"]), rtl_vics)
-        for pixel_format in contract["input_formats"]:
-            self.assertIn("VIDEO_OUT_PIX_" + pixel_format, header)
-        self.assertIn("stride_bytes", header)
+        self.assertEqual({mode["vic"] for mode in contract["output_modes"]}, rtl_vics)
+        self.assertEqual(contract["input"]["interface"], "AMD AXI4-Stream Video")
+        self.assertEqual(contract["input"]["data_width_bits"], 24)
+        self.assertFalse(contract["scaling_in_evip"])
+        self.assertIn("VideoOut_ConfigureMode", header)
+        self.assertIn("VideoEdidSelection", header)
 
     def test_pcm_contract_matches_transport_and_acr_rtl(self) -> None:
         contract = self._load("pcm_contract.json")

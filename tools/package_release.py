@@ -151,12 +151,22 @@ def main() -> int:
             raise SystemExit(f"Required package document is missing: {source}")
         ip_files.append((source, ip_prefix + "LICENSES/" + license_name))
     ip_files.append((root / "docs/ip-package-quickstart.md", ip_prefix + "README.md"))
+    for relative in (
+        "docs/composite-ip-api.md",
+        "docs/compatibility.md",
+        "docs/register-map.md",
+        "docs/vpss-integration.md",
+    ):
+        source = root / relative
+        if not source.is_file():
+            raise SystemExit(f"Required integration document is missing: {source}")
+        ip_files.append((source, ip_prefix + "docs/" + source.name))
     ip_files.append((root / "VERSION", ip_prefix + "VERSION"))
     ip_payload = {
         "schema_version": 1,
         "product": "EmbeddedVideoIP Vivado IP",
         "version": version,
-        "vlnv": "panfpga.org:video:embedded_video_ip:1.0",
+        "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
         "core_revision": core_revision,
         "vivado_version": args.vivado_version,
         "source_commit": source_commit,

@@ -283,6 +283,7 @@ def main() -> int:
             "-Werror",
             "-pedantic",
             f"-I{ROOT / 'software'}",
+            str(ROOT / "software/video_edid.c"),
             str(ROOT / "software/video_out.c"),
             str(ROOT / "tests/host/test_video_out.c"),
             "-o",

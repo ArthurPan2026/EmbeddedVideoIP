@@ -53,18 +53,22 @@ set_property ip_repo_paths [list $project_ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
 
-set definitions [get_ipdefs -all panfpga.org:video:embedded_video_ip:1.0]
+set definitions [get_ipdefs -all panfpga.org:video:embedded_video_ip:2.0]
 if {[llength $definitions] != 1} {
-  error "Expected exactly one EmbeddedVideoIP 1.0 definition in the IP catalog"
+  error "Expected exactly one EmbeddedVideoIP 2.0 definition in the IP catalog"
 }
 
 set design_name embedded_video_ip_gui_example
 create_bd_design $design_name
-create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:1.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
-set_property -dict [list CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
+set_property -dict [list \
+  CONFIG.ENABLE_720P60 {1} \
+  CONFIG.ENABLE_1080P30 {1} \
+  CONFIG.ENABLE_1080P60 {1} \
+  CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
 
-foreach name {s_axi s_axis_vdma s_axis_hls s_axis_audio_pcm tmds_tx} {
+foreach name {s_axi s_axis_video s_axis_audio_pcm tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
   if {[llength $intf] != 1} {
     error "Missing required EmbeddedVideoIP interface: $name"
@@ -72,7 +76,7 @@ foreach name {s_axi s_axis_vdma s_axis_hls s_axis_audio_pcm tmds_tx} {
   make_bd_intf_pins_external -name $name $intf
 }
 
-foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk bram_en bram_addr bram_dout bram_busy bram_frame_done} {
+foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk} {
   set pin [get_bd_pins -quiet $cell/$name]
   if {[llength $pin] != 1} {
     error "Missing required EmbeddedVideoIP port: $name"

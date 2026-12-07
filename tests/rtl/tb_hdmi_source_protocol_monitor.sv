@@ -336,6 +336,7 @@ module hdmi_source_protocol_case #(
     .pixel_clk(pixel_clk), .serial_clk(serial_clk), .serdes_pixel_clk(pixel_clk),
     .audio_pcm_clk(pixel_clk), .aresetn(aresetn),
     .hdmi_mode_request(hdmi_mode_request),
+    .output_color_ycbcr(1'b0),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
     .mode_timing_profile(mode_timing_profile),
     .audio_pcm_tdata(audio_pcm_tdata), .audio_pcm_tvalid(audio_pcm_tvalid),

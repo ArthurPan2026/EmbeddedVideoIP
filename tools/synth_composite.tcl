@@ -7,8 +7,8 @@ set part_name [lindex $argv 2]
 set out_dir [file normalize [lindex $argv 3]]
 set profile [lindex $argv 4]
 set generic_values [lrange $argv 5 end]
-if {$profile ni {composite_audio_off composite_audio_on composite_audio_on_ycbcr}} {
-  error "未知的 Composite 综合 profile： $profile"
+if {$profile ni {generic composite_hdmi_all_modes composite_hdmi_audio_all_modes composite_hdmi_ycbcr_all_modes composite_dvi_all_modes composite_hdmi_480p composite_audio_off composite_audio_on composite_audio_on_ycbcr}} {
+  error "未知的 EmbeddedVideoIP 2.0 综合 profile： $profile"
 }
 file mkdir $out_dir
 set project_dir [file join $out_dir project]
@@ -20,7 +20,7 @@ set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
 create_bd_design embedded_video_ip_synth
-create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:1.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 set config {}
 foreach generic $generic_values {
@@ -32,22 +32,37 @@ foreach generic $generic_values {
 if {[llength $config] > 0} {
   set_property -dict $config $cell
 }
-set expected_audio [expr {$profile eq "composite_audio_off" ? "0" : "1"}]
-if {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne $expected_audio} {
-  error "音频静态参数与综合 profile 不一致"
+set expected_mask 1
+if {[get_property CONFIG.ENABLE_720P60 $cell] eq "1"} { set expected_mask [expr {$expected_mask | 2}] }
+if {[get_property CONFIG.ENABLE_1080P30 $cell] eq "1"} { set expected_mask [expr {$expected_mask | 4}] }
+if {[get_property CONFIG.ENABLE_1080P60 $cell] eq "1"} { set expected_mask [expr {$expected_mask | 8}] }
+set expected_width [expr {($expected_mask & 12) ? 1920 : (($expected_mask & 2) ? 1280 : 640)}]
+set expected_height [expr {($expected_mask & 12) ? 1080 : (($expected_mask & 2) ? 720 : 480)}]
+if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
+    [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
+  error "Derived input limits do not match the largest enabled output mode"
 }
-if {$profile eq "composite_audio_on_ycbcr" &&
-    ([get_property CONFIG.OUTPUT_COLOR_MODE $cell] ne "1" ||
+set expected_audio [expr {$profile in {composite_hdmi_audio_all_modes composite_hdmi_ycbcr_all_modes composite_audio_on composite_audio_on_ycbcr} ? "1" : "0"}]
+if {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne $expected_audio} {
+  error "HDMI audio synthesis capability does not match its profile"
+}
+if {$profile eq "composite_dvi_all_modes" &&
+    ([get_property CONFIG.DVI_ONLY $cell] ne "1" ||
+     [get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "0")} {
+  error "DVI-only synthesis profile did not disable HDMI audio capability"
+}
+if {$profile in {composite_hdmi_ycbcr_all_modes composite_audio_on_ycbcr} &&
+    ([get_property CONFIG.DVI_ONLY $cell] ne "0" ||
      [get_property CONFIG.COLORIMETRY $cell] ne "1" ||
      [get_property CONFIG.YCC_RANGE $cell] ne "1")} {
-  error "YCbCr stress synthesis profile did not select BT.709 full-range output"
+  error "YCbCr synthesis profile did not select its declared colorimetry and range"
 }
-foreach name {s_axi s_axis_vdma s_axis_hls s_axis_audio_pcm} {
+foreach name {s_axi s_axis_video s_axis_audio_pcm tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
   if {[llength $intf] != 1} { error "缺少必需的 AXI 接口： $name" }
   make_bd_intf_pins_external -name $name $intf
 }
-foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk bram_en bram_addr bram_dout bram_busy bram_frame_done tmds_tx_clk_p tmds_tx_clk_n tmds_tx_data_p tmds_tx_data_n} {
+foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk tmds_tx_clk_p tmds_tx_clk_n tmds_tx_data_p tmds_tx_data_n} {
   set pin [get_bd_pins -quiet $cell/$name]
   if {[llength $pin] != 1} { error "缺少必需的顶层端口： $name" }
   make_bd_pins_external -name $name $pin
