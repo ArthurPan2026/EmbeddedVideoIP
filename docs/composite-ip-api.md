@@ -21,7 +21,7 @@ VIC 4、VIC 34 和 VIC 16 使用 HD 参考源，serializer MMCM 通过输出分�
 
 `s_axis_vdma` 接收 AMD AXI VDMA MM2S 的 32-bit 像素流。`TUSER[0]` 标记帧首，`TLAST` 标记行尾。输入尺寸最大 1280×720，源帧、stride 和帧缓存由外部系统配置。
 
-视频处理核支持 RGB565、RGB888 和 XRGB8888 输入转换。scaler 支持精确 1:1 旁路、最近邻缩放、fit 和 stretch，输出尺寸最大 1920×1080。`LINE_BUFFER_IMPLEMENTATION=0` 选择单行 scaler，可使用 LUTRAM 或同步 BRAM。`LINE_BUFFER_IMPLEMENTATION=1` 选择双行 BRAM 预取 scaler。
+视频处理核支持 RGB565、RGB888、XRGB8888 和 BGRX8888 输入转换。scaler 支持精确 1:1 旁路、最近邻缩放、fit 和 stretch，输出尺寸最大 1920×1080。`LINE_BUFFER_IMPLEMENTATION=0` 选择单行 scaler，可使用 LUTRAM 或同步 BRAM。`LINE_BUFFER_IMPLEMENTATION=1` 选择双行 BRAM 预取 scaler。
 
 ## PCM 音频输入
 

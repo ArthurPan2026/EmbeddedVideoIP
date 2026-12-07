@@ -4,7 +4,7 @@ schema_version = 2
 
 [adapters.package]
 command = ["python3", "tools/video_flow.py", "validate"]
-inputs = ["tools/video_flow.py", "tools/package_all.tcl", "tools/package_ip.tcl", "tools/package_composite_ip.tcl", "tools/generate_package_metadata.py", "tools/validate_ip_catalog.tcl", "tools/synth_composite.tcl", "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv"]
+inputs = ["tools/video_flow.py", "tools/package_all.tcl", "tools/package_ip.tcl", "tools/package_composite_ip.tcl", "ip/video_pipeline_1_0/xgui/embedded_video_ip_top_v1_0.tcl", "tools/generate_package_metadata.py", "tools/validate_ip_catalog.tcl", "tools/synth_composite.tcl", "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv"]
 outputs = ["build/fpga-flow/packages/ip_repo", "build/fpga-flow/ip_catalog_validation_feature_profile"]
 success_markers = ["EMBEDDED_VIDEO_IP_CATALOG_PASS"]
 
@@ -119,7 +119,7 @@ description = "Migrated FPGA project"
 id = "embedded-video-ip"
 name = "EmbeddedVideoIP"
 profile = "custom"
-version = "1.0.0"
+version = "1.0.4"
 
 [release]
 optional_suites = []
@@ -548,8 +548,8 @@ output_dir = "build/fpga-flow/current"
 schema_version = 3
 
 [workflow.bundle.artifacts]
-vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.0.0-vivado-2025.2.1.zip"
-zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.0.0.zip"
+vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.0.4-vivado-2025.2.1.zip"
+zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.0.4.zip"
 
 [workflow.flow]
 max_parallel_stages = 1
@@ -564,7 +564,7 @@ name = "EmbeddedVideoIP"
 [workflow.stages.package]
 command = ["python3", "tools/video_flow.py", "validate"]
 description = "Package the composite IP and validate it in a Vivado IP catalog"
-inputs = ["LICENSES/Apache-2.0.txt", "LICENSES/CC-BY-4.0.txt", "LICENSES/CERN-OHL-W-2.0.txt", "LICENSES/README.md", "VERSION", "contracts/pcm_contract.json", "contracts/video_contract.json", "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc", "ip/video_pipeline_1_0/hdl/audio_event_pulse_sync.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/axi_lite_video_regs.sv", "ip/video_pipeline_1_0/hdl/axis_rgb888.sv", "ip/video_pipeline_1_0/hdl/axis_video_mux3.sv", "ip/video_pipeline_1_0/hdl/axis_video_nn_scaler.sv", "ip/video_pipeline_1_0/hdl/axis_video_nn_scaler_prefetch.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_clock_profile_mux_wrapper.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_timing_gen_wrapper.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_top.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_video_out_wrapper.v", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_gain_bus_cdc.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_mode_transition_ctrl.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_runtime_status.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_symbol_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_video_timing_gen.sv", "ip/video_pipeline_1_0/hdl/video_bram_rgb565_reader.sv", "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv", "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0_wrapper.v", "ip_repo/if/tmds_v1_0/tmds.xml", "ip_repo/if/tmds_v1_0/tmds_rtl.xml", "software/platforms/xilinx_zynq7000/video_out_xilinx.c", "software/platforms/xilinx_zynq7000/video_out_xilinx.h", "software/video_out.c", "software/video_out.h", "tools/video_flow.py", "tools/package_all.tcl", "tools/package_ip.tcl", "tools/package_composite_ip.tcl", "tools/generate_package_metadata.py", "tools/validate_ip_catalog.tcl", "tools/synth_composite.tcl", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv"]
+inputs = ["LICENSES/Apache-2.0.txt", "LICENSES/CC-BY-4.0.txt", "LICENSES/CERN-OHL-W-2.0.txt", "LICENSES/README.md", "VERSION", "contracts/pcm_contract.json", "contracts/video_contract.json", "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc", "ip/video_pipeline_1_0/xgui/embedded_video_ip_top_v1_0.tcl", "ip/video_pipeline_1_0/hdl/audio_event_pulse_sync.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/axi_lite_video_regs.sv", "ip/video_pipeline_1_0/hdl/axis_rgb888.sv", "ip/video_pipeline_1_0/hdl/axis_video_mux3.sv", "ip/video_pipeline_1_0/hdl/axis_video_nn_scaler.sv", "ip/video_pipeline_1_0/hdl/axis_video_nn_scaler_prefetch.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_clock_profile_mux_wrapper.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_timing_gen_wrapper.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_top.v", "ip/video_pipeline_1_0/hdl/embedded_video_ip_video_out_wrapper.v", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_gain_bus_cdc.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_mode_transition_ctrl.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_runtime_status.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_symbol_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_video_timing_gen.sv", "ip/video_pipeline_1_0/hdl/video_bram_rgb565_reader.sv", "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0.sv", "ip/video_pipeline_1_0/hdl/video_pipeline_v1_0_wrapper.v", "ip_repo/if/tmds_v1_0/tmds.xml", "ip_repo/if/tmds_v1_0/tmds_rtl.xml", "software/platforms/xilinx_zynq7000/video_out_xilinx.c", "software/platforms/xilinx_zynq7000/video_out_xilinx.h", "software/video_out.c", "software/video_out.h", "tools/video_flow.py", "tools/package_all.tcl", "tools/package_ip.tcl", "tools/package_composite_ip.tcl", "tools/generate_package_metadata.py", "tools/validate_ip_catalog.tcl", "tools/synth_composite.tcl", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv"]
 kind = "build"
 outputs = ["build/fpga-flow/packages/ip_repo", "build/fpga-flow/ip_catalog_validation_feature_profile"]
 success_markers = ["EMBEDDED_VIDEO_IP_CATALOG_PASS"]
@@ -577,7 +577,7 @@ description = "Create consumer-sized versioned IP and Zynq PS release archives"
 inputs = ["tools/package_release.py", "VERSION", "LICENSES/**", "docs/ip-package-quickstart.md", "software/video_out.c", "software/video_out.h", "software/platforms/xilinx_zynq7000/**", "docs/hdmi-1.4b-conformance.md", "contracts/hdmi_source_cts.json", "software/video_edid.c", "software/video_edid.h", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py"]
 kind = "build"
 needs = ["package"]
-outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.0.0-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.0.0.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
+outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.0.4-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.0.4.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
 success_markers = ["EMBEDDED_VIDEO_IP_RELEASE_PASS"]
 timeout_seconds = 1800
 toolchains = ["python"]

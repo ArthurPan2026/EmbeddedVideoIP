@@ -1,0 +1,66 @@
+{
+	"version": "1.0",
+	"modules": {
+		"embedded_video_ip_gui_example": {
+			"proto_instances": {
+				"/embedded_video_ip_0/s_axi": {
+					"interface": "xilinx.com:interface:aximm:1.0",
+					"ports": {
+						"ACLK": { "actual": "aclk"},
+						"ARADDR": { "actual": "s_axi_araddr[5:0]"},
+						"ARESETN": { "actual": "aresetn"},
+						"ARREADY": { "actual": "s_axi_arready"},
+						"ARVALID": { "actual": "s_axi_arvalid"},
+						"AWADDR": { "actual": "s_axi_awaddr[5:0]"},
+						"AWREADY": { "actual": "s_axi_awready"},
+						"AWVALID": { "actual": "s_axi_awvalid"},
+						"BREADY": { "actual": "s_axi_bready"},
+						"BRESP": { "actual": "s_axi_bresp[1:0]"},
+						"BVALID": { "actual": "s_axi_bvalid"},
+						"RDATA": { "actual": "s_axi_rdata[31:0]"},
+						"RREADY": { "actual": "s_axi_rready"},
+						"RRESP": { "actual": "s_axi_rresp[1:0]"},
+						"RVALID": { "actual": "s_axi_rvalid"},
+						"WDATA": { "actual": "s_axi_wdata[31:0]"},
+						"WREADY": { "actual": "s_axi_wready"},
+						"WSTRB": { "actual": "s_axi_wstrb[3:0]"},
+						"WVALID": { "actual": "s_axi_wvalid"}
+					}
+				},
+				"/embedded_video_ip_0/s_axis_audio_pcm": {
+					"interface": "xilinx.com:interface:axis:1.0",
+					"ports": {
+						"ACLK": { "actual": "audio_pcm_clk"},
+						"TDATA": { "actual": "s_axis_audio_pcm_tdata[47:0]"},
+						"TREADY": { "actual": "s_axis_audio_pcm_tready"},
+						"TVALID": { "actual": "s_axis_audio_pcm_tvalid"}
+					}
+				},
+				"/embedded_video_ip_0/s_axis_hls": {
+					"interface": "xilinx.com:interface:axis:1.0",
+					"ports": {
+						"ACLK": { "actual": "aclk"},
+						"ARESETN": { "actual": "aresetn"},
+						"TDATA": { "actual": "s_axis_hls_tdata[31:0]"},
+						"TLAST": { "actual": "s_axis_hls_tlast"},
+						"TREADY": { "actual": "s_axis_hls_tready"},
+						"TUSER": { "actual": "s_axis_hls_tuser"},
+						"TVALID": { "actual": "s_axis_hls_tvalid"}
+					}
+				},
+				"/embedded_video_ip_0/s_axis_vdma": {
+					"interface": "xilinx.com:interface:axis:1.0",
+					"ports": {
+						"ACLK": { "actual": "aclk"},
+						"ARESETN": { "actual": "aresetn"},
+						"TDATA": { "actual": "s_axis_vdma_tdata[31:0]"},
+						"TLAST": { "actual": "s_axis_vdma_tlast"},
+						"TREADY": { "actual": "s_axis_vdma_tready"},
+						"TUSER": { "actual": "s_axis_vdma_tuser"},
+						"TVALID": { "actual": "s_axis_vdma_tvalid"}
+					}
+				}
+			}
+		}
+	}
+}

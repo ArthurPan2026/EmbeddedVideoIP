@@ -96,7 +96,7 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 33 $core
+set_property core_revision 37 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
@@ -187,7 +187,67 @@ foreach {param value} {
   set iparam [ipx::get_user_parameters $param -of_objects $core]
   if {[llength $iparam] > 0} { set_property value $value $iparam }
 }
+
+proc evip_set_pairs {core name pairs} {
+  set iparam [ipx::get_user_parameters $name -of_objects $core]
+  if {[llength $iparam] != 1} { error "Missing IP parameter for choices: $name" }
+  set_property -dict [list value_validation_type pairs value_validation_pairs $pairs] $iparam
+}
+
+proc evip_set_range {core name minimum maximum} {
+  set iparam [ipx::get_user_parameters $name -of_objects $core]
+  if {[llength $iparam] != 1} { error "Missing IP parameter for range: $name" }
+  set_property -dict [list value_validation_type range_long \
+    value_validation_range_minimum $minimum \
+    value_validation_range_maximum $maximum] $iparam
+}
+
+foreach name {ENABLE_BRAM_SOURCE ENABLE_HLS_SOURCE ENABLE_VDMA_SOURCE ENABLE_SCALER ENABLE_HDMI_AUDIO} {
+  evip_set_pairs $core $name [list {Off} 0 {On} 1]
+}
+evip_set_pairs $core SOURCE_SELECT_MODE [list \
+  {Runtime AXI-Lite} 0 \
+  {Compile-Time Fixed} 1]
+evip_set_pairs $core FIXED_SOURCE [list \
+  {BRAM RGB565} 0 \
+  {HLS AXI4-Stream} 1 \
+  {VDMA MM2S} 2]
+evip_set_pairs $core FORMAT_SELECT_MODE [list \
+  {Runtime AXI-Lite} 0 \
+  {Compile-Time Fixed} 1]
+evip_set_pairs $core FIXED_FORMAT [list \
+  {RGB565} 0 {RGB888} 1 {XRGB8888} 2 {BGRX8888} 3]
+evip_set_pairs $core LINE_BUFFER_IMPLEMENTATION [list \
+  {Single-Line LUTRAM} 0 \
+  {Dual-Line BRAM Prefetch} 1]
+evip_set_pairs $core AUDIO_SAMPLE_RATE_HZ [list \
+  {48 kHz} 48000 {96 kHz} 96000 {192 kHz} 192000]
+evip_set_pairs $core OUTPUT_COLOR_MODE [list {RGB} 0 {YCbCr 4:4:4} 1]
+evip_set_pairs $core COLORIMETRY [list {BT.601} 0 {BT.709} 1]
+evip_set_pairs $core YCC_RANGE [list {Limited} 0 {Full} 1]
+evip_set_range $core MAX_INPUT_WIDTH 1 1280
+evip_set_range $core MAX_INPUT_HEIGHT 1 720
+evip_set_range $core MAX_SCALER_INPUT_WIDTH 1 1280
+evip_set_range $core MAX_SCALER_INPUT_HEIGHT 1 720
+evip_set_range $core AXI_ADDR_WIDTH 6 32
+evip_set_range $core BRAM_ADDR_WIDTH 1 32
+evip_set_range $core OUTPUT_COLOR_DEPTH 8 8
+
 ipx::save_core $core
+
+# Append the source-controlled XGUI layout after IPX generates the RTL model
+# mappings, then refresh the package checksum for the modified XGUI file.
+set xgui_source [file join $repo_root ip video_pipeline_1_0 xgui embedded_video_ip_top_v1_0.tcl]
+if {![file isfile $xgui_source]} { error "Missing canonical Composite XGUI source: $xgui_source" }
+set xgui_path [file join $package_root xgui embedded_video_ip_top_v1_0.tcl]
+if {![file isfile $xgui_path]} { error "IPX did not generate the Composite XGUI file: $xgui_path" }
+set xgui_fd [open $xgui_source r]
+set xgui_extension_text [read $xgui_fd]
+close $xgui_fd
+set xgui_fd [open $xgui_path a]
+puts $xgui_fd ""
+puts -nonewline $xgui_fd $xgui_extension_text
+close $xgui_fd
 
 # Mark the scoped CDC XDC for both implementation and synthesis. IPX imports
 # user XDC files as out-of-context-only unless these usage flags are explicit.
@@ -195,6 +255,18 @@ set component_xml [file join $package_root component.xml]
 set component_fd [open $component_xml r]
 set component_text [read $component_fd]
 close $component_fd
+set xgui_fd [open $xgui_path r]
+set xgui_text [read $xgui_fd]
+close $xgui_fd
+set xgui_crc [format %08x [zlib crc32 $xgui_text]]
+set xgui_marker {<spirit:name>xgui/embedded_video_ip_top_v1_0.tcl</spirit:name>}
+set xgui_pos [string first $xgui_marker $component_text]
+if {$xgui_pos < 0} { error "Composite component.xml has no XGUI file entry" }
+set xgui_checksum_start [string first "<spirit:userFileType>CHECKSUM_" $component_text $xgui_pos]
+set xgui_checksum_end [string first "</spirit:userFileType>" $component_text $xgui_checksum_start]
+if {$xgui_checksum_start < 0 || $xgui_checksum_end < 0} { error "Composite XGUI checksum marker is missing" }
+set xgui_checksum_xml "<spirit:userFileType>CHECKSUM_$xgui_crc</spirit:userFileType>"
+set component_text [string replace $component_text $xgui_checksum_start [expr {$xgui_checksum_end + [string length "</spirit:userFileType>"] - 1}] $xgui_checksum_xml]
 if {[regexp {<spirit:name>[^<]+\.vhd</spirit:name>} $component_text]} {
   error "Composite HDMI TX package must contain only SystemVerilog/Verilog sources"
 }
