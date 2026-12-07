@@ -73,7 +73,7 @@ module embedded_video_ip_7series_tx #(
   logic [23:0] packet_header;
   logic [55:0] packet_sub0, packet_sub1, packet_sub2, packet_sub3;
   logic [31:0] active_pixel_clock_hz;
-  (* ASYNC_REG = "TRUE" *) logic [1:0] mode_profile_meta, mode_profile_sync;
+  logic [1:0] mode_profile_meta, mode_profile_sync;
   logic [31:0] active_h_total, active_h_active_size, active_h_sync_start;
   logic active_hsync_active_level;
   logic [7:0] active_video_vic;
