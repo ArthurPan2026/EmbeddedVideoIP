@@ -182,6 +182,14 @@ proc _evip_is_on {parameter} {
                 [string equal -nocase $value "enabled"]}]
 }
 
+proc _evip_set_enabled {parameter enabled} {
+  if {$enabled} {
+    set_property enabled true $parameter
+  } else {
+    set_property enabled false $parameter
+  }
+}
+
 proc _evip_add_group {IPINST name page title tooltip} {
   set group [ipgui::add_group $IPINST -name $name -parent $page]
   set_property display_name $title $group
@@ -291,23 +299,23 @@ proc update_PARAM_VALUE.MAX_INPUT_HEIGHT {PARAM_VALUE.MAX_INPUT_HEIGHT PARAM_VAL
 proc update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ {PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ PARAM_VALUE.ENABLE_HDMI_AUDIO PARAM_VALUE.DVI_ONLY} {
   set audio_param [set PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ]
   set enabled [expr {[_evip_is_on [set PARAM_VALUE.ENABLE_HDMI_AUDIO]] && ![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}]
-  set_property enabled $enabled $audio_param
+  _evip_set_enabled $audio_param $enabled
 }
 
 proc update_PARAM_VALUE.ENABLE_HDMI_AUDIO {PARAM_VALUE.ENABLE_HDMI_AUDIO PARAM_VALUE.DVI_ONLY} {
   set audio_param [set PARAM_VALUE.ENABLE_HDMI_AUDIO]
   set dvi_only [_evip_is_on [set PARAM_VALUE.DVI_ONLY]]
-  set_property enabled [expr {!$dvi_only}] $audio_param
+  _evip_set_enabled $audio_param [expr {!$dvi_only}]
 }
 
 proc update_PARAM_VALUE.COLORIMETRY {PARAM_VALUE.COLORIMETRY PARAM_VALUE.DVI_ONLY} {
   set color_param [set PARAM_VALUE.COLORIMETRY]
-  set_property enabled [expr {![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}] $color_param
+  _evip_set_enabled $color_param [expr {![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}]
 }
 
 proc update_PARAM_VALUE.YCC_RANGE {PARAM_VALUE.YCC_RANGE PARAM_VALUE.DVI_ONLY} {
   set range_param [set PARAM_VALUE.YCC_RANGE]
-  set_property enabled [expr {![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}] $range_param
+  _evip_set_enabled $range_param [expr {![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}]
 }
 
 proc update_MODELPARAM_VALUE.MAX_INPUT_WIDTH {MODELPARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.MAX_INPUT_WIDTH} {

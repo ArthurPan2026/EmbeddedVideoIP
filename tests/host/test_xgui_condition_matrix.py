@@ -36,6 +36,9 @@ proc get_property {name object} {
 }
 
 proc set_property {name value object} {
+  if {$name eq "enabled" && $value ne "true" && $value ne "false"} {
+    error "enabled must use canonical true/false values, got '$value'"
+  }
   set ::mock($object,$name) $value
 }
 
@@ -107,10 +110,12 @@ for {set state 0} {$state < 8} {incr state} {
 
             set effective_audio [expr {$audio && !$dvi}]
             check {[get_property value audio] == $audio} "DVI-only preserves the HDMI audio choice dvi=$dvi audio=$audio"
-            check {[get_property enabled audio] == !$dvi} "audio checkbox editability dvi=$dvi audio=$audio"
-            check {[get_property enabled sample_rate] == $effective_audio} "sample-rate dependency dvi=$dvi audio=$audio"
-            check {[get_property enabled colorimetry] == !$dvi} "colorimetry dependency dvi=$dvi"
-            check {[get_property enabled ycc_range] == !$dvi} "YCbCr-range dependency dvi=$dvi"
+            set expected_audio_enabled [expr {$dvi ? "false" : "true"}]
+            set expected_sample_rate_enabled [expr {$effective_audio ? "true" : "false"}]
+            check {[get_property enabled audio] eq $expected_audio_enabled} "audio checkbox editability dvi=$dvi audio=$audio"
+            check {[get_property enabled sample_rate] eq $expected_sample_rate_enabled} "sample-rate dependency dvi=$dvi audio=$audio"
+            check {[get_property enabled colorimetry] eq $expected_audio_enabled} "colorimetry dependency dvi=$dvi"
+            check {[get_property enabled ycc_range] eq $expected_audio_enabled} "YCbCr-range dependency dvi=$dvi"
             check {[get_property value sample_rate] == $rate} "sample-rate value preservation rate=$rate dvi=$dvi audio=$audio"
             check {[get_property value colorimetry] == $color} "colorimetry value preservation color=$color"
             check {[get_property value ycc_range] == $ycc_range} "YCbCr-range value preservation range=$ycc_range"
@@ -145,6 +150,9 @@ proc get_property {name object} {
 }
 
 proc set_property {name value object} {
+  if {$name eq "enabled" && $value ne "true" && $value ne "false"} {
+    error "enabled must use canonical true/false values, got '$value'"
+  }
   set ::mock($object,$name) $value
 }
 
@@ -312,10 +320,10 @@ class XguiConditionMatrixTests(unittest.TestCase):
         self.assertIsNotNone(expected_checksum, "example IP-XACT must checksum its XGUI Tcl")
         xci_text = EXAMPLE_XCI.read_text(encoding="utf-8")
         xci = json.loads(xci_text)["ip_inst"]
-        self.assertEqual(xci["ip_revision"], "3")
+        self.assertEqual(xci["ip_revision"], "4")
         self.assertEqual(
             xci["parameters"]["runtime_parameters"]["IPREVISION"][0]["value"],
-            "3",
+            "4",
             "the serialized runtime revision must match coreRevision or Vivado locks the IP",
         )
         xci_parameters = xci["parameters"]["component_parameters"]

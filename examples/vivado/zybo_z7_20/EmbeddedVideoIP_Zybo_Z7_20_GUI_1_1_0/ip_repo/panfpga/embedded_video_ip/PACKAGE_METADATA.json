@@ -36,7 +36,7 @@
   },
   "package": {
     "files": {
-      "component.xml": "0d08b2c053d4e6885bac2d72f741eb392a035423271d2a8742d0dbb1248782c8",
+      "component.xml": "fb1d311ea0a637aa04307a77a52df23df68a5b4a5ea30927f2a85a1ae115824d",
       "src/audio_event_pulse_sync.sv": "2419e1cf54273703425d02379232d54d7cf2ac79751031112905723dac22c814",
       "src/audio_pcm_async_fifo.sv": "729956f7f3fad2f678434c69c6d2b3b666724088fb476980dfc0fc74a782e014",
       "src/embedded_video_ip_7series_tx.sv": "ac1a994005f9ff9b08a72ab37a987373d9b3864f11d5bb10a418feb403054096",
@@ -64,10 +64,10 @@
       "src/hdmi_tmds_video_encoder.sv": "ae7afa45d82917434b2577aa624c344df858abb3b1c10dde22f62eada1eb4b66",
       "src/hdmi_video_timing_gen.sv": "b31a41a8a29886537b768dae61dd137d2f6df920d1fca3199babea93a8ab809c",
       "src/v_axi4s_vid_out_v4_0_vl_rfs.v": "7df160b8728237c911b9cf0316d63b7eb737c6d33179cbe4a7cb5cc2127458f5",
-      "xgui/embedded_video_ip_top_v1_0.tcl": "5de3ee96f4697e30cb3e15398334ceb5282298a3df8a26fb4497a39242095afc"
+      "xgui/embedded_video_ip_top_v1_0.tcl": "d8343fcfe72f7a8685699b0554c510d200f73555c69873be372e9876feb3a3f4"
     },
     "root": "ip_repo/panfpga/embedded_video_ip",
-    "sha256": "0a99238b5bf938ef60f310d1305d7321544830c348050876546e2f6499027653"
+    "sha256": "c281d5548a711b5ae5c409339af9c3bb1c5b4d960fc7e2eb158879c46f8b4024"
   },
   "registered_canonical_sources": {
     "src/audio_event_pulse_sync.sv": "2419e1cf54273703425d02379232d54d7cf2ac79751031112905723dac22c814",
