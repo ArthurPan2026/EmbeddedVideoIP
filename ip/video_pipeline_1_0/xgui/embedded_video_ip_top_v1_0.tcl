@@ -51,23 +51,23 @@ proc init_gui {IPINST} {
   _evip_add_param $IPINST MAX_INPUT_HEIGHT $Input_Group \
     "Derived Maximum Input Height" \
     "Automatically derived from the largest enabled output mode. Input height must equal the selected output mode." textEdit
-  set Static_Input [ipgui::add_static_text $IPINST -name "axis_video_contract" -parent $Input_Group]
-  set_property display_name "Pixel packing: TDATA\[23:16\]=R, \[15:8\]=B, \[7:0\]=G (AMD UG934 RBG)." $Static_Input
+  set Static_Input [ipgui::add_static_text $IPINST -name "axis_video_contract" -parent $Input_Group \
+    -text "Pixel packing: TDATA\[23:16\]=R, \[15:8\]=B, \[7:0\]=G (AMD UG934 RBG)."]
 
   set Page_Modes [ipgui::add_page $IPINST -name "Output Modes"]
   set Modes_Group [_evip_add_group $IPINST "output_mode_capabilities" $Page_Modes \
     "输出模式 / Output Modes" \
     "640x480p60/VIC 1 is always compiled. Enable only the additional modes required by the project."]
-  set Static_Base_Mode [ipgui::add_static_text $IPINST -name "required_mode" -parent $Modes_Group]
-  set_property display_name "Required: 640x480p60 (VIC 1)" $Static_Base_Mode
+  set Static_Base_Mode [ipgui::add_static_text $IPINST -name "required_mode" -parent $Modes_Group \
+    -text "Required: 640x480p60 (VIC 1)"]
   _evip_add_param $IPINST ENABLE_720P60 $Modes_Group \
     "1280x720p60 (VIC 4)" "Compile support for 1280x720 progressive at 60 Hz." checkBox
   _evip_add_param $IPINST ENABLE_1080P30 $Modes_Group \
     "1920x1080p30 (VIC 34)" "Compile support for 1920x1080 progressive at 30 Hz." checkBox
   _evip_add_param $IPINST ENABLE_1080P60 $Modes_Group \
     "1920x1080p60 (VIC 16)" "Compile support for 1920x1080 progressive at 60 Hz." checkBox
-  set Static_Input_Rule [ipgui::add_static_text $IPINST -name "same_size_rule" -parent $Modes_Group]
-  set_property display_name "The AXI Video input size must match the selected output mode. Scaling is external." $Static_Input_Rule
+  set Static_Input_Rule [ipgui::add_static_text $IPINST -name "same_size_rule" -parent $Modes_Group \
+    -text "The AXI Video input size must match the selected output mode. Scaling is external."]
 
   set Link_Group [_evip_add_group $IPINST "link_capabilities" $Page_Modes \
     "链路能力 / Link Capabilities" \

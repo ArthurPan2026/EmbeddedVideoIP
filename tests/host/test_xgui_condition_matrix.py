@@ -113,6 +113,41 @@ puts "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=$primary_states full_co
 """
 
 
+TCL_INIT_GUI = r"""
+source {@XGUI_TCL@}
+array set mock {}
+
+proc set_property {name value object} {
+  set ::mock($object,$name) $value
+}
+
+namespace eval ipgui {
+  variable static_count 0
+  proc add_page {IPINST args} { return page }
+  proc add_group {IPINST args} { return group }
+  proc add_param {IPINST args} { return parameter }
+  proc add_static_text {IPINST args} {
+    variable static_count
+    set text_index [lsearch -exact $args -text]
+    if {$text_index < 0 || $text_index + 1 >= [llength $args]} {
+      error "add_static_text requires a non-empty -text argument"
+    }
+    if {[lindex $args [expr {$text_index + 1}]] eq ""} {
+      error "add_static_text received an empty -text argument"
+    }
+    incr static_count
+    return static_text_$static_count
+  }
+}
+
+init_gui test_ip
+if {$ipgui::static_count != 3} {
+  error "expected 3 static texts, got $ipgui::static_count"
+}
+puts "XGUI_INIT_GUI_PASS: static_texts=$ipgui::static_count"
+"""
+
+
 class XguiConditionMatrixTests(unittest.TestCase):
     def test_mode_derivation_and_dvi_capability_dependencies(self) -> None:
         tclsh = shutil.which("tclsh")
@@ -133,6 +168,23 @@ class XguiConditionMatrixTests(unittest.TestCase):
             "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=32 full_combinations=640",
             result.stdout,
         )
+
+    def test_init_gui_creates_every_static_text_with_text(self) -> None:
+        tclsh = shutil.which("tclsh")
+        self.assertIsNotNone(tclsh, "tclsh is required to execute the XGUI callbacks")
+        script = TCL_INIT_GUI.replace("@XGUI_TCL@", XGUI_TCL.as_posix())
+        with tempfile.TemporaryDirectory(prefix="evip-xgui-init-") as temporary_dir:
+            script_path = Path(temporary_dir) / "init_gui.tcl"
+            script_path.write_text(script, encoding="utf-8")
+            result = subprocess.run(
+                [tclsh, str(script_path)],
+                text=True,
+                capture_output=True,
+                cwd=ROOT,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("XGUI_INIT_GUI_PASS: static_texts=3", result.stdout)
 
 
 if __name__ == "__main__":
