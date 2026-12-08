@@ -276,7 +276,13 @@ class XguiConditionMatrixTests(unittest.TestCase):
             break
         self.assertIsNotNone(expected_checksum, "example IP-XACT must checksum its XGUI Tcl")
         xci_text = EXAMPLE_XCI.read_text(encoding="utf-8")
-        self.assertRegex(xci_text, r'"ip_revision"\s*:\s*"2"')
+        xci = json.loads(xci_text)["ip_inst"]
+        self.assertEqual(xci["ip_revision"], "2")
+        self.assertEqual(
+            xci["parameters"]["runtime_parameters"]["IPREVISION"][0]["value"],
+            "2",
+            "the serialized runtime revision must match coreRevision or Vivado locks the IP",
+        )
         self.assertRegex(xci_text, r'"DVI_ONLY"\s*:\s*\[\s*\{\s*"value"\s*:\s*"0"')
         self.assertRegex(xci_text, r'"ENABLE_HDMI_AUDIO"\s*:\s*\[\s*\{\s*"value"\s*:\s*"1"')
         self.assertRegex(xci_text, r'"AUDIO_SAMPLE_RATE_HZ"[^\n]*"enabled"\s*:\s*true')

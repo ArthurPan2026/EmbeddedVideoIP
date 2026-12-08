@@ -49,7 +49,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "1" } ],
+        "IPREVISION": [ { "value": "2" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.gen/sources_1/bd/embedded_video_ip_gui_example/ip/embedded_video_ip_gui_example_embedded_video_ip_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],

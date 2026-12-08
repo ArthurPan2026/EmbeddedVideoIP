@@ -94,6 +94,14 @@ if {[llength $bd_file] != 1} {
 }
 
 generate_target all $bd_file
+set evip_instance [get_ips -quiet *embedded_video_ip_gui_example_embedded_video_ip_0_0]
+if {[llength $evip_instance] != 1} {
+  error "Vivado did not create exactly one EmbeddedVideoIP XCI instance"
+}
+if {[get_property IS_LOCKED $evip_instance]} {
+  error "EmbeddedVideoIP example instance is locked; check its IP revision against the packaged coreRevision"
+}
+
 set wrapper_file [make_wrapper -files $bd_file -top]
 if {![file isfile $wrapper_file]} {
   error "Vivado did not generate the Block Design wrapper"
