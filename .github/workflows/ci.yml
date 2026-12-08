@@ -24,7 +24,7 @@ jobs:
       - name: Run host regression
         run: |
           mkdir -p build/fpga-flow/ci
-          gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware software/video_out.c tests/host/test_video_out.c -o build/fpga-flow/ci/test_video_out
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware software/video_edid.c software/video_out.c tests/host/test_video_out.c -o build/fpga-flow/ci/test_video_out
           build/fpga-flow/ci/test_video_out
           python -m unittest discover -s tests/host -v
       - name: Run portable RTL regression
