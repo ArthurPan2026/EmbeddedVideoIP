@@ -5,10 +5,14 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[2]
 XGUI_TCL = ROOT / "ip/video_pipeline_1_0/xgui/embedded_video_ip_top_v1_0.tcl"
+EXAMPLE_ROOT = ROOT / "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0"
+EXAMPLE_XGUI_TCL = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/xgui/embedded_video_ip_top_v1_0.tcl"
+EXAMPLE_COMPONENT_XML = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/component.xml"
 
 TCL_MATRIX = r"""
 source {@XGUI_TCL@}
@@ -175,6 +179,61 @@ class XguiConditionMatrixTests(unittest.TestCase):
         script = TCL_INIT_GUI.replace("@XGUI_TCL@", XGUI_TCL.as_posix())
         with tempfile.TemporaryDirectory(prefix="evip-xgui-init-") as temporary_dir:
             script_path = Path(temporary_dir) / "init_gui.tcl"
+            script_path.write_text(script, encoding="utf-8")
+            result = subprocess.run(
+                [tclsh, str(script_path)],
+                text=True,
+                capture_output=True,
+                cwd=ROOT,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("XGUI_INIT_GUI_PASS: static_texts=3", result.stdout)
+
+    def test_openable_example_uses_fixed_xgui_and_matching_ipxact_checksum(self) -> None:
+        self.assertTrue(EXAMPLE_XGUI_TCL.is_file())
+        self.assertTrue(EXAMPLE_COMPONENT_XML.is_file())
+        root = ET.parse(EXAMPLE_COMPONENT_XML).getroot()
+        expected_checksum = None
+        for node in root.iter():
+            if node.tag.rsplit("}", 1)[-1] != "file":
+                continue
+            children = {child.tag.rsplit("}", 1)[-1]: child.text for child in node}
+            if children.get("name") != "xgui/embedded_video_ip_top_v1_0.tcl":
+                continue
+            expected_checksum = next(
+                (value for child in node
+                 if child.tag.rsplit("}", 1)[-1] == "userFileType"
+                 for value in [child.text]
+                 if value and value.startswith("CHECKSUM_")),
+                None,
+            )
+            break
+        self.assertIsNotNone(expected_checksum, "example IP-XACT must checksum its XGUI Tcl")
+        tclsh = shutil.which("tclsh")
+        self.assertIsNotNone(tclsh, "tclsh is required to execute the XGUI init procedure")
+        with tempfile.TemporaryDirectory(prefix="evip-example-xgui-") as temporary_dir:
+            temporary = Path(temporary_dir)
+            checksum_path = temporary / "xgui_checksum.tcl"
+            checksum_path.write_text(
+                'set fd [open [lindex $argv 0] r]\n'
+                'set data [read $fd]\n'
+                'close $fd\n'
+                'puts [format "CHECKSUM_%08x" [zlib crc32 $data]]\n',
+                encoding="utf-8",
+            )
+            checksum = subprocess.run(
+                [tclsh, str(checksum_path), str(EXAMPLE_XGUI_TCL)],
+                text=True,
+                capture_output=True,
+                cwd=ROOT,
+                check=False,
+            )
+            self.assertEqual(checksum.returncode, 0, checksum.stdout + checksum.stderr)
+            self.assertEqual(checksum.stdout.strip(), expected_checksum)
+
+            script_path = temporary / "example_init_gui.tcl"
+            script = TCL_INIT_GUI.replace("@XGUI_TCL@", EXAMPLE_XGUI_TCL.as_posix())
             script_path.write_text(script, encoding="utf-8")
             result = subprocess.run(
                 [tclsh, str(script_path)],

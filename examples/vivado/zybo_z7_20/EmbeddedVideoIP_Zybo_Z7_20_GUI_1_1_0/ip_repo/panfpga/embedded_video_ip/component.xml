@@ -1321,7 +1321,7 @@
       <spirit:file>
         <spirit:name>xgui/embedded_video_ip_top_v1_0.tcl</spirit:name>
         <spirit:fileType>tclSource</spirit:fileType>
-        <spirit:userFileType>CHECKSUM_51e29ef5</spirit:userFileType>
+        <spirit:userFileType>CHECKSUM_1bb788dc</spirit:userFileType>
         <spirit:userFileType>XGUI_VERSION_2</spirit:userFileType>
       </spirit:file>
     </spirit:fileSet>
