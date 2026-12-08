@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +16,7 @@ PACKAGE_TCL = ROOT / "tools/package_composite_ip.tcl"
 EXAMPLE_ROOT = ROOT / "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0"
 EXAMPLE_XGUI_TCL = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/xgui/embedded_video_ip_top_v1_0.tcl"
 EXAMPLE_COMPONENT_XML = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/component.xml"
+EXAMPLE_PACKAGE_METADATA = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/PACKAGE_METADATA.json"
 EXAMPLE_XCI = EXAMPLE_ROOT / (
     "EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.srcs/sources_1/bd/"
     "embedded_video_ip_gui_example/ip/"
@@ -240,11 +243,21 @@ class XguiConditionMatrixTests(unittest.TestCase):
     def test_openable_example_uses_fixed_xgui_and_matching_ipxact_checksum(self) -> None:
         self.assertTrue(EXAMPLE_XGUI_TCL.is_file())
         self.assertTrue(EXAMPLE_COMPONENT_XML.is_file())
+        self.assertTrue(EXAMPLE_PACKAGE_METADATA.is_file())
         self.assertTrue(EXAMPLE_XCI.is_file())
         component_text = EXAMPLE_COMPONENT_XML.read_text(encoding="utf-8")
         self.assertIn("https://github.com/ArthurPan2026/EmbeddedVideoIP", component_text)
         self.assertIn("BUSIF_ENABLEMENT.s_axis_audio_pcm", component_text)
         self.assertIn("BUSIF_ENABLEMENT.audio_pcm_clk", component_text)
+        metadata = json.loads(EXAMPLE_PACKAGE_METADATA.read_text(encoding="utf-8"))
+        for relative in (
+            "component.xml",
+            "xgui/embedded_video_ip_top_v1_0.tcl",
+        ):
+            actual = hashlib.sha256(
+                (EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip" / relative).read_bytes()
+            ).hexdigest()
+            self.assertEqual(metadata["package"]["files"][relative], actual)
         root = ET.parse(EXAMPLE_COMPONENT_XML).getroot()
         expected_checksum = None
         for node in root.iter():
