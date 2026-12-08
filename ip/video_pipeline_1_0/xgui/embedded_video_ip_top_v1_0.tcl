@@ -6,6 +6,14 @@ proc _evip_is_on {parameter} {
                 [string equal -nocase $value "enabled"]}]
 }
 
+proc _evip_sync_link_control_state {audio_param dvi_param sample_rate_param color_param range_param} {
+  set dvi_only [_evip_is_on $dvi_param]
+  set audio_enabled [_evip_is_on $audio_param]
+  set_property enabled [expr {$audio_enabled && !$dvi_only}] $sample_rate_param
+  set_property enabled [expr {!$dvi_only}] $color_param
+  set_property enabled [expr {!$dvi_only}] $range_param
+}
+
 proc _evip_add_group {IPINST name page title tooltip} {
   set group [ipgui::add_group $IPINST -name $name -parent $page]
   set_property display_name $title $group
@@ -97,6 +105,16 @@ proc init_gui {IPINST} {
     "高级 / Advanced" "AXI-Lite control register address width."]
   _evip_add_param $IPINST AXI_ADDR_WIDTH $Advanced_Group \
     "AXI Address Width" "Minimum width is 6 bits for the register map." textEdit
+
+  # IP Integrator can reopen an XCI whose cached enabled flags are stale.
+  # Recompute the initial state from the current customization values whenever
+  # the GUI is constructed, then keep the dependency callbacks active as well.
+  _evip_sync_link_control_state \
+    [ipgui::get_guiparamspec ENABLE_HDMI_AUDIO -of $IPINST] \
+    [ipgui::get_guiparamspec DVI_ONLY -of $IPINST] \
+    [ipgui::get_guiparamspec AUDIO_SAMPLE_RATE_HZ -of $IPINST] \
+    [ipgui::get_guiparamspec COLORIMETRY -of $IPINST] \
+    [ipgui::get_guiparamspec YCC_RANGE -of $IPINST]
 }
 
 proc update_PARAM_VALUE.MAX_INPUT_WIDTH {PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.ENABLE_720P60 PARAM_VALUE.ENABLE_1080P30 PARAM_VALUE.ENABLE_1080P60} {
@@ -115,6 +133,12 @@ proc update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ {PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ P
   set audio_param [set PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ]
   set enabled [expr {[_evip_is_on [set PARAM_VALUE.ENABLE_HDMI_AUDIO]] && ![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}]
   set_property enabled $enabled $audio_param
+}
+
+proc update_PARAM_VALUE.ENABLE_HDMI_AUDIO {PARAM_VALUE.ENABLE_HDMI_AUDIO} {
+  # This capability remains selectable in DVI-only builds; DVI_ONLY gates the
+  # synthesized audio path and the sample-rate control.
+  set_property enabled true [set PARAM_VALUE.ENABLE_HDMI_AUDIO]
 }
 
 proc update_PARAM_VALUE.COLORIMETRY {PARAM_VALUE.COLORIMETRY PARAM_VALUE.DVI_ONLY} {
@@ -149,6 +173,7 @@ proc init_params {IPINST PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.MAX_INPUT_HEIGH
   update_PARAM_VALUE.MAX_INPUT_WIDTH [set PARAM_VALUE.MAX_INPUT_WIDTH] [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]
   update_PARAM_VALUE.MAX_INPUT_HEIGHT [set PARAM_VALUE.MAX_INPUT_HEIGHT] [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]
   update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ [set PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ] [set PARAM_VALUE.ENABLE_HDMI_AUDIO] [set PARAM_VALUE.DVI_ONLY]
+  update_PARAM_VALUE.ENABLE_HDMI_AUDIO [set PARAM_VALUE.ENABLE_HDMI_AUDIO]
   update_PARAM_VALUE.COLORIMETRY [set PARAM_VALUE.COLORIMETRY] [set PARAM_VALUE.DVI_ONLY]
   update_PARAM_VALUE.YCC_RANGE [set PARAM_VALUE.YCC_RANGE] [set PARAM_VALUE.DVI_ONLY]
   update_MODELPARAM_VALUE.MAX_INPUT_WIDTH [ipgui::get_modelparamspec MAX_INPUT_WIDTH -of $IPINST] [set PARAM_VALUE.MAX_INPUT_WIDTH]

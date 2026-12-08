@@ -102,7 +102,7 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 1 $core
+set_property core_revision 2 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
@@ -166,7 +166,7 @@ if {[llength $reset_if] > 0} {
   set_property value ACTIVE_LOW $polarity
 }
 foreach {param value} {
-  ENABLE_HDMI_AUDIO 0
+  ENABLE_HDMI_AUDIO 1
   AUDIO_SAMPLE_RATE_HZ 48000
   COLORIMETRY 0
   YCC_RANGE 0
@@ -196,6 +196,13 @@ proc evip_set_range {core name minimum maximum} {
     value_validation_range_maximum $maximum] $iparam
 }
 
+proc evip_set_enablement {object expression {presence optional}} {
+  set_property ENABLEMENT_PRESENCE $presence $object
+  set_property ENABLEMENT_RESOLVE_TYPE dependent $object
+  set_property ENABLEMENT_VALUE false $object
+  set_property ENABLEMENT_DEPENDENCY $expression $object
+}
+
 foreach name {ENABLE_720P60 ENABLE_1080P30 ENABLE_1080P60 DVI_ONLY ENABLE_HDMI_AUDIO} {
   evip_set_pairs $core $name [list {Off} 0 {On} 1]
 }
@@ -207,6 +214,33 @@ evip_set_pairs $core YCC_RANGE [list {Limited} 0 {Full} 1]
 evip_set_range $core MAX_INPUT_WIDTH 640 1920
 evip_set_range $core MAX_INPUT_HEIGHT 480 1080
 evip_set_range $core AXI_ADDR_WIDTH 6 32
+
+# Keep the XGUI and Block Design state consistent when HDMI-only features are
+# omitted. Audio is in the HDMI-capable default; DVI-only or audio-off hides the
+# audio stream/clock interfaces and disables their dependent parameters.
+set audio_enable_expression {($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0)}
+set hdmi_enable_expression {($DVI_ONLY == 0)}
+foreach {name expression} [list \
+  AUDIO_SAMPLE_RATE_HZ $audio_enable_expression \
+  COLORIMETRY $hdmi_enable_expression \
+  YCC_RANGE $hdmi_enable_expression] {
+  set parameter [ipx::get_user_parameters $name -of_objects $core]
+  if {[llength $parameter] != 1} { error "Missing enablement parameter: $name" }
+  evip_set_enablement $parameter $expression
+}
+foreach {name expression} [list \
+  s_axis_audio_pcm $audio_enable_expression \
+  audio_pcm_clk $audio_enable_expression] {
+  set interface [ipx::get_bus_interfaces $name -of_objects $core]
+  if {[llength $interface] != 1} { error "Missing optional audio interface: $name" }
+  evip_set_enablement $interface $expression
+}
+foreach port [ipx::get_ports -of_objects $core] {
+  set port_name [get_property name $port]
+  if {$port_name eq "audio_pcm_clk" || [string match "s_axis_audio_pcm_*" $port_name]} {
+    evip_set_enablement $port $audio_enable_expression
+  }
+}
 
 ipx::save_core $core
 
@@ -255,6 +289,37 @@ set xdc_replacement "$xdc_marker
         <spirit:userFileType>USED_IN_synthesis</spirit:userFileType>
         <spirit:userFileType>USED_IN_implementation</spirit:userFileType>"
 set component_text [string map [list $xdc_marker $xdc_replacement] $component_text]
+
+# Make Vivado's Documentation action open the project-owned public GitHub page.
+if {[string first {<spirit:name>xilinx_documentation</spirit:name>} $component_text] < 0} {
+  set views_close {</spirit:views>}
+  set views_pos [string last $views_close $component_text]
+  if {$views_pos < 0} { error "Composite component.xml has no views section" }
+  set documentation_view {  <spirit:view>
+      <spirit:name>xilinx_documentation</spirit:name>
+      <spirit:displayName>Documentation</spirit:displayName>
+      <spirit:envIdentifier>:vivado.xilinx.com:docs</spirit:envIdentifier>
+      <spirit:fileSetRef>
+        <spirit:localName>xilinx_documentation_view_fileset</spirit:localName>
+      </spirit:fileSetRef>
+    </spirit:view>
+}
+  set component_text "[string range $component_text 0 [expr {$views_pos - 1}]]$documentation_view[string range $component_text $views_pos end]"
+}
+if {[string first {<spirit:name>xilinx_documentation_view_fileset</spirit:name>} $component_text] < 0} {
+  set filesets_close {</spirit:fileSets>}
+  set filesets_pos [string last $filesets_close $component_text]
+  if {$filesets_pos < 0} { error "Composite component.xml has no fileSets section" }
+  set documentation_fileset {  <spirit:fileSet>
+      <spirit:name>xilinx_documentation_view_fileset</spirit:name>
+      <spirit:file>
+        <spirit:name>https://github.com/ArthurPan2026/EmbeddedVideoIP</spirit:name>
+        <spirit:userFileType>html</spirit:userFileType>
+      </spirit:file>
+    </spirit:fileSet>
+}
+  set component_text "[string range $component_text 0 [expr {$filesets_pos - 1}]]$documentation_fileset[string range $component_text $filesets_pos end]"
+}
 set component_fd [open $component_xml w]
 puts -nonewline $component_fd $component_text
 close $component_fd

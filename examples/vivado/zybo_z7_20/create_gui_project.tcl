@@ -66,7 +66,9 @@ set_property -dict [list \
   CONFIG.ENABLE_720P60 {1} \
   CONFIG.ENABLE_1080P30 {1} \
   CONFIG.ENABLE_1080P60 {1} \
-  CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
+  CONFIG.DVI_ONLY {0} \
+  CONFIG.ENABLE_HDMI_AUDIO {1} \
+  CONFIG.AUDIO_SAMPLE_RATE_HZ {48000}] $cell
 
 foreach name {s_axi s_axis_video s_axis_audio_pcm tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]

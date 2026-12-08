@@ -4,7 +4,7 @@
     "xci_name": "embedded_video_ip_gui_example_embedded_video_ip_0_0",
     "cell_name": "embedded_video_ip_0",
     "component_reference": "panfpga.org:video:embedded_video_ip:2.0",
-    "ip_revision": "1",
+    "ip_revision": "2",
     "gen_directory": "../../../../../../EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.gen/sources_1/bd/embedded_video_ip_gui_example/ip/embedded_video_ip_gui_example_embedded_video_ip_0_0",
     "parameters": {
       "component_parameters": {
@@ -16,9 +16,9 @@
         "ENABLE_1080P60": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "DVI_ONLY": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "ENABLE_HDMI_AUDIO": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "AUDIO_SAMPLE_RATE_HZ": [ { "value": "48000", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
-        "COLORIMETRY": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
-        "YCC_RANGE": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": false, "usage": "all" } ],
+        "AUDIO_SAMPLE_RATE_HZ": [ { "value": "48000", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
+        "COLORIMETRY": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
+        "YCC_RANGE": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
         "Component_Name": [ { "value": "embedded_video_ip_gui_example_embedded_video_ip_0_0", "resolve_type": "user", "usage": "all" } ]
       },
       "model_parameters": {

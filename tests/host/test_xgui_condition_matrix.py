@@ -10,9 +10,16 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 XGUI_TCL = ROOT / "ip/video_pipeline_1_0/xgui/embedded_video_ip_top_v1_0.tcl"
+PACKAGE_TCL = ROOT / "tools/package_composite_ip.tcl"
 EXAMPLE_ROOT = ROOT / "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0"
 EXAMPLE_XGUI_TCL = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/xgui/embedded_video_ip_top_v1_0.tcl"
 EXAMPLE_COMPONENT_XML = EXAMPLE_ROOT / "ip_repo/panfpga/embedded_video_ip/component.xml"
+EXAMPLE_XCI = EXAMPLE_ROOT / (
+    "EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.srcs/sources_1/bd/"
+    "embedded_video_ip_gui_example/ip/"
+    "embedded_video_ip_gui_example_embedded_video_ip_0_0/"
+    "embedded_video_ip_gui_example_embedded_video_ip_0_0.xci"
+)
 
 TCL_MATRIX = r"""
 source {@XGUI_TCL@}
@@ -121,6 +128,16 @@ TCL_INIT_GUI = r"""
 source {@XGUI_TCL@}
 array set mock {}
 
+set mock(ENABLE_HDMI_AUDIO,value) 1
+set mock(DVI_ONLY,value) 0
+
+proc get_property {name object} {
+  if {![info exists ::mock($object,$name)]} {
+    error "missing mock property $name for $object"
+  }
+  return $::mock($object,$name)
+}
+
 proc set_property {name value object} {
   set ::mock($object,$name) $value
 }
@@ -130,6 +147,7 @@ namespace eval ipgui {
   proc add_page {IPINST args} { return page }
   proc add_group {IPINST args} { return group }
   proc add_param {IPINST args} { return parameter }
+  proc get_guiparamspec {name args} { return $name }
   proc add_static_text {IPINST args} {
     variable static_count
     set text_index [lsearch -exact $args -text]
@@ -148,11 +166,40 @@ init_gui test_ip
 if {$ipgui::static_count != 3} {
   error "expected 3 static texts, got $ipgui::static_count"
 }
-puts "XGUI_INIT_GUI_PASS: static_texts=$ipgui::static_count"
+if {![get_property enabled AUDIO_SAMPLE_RATE_HZ] ||
+    ![get_property enabled COLORIMETRY] ||
+    ![get_property enabled YCC_RANGE]} {
+  error "HDMI-capable default must enable audio rate and color controls"
+}
+set mock(DVI_ONLY,value) 1
+update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ AUDIO_SAMPLE_RATE_HZ ENABLE_HDMI_AUDIO DVI_ONLY
+update_PARAM_VALUE.COLORIMETRY COLORIMETRY DVI_ONLY
+update_PARAM_VALUE.YCC_RANGE YCC_RANGE DVI_ONLY
+if {[get_property enabled AUDIO_SAMPLE_RATE_HZ] ||
+    [get_property enabled COLORIMETRY] ||
+    [get_property enabled YCC_RANGE]} {
+  error "DVI-only must disable HDMI-only controls"
+}
+set mock(DVI_ONLY,value) 0
+set mock(ENABLE_HDMI_AUDIO,value) 0
+update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ AUDIO_SAMPLE_RATE_HZ ENABLE_HDMI_AUDIO DVI_ONLY
+update_PARAM_VALUE.COLORIMETRY COLORIMETRY DVI_ONLY
+update_PARAM_VALUE.YCC_RANGE YCC_RANGE DVI_ONLY
+if {[get_property enabled AUDIO_SAMPLE_RATE_HZ] ||
+    ![get_property enabled COLORIMETRY] ||
+    ![get_property enabled YCC_RANGE]} {
+  error "Audio-off HDMI builds should disable only the sample-rate control"
+}
+puts "XGUI_INIT_GUI_PASS: default_hdmi_audio=1 static_texts=$ipgui::static_count"
 """
 
 
 class XguiConditionMatrixTests(unittest.TestCase):
+    def test_package_default_is_hdmi_audio_capable(self) -> None:
+        package_tcl = PACKAGE_TCL.read_text(encoding="utf-8")
+        self.assertRegex(package_tcl, r"(?m)^\s*ENABLE_HDMI_AUDIO\s+1\s*$")
+        self.assertRegex(package_tcl, r"(?m)^\s*DVI_ONLY\s+0\s*$")
+
     def test_mode_derivation_and_dvi_capability_dependencies(self) -> None:
         tclsh = shutil.which("tclsh")
         self.assertIsNotNone(tclsh, "tclsh is required to execute the XGUI callbacks")
@@ -188,11 +235,16 @@ class XguiConditionMatrixTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("XGUI_INIT_GUI_PASS: static_texts=3", result.stdout)
+        self.assertIn("XGUI_INIT_GUI_PASS: default_hdmi_audio=1 static_texts=3", result.stdout)
 
     def test_openable_example_uses_fixed_xgui_and_matching_ipxact_checksum(self) -> None:
         self.assertTrue(EXAMPLE_XGUI_TCL.is_file())
         self.assertTrue(EXAMPLE_COMPONENT_XML.is_file())
+        self.assertTrue(EXAMPLE_XCI.is_file())
+        component_text = EXAMPLE_COMPONENT_XML.read_text(encoding="utf-8")
+        self.assertIn("https://github.com/ArthurPan2026/EmbeddedVideoIP", component_text)
+        self.assertIn("BUSIF_ENABLEMENT.s_axis_audio_pcm", component_text)
+        self.assertIn("BUSIF_ENABLEMENT.audio_pcm_clk", component_text)
         root = ET.parse(EXAMPLE_COMPONENT_XML).getroot()
         expected_checksum = None
         for node in root.iter():
@@ -210,6 +262,13 @@ class XguiConditionMatrixTests(unittest.TestCase):
             )
             break
         self.assertIsNotNone(expected_checksum, "example IP-XACT must checksum its XGUI Tcl")
+        xci_text = EXAMPLE_XCI.read_text(encoding="utf-8")
+        self.assertRegex(xci_text, r'"ip_revision"\s*:\s*"2"')
+        self.assertRegex(xci_text, r'"DVI_ONLY"\s*:\s*\[\s*\{\s*"value"\s*:\s*"0"')
+        self.assertRegex(xci_text, r'"ENABLE_HDMI_AUDIO"\s*:\s*\[\s*\{\s*"value"\s*:\s*"1"')
+        self.assertRegex(xci_text, r'"AUDIO_SAMPLE_RATE_HZ"[^\n]*"enabled"\s*:\s*true')
+        self.assertRegex(xci_text, r'"COLORIMETRY"[^\n]*"enabled"\s*:\s*true')
+        self.assertRegex(xci_text, r'"YCC_RANGE"[^\n]*"enabled"\s*:\s*true')
         tclsh = shutil.which("tclsh")
         self.assertIsNotNone(tclsh, "tclsh is required to execute the XGUI init procedure")
         with tempfile.TemporaryDirectory(prefix="evip-example-xgui-") as temporary_dir:
@@ -243,7 +302,7 @@ class XguiConditionMatrixTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("XGUI_INIT_GUI_PASS: static_texts=3", result.stdout)
+        self.assertIn("XGUI_INIT_GUI_PASS: default_hdmi_audio=1 static_texts=3", result.stdout)
 
 
 if __name__ == "__main__":

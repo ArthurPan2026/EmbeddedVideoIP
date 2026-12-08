@@ -4,6 +4,16 @@ if {$argc != 3} {
 set repo_root [file normalize [lindex $argv 0]]
 set ip_repo [file normalize [lindex $argv 1]]
 set validation_dir [file normalize [lindex $argv 2]]
+set component_file [file join $ip_repo panfpga embedded_video_ip component.xml]
+set component_fd [open $component_file r]
+set component_text [read $component_fd]
+close $component_fd
+if {[string first {https://github.com/ArthurPan2026/EmbeddedVideoIP} $component_text] < 0} {
+  error "EmbeddedVideoIP Documentation view does not link to its GitHub repository"
+}
+if {[string first {xilinx_documentation_view_fileset} $component_text] < 0} {
+  error "EmbeddedVideoIP IP-XACT has no Documentation view file set"
+}
 file mkdir [file dirname $validation_dir]
 create_project -force embedded_video_ip_catalog_validation $validation_dir -part xc7z020clg400-1
 set_property ip_repo_paths [list $ip_repo] [current_project]
@@ -17,12 +27,18 @@ create_bd_design embedded_video_ip_catalog_validation
 create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 
-foreach name {s_axi s_axis_video s_axis_audio_pcm tmds_tx} {
+if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
+    [get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "1" ||
+    [get_property CONFIG.AUDIO_SAMPLE_RATE_HZ $cell] ne "48000"} {
+  error "HDMI-capable defaults must include HDMI audio and disable DVI-only"
+}
+
+foreach name {s_axi s_axis_video tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
   if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 2.0 interface: $name" }
   make_bd_intf_pins_external $intf
 }
-foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk} {
+foreach name {aclk aresetn hdmi_ref_clk} {
   set pin [get_bd_pins -quiet $cell/$name]
   if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 2.0 port: $name" }
   make_bd_pins_external $pin
@@ -63,13 +79,30 @@ for {set state 0} {$state < 8} {incr state} {
           [get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "$audio"} {
         error "XGUI DVI/audio capability selection failed state=$state dvi=$dvi audio=$audio"
       }
-      validate_bd_design
+      set expected_audio [expr {$audio && !$dvi}]
+      set audio_axis [get_bd_intf_pins -quiet $cell/s_axis_audio_pcm]
+      set audio_clock [get_bd_pins -quiet $cell/audio_pcm_clk]
+      if {$expected_audio &&
+          ([llength $audio_axis] != 1 || [llength $audio_clock] != 1)} {
+        error "HDMI audio interfaces should be present state=$state dvi=$dvi audio=$audio"
+      }
+      if {!$expected_audio &&
+          ([llength $audio_axis] != 0 || [llength $audio_clock] != 0)} {
+        error "Disabled HDMI audio interfaces should be hidden state=$state dvi=$dvi audio=$audio"
+      }
     }
   }
 }
 if {[llength [lsort -unique $masks]] != 8 || $primary_states != 32} {
   error "The eight optional mode combinations did not produce distinct masks"
 }
+
+# Restore the HDMI-capable default, then expose audio as an optional consumer
+# port for the example BD's final connectivity check.
+set_property -dict [list CONFIG.DVI_ONLY {0} CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
+make_bd_intf_pins_external [get_bd_intf_pins $cell/s_axis_audio_pcm]
+make_bd_pins_external [get_bd_pins $cell/audio_pcm_clk]
+validate_bd_design
 
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
