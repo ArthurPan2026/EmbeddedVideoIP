@@ -35,6 +35,7 @@ foreach forbidden {s_axis_vdma s_axis_hls bram_en bram_addr bram_dout bram_busy 
 }
 
 set masks {}
+set primary_states 0
 for {set state 0} {$state < 8} {incr state} {
   set enable_720 [expr {($state & 1) ? 1 : 0}]
   set enable_1080p30 [expr {($state & 2) ? 1 : 0}]
@@ -43,32 +44,32 @@ for {set state 0} {$state < 8} {incr state} {
                            ($enable_1080p30 << 2) | ($enable_1080p60 << 3)}]
   set expected_width [expr {($expected_mask & 12) ? 1920 : (($expected_mask & 2) ? 1280 : 640)}]
   set expected_height [expr {($expected_mask & 12) ? 1080 : (($expected_mask & 2) ? 720 : 480)}]
-  set_property -dict [list \
-    CONFIG.ENABLE_720P60 $enable_720 \
-    CONFIG.ENABLE_1080P30 $enable_1080p30 \
-    CONFIG.ENABLE_1080P60 $enable_1080p60] $cell
-  if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
-      [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
-    error "XGUI mode capability derivation failed for state $state"
-  }
   lappend masks $expected_mask
-  validate_bd_design
+  foreach dvi {0 1} {
+    foreach audio {0 1} {
+      incr primary_states
+      set_property -dict [list \
+        CONFIG.ENABLE_720P60 $enable_720 \
+        CONFIG.ENABLE_1080P30 $enable_1080p30 \
+        CONFIG.ENABLE_1080P60 $enable_1080p60 \
+        CONFIG.DVI_ONLY $dvi \
+        CONFIG.ENABLE_HDMI_AUDIO $audio] $cell
+
+      if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
+          [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
+        error "XGUI mode capability derivation failed state=$state dvi=$dvi audio=$audio"
+      }
+      if {[get_property CONFIG.DVI_ONLY $cell] ne "$dvi" ||
+          [get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "$audio"} {
+        error "XGUI DVI/audio capability selection failed state=$state dvi=$dvi audio=$audio"
+      }
+      validate_bd_design
+    }
+  }
 }
-if {[llength [lsort -unique $masks]] != 8} {
+if {[llength [lsort -unique $masks]] != 8 || $primary_states != 32} {
   error "The eight optional mode combinations did not produce distinct masks"
 }
-
-set_property CONFIG.DVI_ONLY 0 $cell
-set_property CONFIG.ENABLE_HDMI_AUDIO 0 $cell
-validate_bd_design
-set_property CONFIG.ENABLE_HDMI_AUDIO 1 $cell
-validate_bd_design
-set_property CONFIG.ENABLE_HDMI_AUDIO 0 $cell
-set_property CONFIG.DVI_ONLY 1 $cell
-if {[get_property CONFIG.DVI_ONLY $cell] ne "1"} {
-  error "Could not set DVI-only build capability"
-}
-validate_bd_design
 
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
@@ -76,5 +77,5 @@ if {[llength $bd_file] != 1} { error "Catalog validation Block Design was not sa
 if {[get_property VLNV $cell] ne "panfpga.org:video:embedded_video_ip:2.0"} {
   error "Composite IP VLNV does not match version 2.0"
 }
-puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: panfpga.org:video:embedded_video_ip:2.0 mode_masks=8 dvi_only=2 audio_capability=2"
+puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: panfpga.org:video:embedded_video_ip:2.0 mode_masks=8 mode_dvi_audio_states=$primary_states"
 close_project

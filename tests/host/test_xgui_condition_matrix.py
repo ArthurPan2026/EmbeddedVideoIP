@@ -31,7 +31,10 @@ proc check {condition label} {
   }
 }
 
-set mode_states 0
+set supported_rates {32000 44100 48000 96000 192000}
+set mode_masks {}
+set primary_states 0
+set full_combinations 0
 for {set state 0} {$state < 8} {incr state} {
   set e720 [expr {($state & 1) != 0}]
   set e1080p30 [expr {($state & 2) != 0}]
@@ -48,41 +51,65 @@ for {set state 0} {$state < 8} {incr state} {
   set expected_mask [expr {1 | (($state & 1) ? 2 : 0) |
                            (($state & 2) ? 4 : 0) |
                            (($state & 4) ? 8 : 0)}]
-  check {[get_property value width] == $expected_width} "derived input width state=$state"
-  check {[get_property value height] == $expected_height} "derived input height state=$state"
-  check {[_evip_derived_mode_mask enable720 enable1080p30 enable1080p60] == $expected_mask} "derived mode mask state=$state"
-  check {![get_property enabled width] && ![get_property enabled height]} "read-only input limits state=$state"
+  lappend mode_masks $expected_mask
 
-  set mock(model_width,value) 0
-  set mock(model_height,value) 0
-  update_MODELPARAM_VALUE.MAX_INPUT_WIDTH model_width width
-  update_MODELPARAM_VALUE.MAX_INPUT_HEIGHT model_height height
-  check {[get_property value model_width] == $expected_width} "model width propagation state=$state"
-  check {[get_property value model_height] == $expected_height} "model height propagation state=$state"
-  incr mode_states
-}
+  foreach dvi {0 1} {
+    foreach audio {0 1} {
+      incr primary_states
+      foreach rate $supported_rates {
+        foreach color {0 1} {
+          foreach ycc_range {0 1} {
+            set mock(enable720,value) $e720
+            set mock(enable1080p30,value) $e1080p30
+            set mock(enable1080p60,value) $e1080p60
+            set mock(dvi,value) $dvi
+            set mock(audio,value) $audio
+            set mock(audio,enabled) true
+            set mock(sample_rate,value) $rate
+            set mock(colorimetry,value) $color
+            set mock(ycc_range,value) $ycc_range
 
-set dvi_audio_states 0
-foreach dvi {0 1} {
-  foreach audio {0 1} {
-    set mock(dvi,value) $dvi
-    set mock(audio,value) $audio
-    set mock(audio,enabled) true
-    update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ sample_rate audio dvi
-    update_PARAM_VALUE.COLORIMETRY colorimetry dvi
-    update_PARAM_VALUE.YCC_RANGE ycc_range dvi
-    check {[get_property enabled audio]} "audio capability checkbox remains configurable dvi=$dvi audio=$audio"
-    check {[get_property enabled sample_rate] == ($audio && !$dvi)} "sample-rate dependency dvi=$dvi audio=$audio"
-    check {[get_property enabled colorimetry] == !$dvi} "colorimetry dependency dvi=$dvi"
-    check {[get_property enabled ycc_range] == !$dvi} "YCbCr-range dependency dvi=$dvi"
-    incr dvi_audio_states
+            update_PARAM_VALUE.MAX_INPUT_WIDTH width enable720 enable1080p30 enable1080p60
+            update_PARAM_VALUE.MAX_INPUT_HEIGHT height enable720 enable1080p30 enable1080p60
+            update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ sample_rate audio dvi
+            update_PARAM_VALUE.COLORIMETRY colorimetry dvi
+            update_PARAM_VALUE.YCC_RANGE ycc_range dvi
+
+            check {[get_property value width] == $expected_width} "derived input width state=$state dvi=$dvi audio=$audio"
+            check {[get_property value height] == $expected_height} "derived input height state=$state dvi=$dvi audio=$audio"
+            check {[_evip_derived_mode_mask enable720 enable1080p30 enable1080p60] == $expected_mask} "derived mode mask state=$state"
+            check {![get_property enabled width] && ![get_property enabled height]} "read-only input limits state=$state"
+
+            set mock(model_width,value) 0
+            set mock(model_height,value) 0
+            set mock(model_dvi,value) -1
+            update_MODELPARAM_VALUE.MAX_INPUT_WIDTH model_width width
+            update_MODELPARAM_VALUE.MAX_INPUT_HEIGHT model_height height
+            update_MODELPARAM_VALUE.DVI_ONLY model_dvi dvi
+            check {[get_property value model_width] == $expected_width} "model width propagation state=$state"
+            check {[get_property value model_height] == $expected_height} "model height propagation state=$state"
+            check {[get_property value model_dvi] == $dvi} "DVI-only model propagation dvi=$dvi"
+
+            check {[get_property enabled audio] eq "true"} "audio capability checkbox remains configurable dvi=$dvi audio=$audio"
+            check {[get_property enabled sample_rate] == ($audio && !$dvi)} "sample-rate dependency dvi=$dvi audio=$audio"
+            check {[get_property enabled colorimetry] == !$dvi} "colorimetry dependency dvi=$dvi"
+            check {[get_property enabled ycc_range] == !$dvi} "YCbCr-range dependency dvi=$dvi"
+            check {[get_property value sample_rate] == $rate} "sample-rate value preservation rate=$rate dvi=$dvi audio=$audio"
+            check {[get_property value colorimetry] == $color} "colorimetry value preservation color=$color"
+            check {[get_property value ycc_range] == $ycc_range} "YCbCr-range value preservation range=$ycc_range"
+            incr full_combinations
+          }
+        }
+      }
+    }
   }
 }
 
-if {$mode_states != 8 || $dvi_audio_states != 4} {
+if {[llength [lsort -unique $mode_masks]] != 8 ||
+    $primary_states != 32 || $full_combinations != 640} {
   error "unexpected XGUI matrix size"
 }
-puts "XGUI_CONDITION_MATRIX_PASS: modes=$mode_states dvi_audio=$dvi_audio_states"
+puts "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=$primary_states full_combinations=$full_combinations"
 """
 
 
@@ -103,7 +130,7 @@ class XguiConditionMatrixTests(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(
-            "XGUI_CONDITION_MATRIX_PASS: modes=8 dvi_audio=4",
+            "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=32 full_combinations=640",
             result.stdout,
         )
 
