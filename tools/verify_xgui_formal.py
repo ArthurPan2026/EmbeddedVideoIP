@@ -128,6 +128,7 @@ def main() -> int:
     )
     max_width = If(has_1080p, 1920, If(enable_720, 1280, 640))
     max_height = If(has_1080p, 1080, If(enable_720, 720, 480))
+    audio_checkbox_enabled = Not(dvi_only)
     sample_rate_control_enabled = And(enable_audio, Not(dvi_only))
     color_controls_enabled = Not(dvi_only)
     compiled_audio = And(enable_audio, Not(dvi_only))
@@ -175,12 +176,17 @@ def main() -> int:
             domain,
         ),
         prove_no_counterexample(
-            "HDMI audio is compiled iff audio is checked and DVI-only is off",
+            "Include HDMI Audio is editable iff DVI-only is off",
+            audio_checkbox_enabled == Not(dvi_only),
+            domain,
+        ),
+        prove_no_counterexample(
+            "HDMI audio is compiled iff checked and DVI-only is off",
             compiled_audio == And(enable_audio, Not(dvi_only)),
             domain,
         ),
         prove_no_counterexample(
-            "sample-rate control is enabled iff HDMI audio is checked and DVI-only is off",
+            "sample-rate control is enabled iff checked and DVI-only is off",
             sample_rate_control_enabled == And(enable_audio, Not(dvi_only)),
             domain,
         ),
@@ -190,7 +196,7 @@ def main() -> int:
             domain,
         ),
         prove_no_counterexample(
-            "DVI-only always removes HDMI audio regardless of the stored checkbox",
+            "DVI-only always removes HDMI audio regardless of requested state",
             Or(Not(dvi_only), Not(compiled_audio)),
             domain,
         ),

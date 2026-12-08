@@ -49,7 +49,7 @@ The DVI-only XGUI option defaults off.
 
 | Build selection | Runtime behavior |
 |---|---|
-| DVI-only | RGB and DVI-compatible framing only. HDMI audio and HDMI packet generation are removed from the synthesized path. The same compiled output modes remain available. |
+| DVI-only | RGB and DVI-compatible framing only. Selecting it disables the Include HDMI Audio checkbox and the sample-rate and YCbCr-only controls while preserving the stored audio selection. Clearing DVI-only re-enables the controls. HDMI audio and HDMI packet generation are removed from the synthesized path. The same compiled output modes remain available. |
 | HDMI-capable | PS selects DVI or HDMI after reading EDID. RGB and YCbCr 4:4:4 can be selected at runtime. HDMI audio is present only when its compile-time option is enabled. |
 
 The transmitter starts in DVI-safe RGB framing. A valid EDID without an HDMI VSDB is a normal DVI sink. A valid EDID with no common output mode returns NO_COMMON_MODE and does not select an arbitrary timing. HPD low means disconnected: the PS library disables the incoming stream and waits without switching to a 480p fallback.

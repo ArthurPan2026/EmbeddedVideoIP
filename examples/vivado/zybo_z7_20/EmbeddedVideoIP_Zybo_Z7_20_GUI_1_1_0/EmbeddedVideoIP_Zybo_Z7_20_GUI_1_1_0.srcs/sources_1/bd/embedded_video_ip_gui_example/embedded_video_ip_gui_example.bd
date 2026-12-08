@@ -516,12 +516,15 @@
     "components": {
       "embedded_video_ip_0": {
         "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
-        "ip_revision": "2",
+        "ip_revision": "3",
         "xci_name": "embedded_video_ip_gui_example_embedded_video_ip_0_0",
         "xci_path": "ip/embedded_video_ip_gui_example_embedded_video_ip_0_0/embedded_video_ip_gui_example_embedded_video_ip_0_0.xci",
         "inst_hier_path": "embedded_video_ip_0",
         "has_run_ip_tcl": "true",
         "parameters": {
+          "DVI_ONLY": {
+            "value": "0"
+          },
           "ENABLE_1080P30": {
             "value": "1"
           },
@@ -529,9 +532,6 @@
             "value": "1"
           },
           "ENABLE_720P60": {
-            "value": "1"
-          },
-          "ENABLE_HDMI_AUDIO": {
             "value": "1"
           }
         },

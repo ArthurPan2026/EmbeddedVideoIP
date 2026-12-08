@@ -23,6 +23,6 @@ EmbeddedVideoIP contains no scaler. For dimension conversion, add AMD Video Proc
 
 ## DVI-only and HDMI capability
 
-DVI-only fixes RGB/DVI framing and removes active HDMI packet and audio logic from synthesis. An HDMI-capable build keeps runtime DVI/HDMI and RGB/YCbCr selection. HPD/DDC/EDID electrical handling and source/VPSS setup remain in the consumer system.
+DVI-only fixes RGB/DVI framing and removes active HDMI packet and audio logic from synthesis. Selecting DVI-only disables the Include HDMI Audio checkbox and the audio sample-rate and YCbCr-only controls while preserving the audio selection. Clearing DVI-only re-enables the controls. A new HDMI-capable instance defaults to audio enabled at 48 kHz and keeps runtime DVI/HDMI and RGB/YCbCr selection. HPD/DDC/EDID electrical handling and source/VPSS setup remain in the consumer system.
 
 An opened project example for 1.1.0 can be generated with examples/vivado/zybo_z7_20/create_gui_project.tcl. The repository's committed GUI_1_0_4 XPR is retained as a historical 1.0.4 project.

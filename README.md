@@ -26,7 +26,7 @@ Vivado IP 定制窗口右上方的 **Documentation** 链接会打开 [EmbeddedVi
 
 ## HDMI 与 DVI
 
-DVI-only 是可选的编译能力。勾选后固定使用 RGB/DVI framing，并在综合时移除 HDMI 数据包和音频路径；输出模式能力列表保持不变。未勾选时，默认包含 HDMI 音频能力，采样率为 48 kHz；PS 根据 EDID 选择 DVI 或 HDMI 链路，也可在运行时选择 RGB 或 YCbCr 4:4:4。DVI 安全启动和故障回退使用 RGB。
+DVI-only 是可选的编译能力。勾选后固定使用 RGB/DVI framing，并在综合时移除 HDMI 数据包和音频路径；输出模式能力列表保持不变。勾选 DVI-only 时，`Include HDMI Audio` 变为灰色且不可编辑，采样率、Colorimetry 和 YCbCr Range 控件也会禁用；其勾选值保留，取消 DVI-only 后恢复可编辑。未勾选时的新实例默认包含 HDMI 音频能力，采样率为 48 kHz；PS 根据 EDID 选择 DVI 或 HDMI 链路，也可在运行时选择 RGB 或 YCbCr 4:4:4。DVI 安全启动和故障回退使用 RGB。
 
 当 HDMI 音频路径未编入时，XGUI/Block Design 会隐藏 `S_AXIS_AUDIO_PCM` 和 `audio_pcm_clk`；视频流、AXI-Lite、TMDS 和必要时钟仍保留。有效 EDID 未声明 HDMI VSDB 时，PS 策略将其视为正常 DVI 接收端。HPD 拉低后会停用视频流并等待接收端连接。DDC/EDID 连续三次读取失败后，返回 640×480p60 DVI-safe 回退请求；提交该模式前，消费项目应先将视频源或 VPSS 重新配置到 VGA。有效接收端若没有与编译能力的共同模式，则返回 `NO_COMMON_MODE`。
 

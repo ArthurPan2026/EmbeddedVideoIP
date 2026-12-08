@@ -102,7 +102,7 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 2 $core
+set_property core_revision 3 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
@@ -219,15 +219,6 @@ evip_set_range $core AXI_ADDR_WIDTH 6 32
 # omitted. Audio is in the HDMI-capable default; DVI-only or audio-off hides the
 # audio stream/clock interfaces and disables their dependent parameters.
 set audio_enable_expression {($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0)}
-set hdmi_enable_expression {($DVI_ONLY == 0)}
-foreach {name expression} [list \
-  AUDIO_SAMPLE_RATE_HZ $audio_enable_expression \
-  COLORIMETRY $hdmi_enable_expression \
-  YCC_RANGE $hdmi_enable_expression] {
-  set parameter [ipx::get_user_parameters $name -of_objects $core]
-  if {[llength $parameter] != 1} { error "Missing enablement parameter: $name" }
-  evip_set_enablement $parameter $expression
-}
 foreach {name expression} [list \
   s_axis_audio_pcm $audio_enable_expression \
   audio_pcm_clk $audio_enable_expression] {

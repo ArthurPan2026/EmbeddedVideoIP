@@ -4,7 +4,7 @@
     "xci_name": "embedded_video_ip_gui_example_embedded_video_ip_0_0",
     "cell_name": "embedded_video_ip_0",
     "component_reference": "panfpga.org:video:embedded_video_ip:2.0",
-    "ip_revision": "2",
+    "ip_revision": "3",
     "gen_directory": "../../../../../../EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.gen/sources_1/bd/embedded_video_ip_gui_example/ip/embedded_video_ip_gui_example_embedded_video_ip_0_0",
     "parameters": {
       "component_parameters": {
@@ -14,8 +14,8 @@
         "ENABLE_720P60": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "ENABLE_1080P30": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
         "ENABLE_1080P60": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "DVI_ONLY": [ { "value": "0", "resolve_type": "user", "format": "long", "usage": "all" } ],
-        "ENABLE_HDMI_AUDIO": [ { "value": "1", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "DVI_ONLY": [ { "value": "0", "value_src": "user", "resolve_type": "user", "format": "long", "usage": "all" } ],
+        "ENABLE_HDMI_AUDIO": [ { "value": "1", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
         "AUDIO_SAMPLE_RATE_HZ": [ { "value": "48000", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
         "COLORIMETRY": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
         "YCC_RANGE": [ { "value": "0", "resolve_type": "user", "format": "long", "enabled": true, "usage": "all" } ],
@@ -49,7 +49,7 @@
       },
       "runtime_parameters": {
         "IPCONTEXT": [ { "value": "IP_Integrator" } ],
-        "IPREVISION": [ { "value": "2" } ],
+        "IPREVISION": [ { "value": "3" } ],
         "MANAGED": [ { "value": "TRUE" } ],
         "OUTPUTDIR": [ { "value": "../../../../../../EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.gen/sources_1/bd/embedded_video_ip_gui_example/ip/embedded_video_ip_gui_example_embedded_video_ip_0_0" } ],
         "SELECTEDSIMMODEL": [ { "value": "" } ],
@@ -111,11 +111,11 @@
           "abstraction_type": "xilinx.com:interface:axis_rtl:1.0",
           "mode": "slave",
           "parameters": {
-            "TDATA_NUM_BYTES": [ { "value": "6", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "TDATA_NUM_BYTES": [ { "value": "6", "value_src": "auto", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "TDEST_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "TID_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "TUSER_WIDTH": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
-            "HAS_TREADY": [ { "value": "1", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
+            "HAS_TREADY": [ { "value": "1", "value_src": "auto", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "HAS_TSTRB": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "HAS_TKEEP": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
             "HAS_TLAST": [ { "value": "0", "value_src": "constant", "value_permission": "bd_and_user", "resolve_type": "generated", "format": "long", "is_ips_inferred": true, "is_static_object": false } ],
@@ -298,5 +298,5 @@
       }
     }
   },
-  "checksum": "308e12a2"
+  "checksum": "9f8ca6b7"
 }

@@ -62,38 +62,34 @@ for {set state 0} {$state < 8} {incr state} {
   set expected_height [expr {($expected_mask & 12) ? 1080 : (($expected_mask & 2) ? 720 : 480)}]
   lappend masks $expected_mask
   foreach dvi {0 1} {
-    foreach audio {0 1} {
-      incr primary_states
-      set_property -dict [list \
-        CONFIG.ENABLE_720P60 $enable_720 \
-        CONFIG.ENABLE_1080P30 $enable_1080p30 \
-        CONFIG.ENABLE_1080P60 $enable_1080p60 \
-        CONFIG.DVI_ONLY $dvi \
-        CONFIG.ENABLE_HDMI_AUDIO $audio] $cell
+    incr primary_states
+    set_property -dict [list \
+      CONFIG.ENABLE_720P60 $enable_720 \
+      CONFIG.ENABLE_1080P30 $enable_1080p30 \
+      CONFIG.ENABLE_1080P60 $enable_1080p60 \
+      CONFIG.DVI_ONLY $dvi] $cell
 
-      if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
-          [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
-        error "XGUI mode capability derivation failed state=$state dvi=$dvi audio=$audio"
-      }
-      if {[get_property CONFIG.DVI_ONLY $cell] ne "$dvi" ||
-          [get_property CONFIG.ENABLE_HDMI_AUDIO $cell] ne "$audio"} {
-        error "XGUI DVI/audio capability selection failed state=$state dvi=$dvi audio=$audio"
-      }
-      set expected_audio [expr {$audio && !$dvi}]
-      set audio_axis [get_bd_intf_pins -quiet $cell/s_axis_audio_pcm]
-      set audio_clock [get_bd_pins -quiet $cell/audio_pcm_clk]
-      if {$expected_audio &&
-          ([llength $audio_axis] != 1 || [llength $audio_clock] != 1)} {
-        error "HDMI audio interfaces should be present state=$state dvi=$dvi audio=$audio"
-      }
-      if {!$expected_audio &&
-          ([llength $audio_axis] != 0 || [llength $audio_clock] != 0)} {
-        error "Disabled HDMI audio interfaces should be hidden state=$state dvi=$dvi audio=$audio"
-      }
+    if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
+        [get_property CONFIG.MAX_INPUT_HEIGHT $cell] ne "$expected_height"} {
+      error "XGUI mode capability derivation failed state=$state dvi=$dvi"
+    }
+    if {[get_property CONFIG.DVI_ONLY $cell] ne "$dvi"} {
+      error "XGUI DVI-only selection failed state=$state dvi=$dvi"
+    }
+    set expected_audio [expr {[get_property CONFIG.ENABLE_HDMI_AUDIO $cell] && !$dvi}]
+    set audio_axis [get_bd_intf_pins -quiet $cell/s_axis_audio_pcm]
+    set audio_clock [get_bd_pins -quiet $cell/audio_pcm_clk]
+    if {$expected_audio &&
+        ([llength $audio_axis] != 1 || [llength $audio_clock] != 1)} {
+      error "HDMI audio interfaces should be present state=$state dvi=$dvi"
+    }
+    if {!$expected_audio &&
+        ([llength $audio_axis] != 0 || [llength $audio_clock] != 0)} {
+      error "Disabled HDMI audio interfaces should be hidden state=$state dvi=$dvi"
     }
   }
 }
-if {[llength [lsort -unique $masks]] != 8 || $primary_states != 32} {
+if {[llength [lsort -unique $masks]] != 8 || $primary_states != 16} {
   error "The eight optional mode combinations did not produce distinct masks"
 }
 

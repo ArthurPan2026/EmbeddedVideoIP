@@ -17,7 +17,7 @@ The release suite must exercise the all-mode capability set. Optional focused pr
 
 ## Formal XGUI combination proof
 
-The finite XGUI domain contains 640 combinations: eight optional output-mode masks, DVI-only on/off, HDMI audio on/off, five audio sample rates, two colorimetry values, and two YCbCr ranges. `tools/verify_xgui_formal.py` uses Z3 to prove the mode-derived dimensions/mask and DVI/audio/color dependency invariants by checking that each negated property is unsatisfiable, then checks every discrete configuration is reachable. `tests/host/test_xgui_condition_matrix.py` evaluates the actual XGUI Tcl callbacks for the same 640 states. `tools/validate_ip_catalog.tcl` validates the 32 mode-mask × DVI × audio combinations in Vivado and sweeps the audio/color parameter choices.
+The finite XGUI domain contains 640 combinations: eight optional output-mode masks, DVI-only on/off, HDMI audio on/off, five audio sample rates, two colorimetry values, and two YCbCr ranges. `tools/verify_xgui_formal.py` uses Z3 to prove the mode-derived dimensions/mask and DVI/audio/color dependency invariants by checking that each negated property is unsatisfiable, then checks every discrete configuration is reachable. `tests/host/test_xgui_condition_matrix.py` evaluates the actual XGUI Tcl callbacks for the same 640 states. `tools/validate_ip_catalog.tcl` uses Vivado's Block Design API to validate the eight mode masks in both HDMI-capable and DVI-only builds, including audio-interface presence and removal.
 
 Run the formal proof with Python 3.15:
 
@@ -40,7 +40,7 @@ Historical 1.0.4 evidence remains in its dated validation documents and does not
 
 ## Formal XGUI combination proof
 
-The full XGUI configuration domain has 640 states: eight optional output-mode masks, DVI-only on/off, HDMI audio on/off, five sample rates, two colorimetry values and two YCbCr ranges. The SMT proof reads the enum domains from the generated IP-XACT component, checks that invalid dimensions, masks or dependencies have no satisfying counterexample, and checks every discrete state is reachable. The host Tcl callback matrix evaluates the checked-in XGUI callbacks over the same 640 combinations. Vivado's Block Design API validates the IP interfaces and all 32 mode-mask × DVI × audio primary configurations; disabled GUI parameters are checked through their XGUI callbacks because the Block Design API rejects edits to disabled parameter values.
+The full XGUI configuration domain has 640 states: eight optional output-mode masks, DVI-only on/off, HDMI audio on/off, five sample rates, two colorimetry values and two YCbCr ranges. The SMT proof reads the enum domains from the generated IP-XACT component, checks that invalid dimensions, masks or dependencies have no satisfying counterexample, and checks every discrete state is reachable. The host Tcl callback matrix evaluates the checked-in XGUI callbacks over the same 640 combinations. Vivado's Block Design API validates the IP interfaces for eight mode masks in both HDMI-capable and DVI-only configurations; the host callback matrix covers audio on/off and control editability because the Block Design API cannot edit disabled GUI parameters.
 
 With Python 3.15, install the pinned verification dependency and run the proof and callback matrix:
 
