@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- 在 AXI4-Stream 视频帧首锁存输入尺寸，修复分辨率切换时上一帧被误判为高度错误的问题。
+
 ## 1.1.1
 
 - Fixed HDMI 1.4b CTS 7-17 minimum control-period violation in `hdmi_line_slot_scheduler` by shifting the three-island phase start two TPIXEL earlier so all four video profiles maintain at least 12 control characters before every non-control transition while preserving CTS 7-30 audio jitter margins.

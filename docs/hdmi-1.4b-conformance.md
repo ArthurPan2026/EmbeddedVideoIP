@@ -8,7 +8,7 @@
 
 音频格式为双声道 24-bit LPCM，采样率为 32、44.1、48、96 和 192 kHz。DVI-only build 不声明 HDMI packet/audio 能力。不声明 Deep Color、xvYCC、扩展色彩空间、HBR 音频、One-Bit 音频、3D、4K×2K 或第二路模拟/未压缩数字视频输出。
 
-EVIP 1.1.1 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capable build 根据 EDID 选择 DVI/HDMI 链路，并允许 PS 在接收端能力允许时选择 YCbCr 4:4:4；AVI InfoFrame 必须与实际色彩编码、colorimetry 和量化范围一致。
+EVIP 1.1.2 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capable build 根据 EDID 选择 DVI/HDMI 链路，并允许 PS 在接收端能力允许时选择 YCbCr 4:4:4；AVI InfoFrame 必须与实际色彩编码、colorimetry 和量化范围一致。
 
 ## 能力声明、色彩和 AVI
 

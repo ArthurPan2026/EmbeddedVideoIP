@@ -267,7 +267,27 @@ module tb_embedded_video_ip_axis_core;
       $fatal(1, "Same-VIC link/color commit incorrectly retriggered timing or failed to apply");
     if (commit_count != 4)
       $fatal(1, "Expected four VIC-changing mode commits, observed %0d", commit_count);
-    $display("TEST_PASS: tb_embedded_video_ip_axis_core modes=4 frame=640x480 backpressure=1");
+    // 补全已经开始的 480p 帧，随后在帧间切换到 720p。
+    for (y = 0; y < 480; y = y + 1) begin
+      for (x = 0; x < 640; x = x + 1) begin
+        if (!(x == 0 && y == 0))
+          send_pixel(24'h12_34_56, 1'b0, (x == 639), 1'b0);
+      end
+    end
+    configure_mode(2'd1, 16'd1280, 16'd720, 1'b1, 1'b0);
+    send_pixel(24'h01_02_03, 1'b1, 1'b0, 1'b0);
+    axi_read(6'h10, readback);
+    if (readback != 0)
+      $fatal(1, "Complete 480p frame was rejected after switching to 720p: %h", readback);
+
+    // 新帧的一行长度正确，但提前收到下一帧 SOF，必须报告高度错误。
+    for (x = 1; x < 1280; x = x + 1)
+      send_pixel(24'h12_34_56, 1'b0, (x == 1279), 1'b0);
+    send_pixel(24'h01_02_03, 1'b1, 1'b0, 1'b0);
+    axi_read(6'h10, readback);
+    if (readback != 32'h00000002)
+      $fatal(1, "Truncated 720p frame did not raise only a height error: %h", readback);
+    $display("TEST_PASS: tb_embedded_video_ip_axis_core modes=4 frame=640x480 backpressure=1 mode_switch=1");
     $finish;
   end
 
