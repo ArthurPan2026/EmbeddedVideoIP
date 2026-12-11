@@ -376,10 +376,11 @@ module tb_embedded_video_ip_7series_tx;
   always @(posedge pixel_clk) begin
     #1;
     if (aresetn && dut_ycbcr.pixel_aresetn && dut_ycbcr.de_pipe[10]) begin
-      if (dut_ycbcr.output_color_sync &&
+      // DVI 安全启动期间即使请求 YCbCr，也必须输出 RGB。
+      if (dut_ycbcr.hdmi_mode_active && dut_ycbcr.output_color_sync &&
           dut_ycbcr.encoder_pixel_rbg !== ycc_reference_pixel)
         $fatal(1, "Runtime TX YCbCr 4:4:4 color select/mux mismatch");
-      if (!dut_ycbcr.output_color_sync &&
+      if (!(dut_ycbcr.hdmi_mode_active && dut_ycbcr.output_color_sync) &&
           dut_ycbcr.encoder_pixel_rbg !== rgb_reference_pixel)
         $fatal(1, "Runtime TX RGB color select/mux mismatch");
     end

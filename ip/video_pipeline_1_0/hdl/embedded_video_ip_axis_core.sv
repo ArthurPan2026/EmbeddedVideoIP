@@ -291,9 +291,9 @@ module embedded_video_ip_axis_core #(
                   ((candidate_control[2:1] != control_reg[2:1]) ||
                    video_mode_error))
                 video_mode_commit <= 1'b1;
+              if (write_strb[1] && write_data[8])
+                video_mode_error_clear <= 1'b1;
             end
-            if (write_strb[1] && write_data[8])
-              video_mode_error_clear <= 1'b1;
           end
           REG_INPUT_SIZE: begin
             logic [31:0] merged_size;
@@ -370,6 +370,9 @@ module embedded_video_ip_axis_core #(
           frame_error_flags[0] <= 1'b1;
         pixels_in_line <= 12'd0;
         lines_in_frame <= lines_in_frame + 1'b1;
+      end else if (next_line_pixels[12]) begin
+        pixels_in_line <= 12'hfff;
+        frame_error_flags[0] <= 1'b1;
       end else begin
         pixels_in_line <= next_line_pixels[11:0];
       end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed HDMI 1.4b CTS 7-17 minimum control-period violation in `hdmi_line_slot_scheduler` by shifting the three-island phase start two TPIXEL earlier so all four video profiles maintain at least 12 control characters before every non-control transition while preserving CTS 7-30 audio jitter margins.
+- Fixed DVI full-range RGB quantization and DVI-safe startup color selection in `embedded_video_ip_7series_tx`, ensuring DVI framing always outputs full-range RGB across VIC 1/4/34/16.
+- Expanded HDMI 1.4b digital CTS Phase 2 verification with differential serial timing/pixel/InfoFrame/ECP/control-period enforcement (`tb_hdmi_source_protocol_monitor` and `hdmi_14b_cts_scoreboard`), a 64-case steady-state compliance matrix (`tb_cts_protocol_full_compliance`), dynamic mode/link/lock-recovery stress (`tb_cts_dynamic_transitions_stress`), async audio drift/underflow/backpressure stress (`tb_cts_audio_async_drift_and_underflow`), and SHA-256-verified report generation (`tools/generate_cts_verification_matrix.py` and `docs/cts-1.4b-verification-matrix.md`).
+- Clarified AVI colorimetry signaling in `contracts/hdmi_source_cts.json` and `docs/hdmi-1.4b-conformance.md` per HDMI 1.4b Sections 6.7.1 and 8.2.1 (RGB uses format default C=00; YCbCr 4:4:4 explicitly signals BT.601/BT.709).
+- Added formal verification harnesses under `tests/formal/`, refined PS EDID/video-out handling, and removed legacy 1.0.x scaler/source HDL, testbenches, and stale generated example files.
+
 ## 1.1.0
 
 - Replaced the multi-source/scaler top with one 24-bit AMD AXI4-Stream Video input using TUSER[0]=SOF, TLAST=EOL, RBG component lanes and TREADY backpressure.

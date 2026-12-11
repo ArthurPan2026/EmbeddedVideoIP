@@ -1,6 +1,6 @@
-# EmbeddedVideoIP 1.1.0
+# EmbeddedVideoIP 1.1.1
 
-EmbeddedVideoIP 是面向 AMD 7 系列器件的单路视频显示输出核心。它接收一条规范化的 24 位 AMD AXI4-Stream Video 视频流，提供 480p60、720p60、1080p30 和 1080p60 输出时序，并支持 DVI/HDMI TMDS 链路。产品版本为 1.1.0，Vivado VLNV 为 `panfpga.org:video:embedded_video_ip:2.0`。
+EmbeddedVideoIP 是面向 AMD 7 系列器件的单路视频显示输出核心。它接收一条规范化的 24 位 AMD AXI4-Stream Video 视频流，提供 480p60、720p60、1080p30 和 1080p60 输出时序，并支持 DVI/HDMI TMDS 链路。产品版本为 1.1.1，Vivado VLNV 为 `panfpga.org:video:embedded_video_ip:2.0`。
 
 此版本与 1.0.4 的接口不兼容。视频源转换、源选择、缩放几何以及格式/stride 配置均由消费项目负责。旧版 1.0.4 XCI 必须重新实例化并重新连接；Git 历史和 1.0.4 示例仍保留。
 
@@ -32,12 +32,12 @@ DVI-only 是可选的编译能力。勾选后固定使用 RGB/DVI framing，并�
 
 ## 安装与构建
 
-1. 从 GitHub Releases 下载对应的 1.1.0 硬件 IP ZIP 和 PS 库 ZIP，并用 `SHA256SUMS` 校验。
+1. 从 GitHub Releases 下载对应的 1.1.1 硬件 IP ZIP 和 PS 库 ZIP，并用 `SHA256SUMS` 校验。
 2. 将硬件包中的 `ip_repo` 目录加入 Vivado，并实例化 `panfpga.org:video:embedded_video_ip:2.0`。
 3. 连接 `S_AXIS_VIDEO`、`S_AXI`、时钟/复位和 TMDS。只有 HDMI 音频能力已编入时才连接 `S_AXIS_AUDIO_PCM`。
-4. 消费端应用先读取 EDID、配置视频源/VPSS 输出尺寸，再调用配套 1.1.0 PS 库中的 `VideoOut_ConfigureMode`。
+4. 消费端应用先读取 EDID、配置视频源/VPSS 输出尺寸，再调用配套 1.1.1 PS 库中的 `VideoOut_ConfigureMode`。
 
-可直接打开的 1.1.0 示例工程由 `examples/vivado/zybo_z7_20/create_gui_project.tcl` 生成。已提交的 GUI_1_0_4 工程仅作为历史 1.0.4 示例。
+可直接打开的 1.1.x 示例工程由 `examples/vivado/zybo_z7_20/create_gui_project.tcl` 生成。已提交的 GUI_1_0_4 工程仅作为历史 1.0.4 示例。
 
 源码开发请使用仓库中的 FPGAFlow 工程：
 

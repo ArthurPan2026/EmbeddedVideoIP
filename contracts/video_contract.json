@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "scope": "EmbeddedVideoIP 1.1.0 / VLNV 2.0",
+  "scope": "EmbeddedVideoIP 1.1.1 / VLNV 2.0",
   "input": {
     "interface": "AMD AXI4-Stream Video",
     "data_width_bits": 24,

@@ -50,7 +50,7 @@ suites = ["hdmi-source-video-fast"]
 functional = true
 
 [iteration.rules.edid_system_integration]
-paths = ["software/video_edid.c", "software/video_edid.h", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py"]
+paths = ["software/video_edid.c", "software/video_edid.h", "software/video_out.c", "software/video_out.h", "tests/host/test_video_out.c", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py"]
 suites = ["edid-system-integration"]
 functional = true
 
@@ -80,7 +80,7 @@ suites = ["host-tools"]
 functional = true
 
 [iteration.rules.hdmi_source_protocol_monitor]
-paths = ["tests/rtl/tb_hdmi_source_protocol_monitor.sv"]
+paths = ["tests/rtl/tb_hdmi_source_protocol_monitor.sv", "tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_cts_protocol_full_compliance.sv", "tests/rtl/tb_cts_dynamic_transitions_stress.sv", "tests/rtl/tb_cts_audio_async_drift_and_underflow.sv"]
 suites = ["hdmi-source-protocol-monitor"]
 functional = true
 
@@ -119,7 +119,7 @@ description = "Migrated FPGA project"
 id = "embedded-video-ip"
 name = "EmbeddedVideoIP"
 profile = "custom"
-version = "1.1.0"
+version = "1.1.1"
 
 [release]
 optional_suites = []
@@ -352,8 +352,35 @@ name = "tb_hdmi_source_protocol_monitor"
 suite = "hdmi-source-protocol-monitor"
 timeout_seconds = 1800
 success_markers = ["TEST_PASS:", "MODEL_EQUIVALENT_PASS"]
-sources = ["ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "tests/rtl/tb_hdmi_source_protocol_monitor.sv"]
+sources = ["ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_hdmi_source_protocol_monitor.sv"]
 top = "tb_hdmi_source_protocol_monitor"
+
+[[tests.bench]]
+name = "tb_hdmi_14b_cts_scoreboard"
+suite = "hdmi-source-protocol-monitor"
+sources = ["tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_hdmi_14b_cts_scoreboard.sv"]
+top = "tb_hdmi_14b_cts_scoreboard"
+
+[[tests.bench]]
+name = "tb_cts_audio_async_drift_and_underflow"
+suite = "hdmi-source-protocol-monitor"
+timeout_seconds = 1800
+sources = ["ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "tests/rtl/tb_cts_audio_async_drift_and_underflow.sv"]
+top = "tb_cts_audio_async_drift_and_underflow"
+
+[[tests.bench]]
+name = "tb_cts_dynamic_transitions_stress"
+suite = "hdmi-source-protocol-monitor"
+timeout_seconds = 1800
+sources = ["ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "ip/video_pipeline_1_0/hdl/hdmi_mode_transition_ctrl.sv", "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_video_timing_gen.sv", "tests/rtl/tb_cts_dynamic_transitions_stress.sv"]
+top = "tb_cts_dynamic_transitions_stress"
+
+[[tests.bench]]
+name = "tb_cts_protocol_full_compliance"
+suite = "hdmi-source-protocol-monitor"
+timeout_seconds = 1800
+sources = ["ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_cts_protocol_full_compliance.sv"]
+top = "tb_cts_protocol_full_compliance"
 
 [[tests.bench]]
 name = "tb_hdmi_cts730_vic1_96k_2s"
@@ -498,8 +525,8 @@ output_dir = "build/fpga-flow/current"
 schema_version = 3
 
 [workflow.bundle.artifacts]
-vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.1.0-vivado-2025.2.1.zip"
-zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.1.0.zip"
+vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.1.1-vivado-2025.2.1.zip"
+zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.1.1.zip"
 
 [workflow.flow]
 max_parallel_stages = 1
@@ -527,7 +554,7 @@ description = "Create consumer-sized versioned IP and Zynq PS release archives"
 inputs = ["tools/package_release.py", "VERSION", "LICENSES/**", "docs/ip-package-quickstart.md", "software/video_out.c", "software/video_out.h", "software/platforms/xilinx_zynq7000/**", "docs/hdmi-1.4b-conformance.md", "contracts/hdmi_source_cts.json", "software/video_edid.c", "software/video_edid.h", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py"]
 kind = "build"
 needs = ["package"]
-outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.1.0-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.1.0.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
+outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-1.1.1-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-1.1.1.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
 success_markers = ["EMBEDDED_VIDEO_IP_RELEASE_PASS"]
 timeout_seconds = 1800
 toolchains = ["python"]
@@ -704,7 +731,7 @@ toolchains = ["python", "vivado"]
 [workflow.stages.edid_parser_host_regression]
 kind = "test"
 command = ["/home/pzy/.local/bin/python3.15", "-m", "unittest", "discover", "-s", "/home/pzy/Projects/EmbeddedVideoIP/tests/host", "-p", "test_video_edid_host.py", "-v"]
-inputs = ["software/video_edid.c", "software/video_edid.h", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py", "contracts/hdmi_source_cts.json"]
+inputs = ["software/video_edid.c", "software/video_edid.h", "software/video_out.c", "software/video_out.h", "tests/host/test_video_out.c", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py", "contracts/hdmi_source_cts.json"]
 outputs = []
 success_markers = ["OK"]
 timeout_seconds = 300
@@ -731,9 +758,9 @@ toolchains = ["python"]
 [workflow.stages.hdmi_source_protocol_monitor_regression]
 description = "Monitor serialized HDMI source packet framing and ECP timing"
 kind = "test"
-command = ["/home/pzy/.local/bin/python3.15", "tools/run_video_tests.py", "--vivado-bin", "/tools/AMDDesignTools/2025.2.1/Vivado/bin", "--jobs=4", "--bench=tb_hdmi_source_protocol_monitor"]
-inputs = ["fpga-project.toml", "contracts/hdmi_source_cts.json", "tests/rtl/tb_hdmi_source_protocol_monitor.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv"]
-outputs = ["build/fpga-flow/tests/rtl/tb_hdmi_source_protocol_monitor/run.log", "build/fpga-flow/tests/rtl/tb_hdmi_source_protocol_monitor/bench.json"]
+command = ["/home/pzy/.local/bin/python3.15", "tools/run_video_tests.py", "--vivado-bin", "/tools/AMDDesignTools/2025.2.1/Vivado/bin", "--jobs=4", "--bench=tb_hdmi_source_protocol_monitor", "--bench=tb_hdmi_14b_cts_scoreboard", "--bench=tb_cts_protocol_full_compliance", "--bench=tb_cts_dynamic_transitions_stress", "--bench=tb_cts_audio_async_drift_and_underflow"]
+inputs = ["fpga-project.toml", "contracts/hdmi_source_cts.json", "tests/rtl/tb_hdmi_source_protocol_monitor.sv", "tests/rtl/common/hdmi_14b_cts_scoreboard.sv", "tests/rtl/tb_hdmi_14b_cts_scoreboard.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv", "tests/rtl/tb_cts_audio_async_drift_and_underflow.sv", "ip/video_pipeline_1_0/hdl/hdmi_mode_transition_ctrl.sv", "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_video_timing_gen.sv", "tests/rtl/tb_cts_dynamic_transitions_stress.sv", "tests/rtl/tb_cts_protocol_full_compliance.sv"]
+outputs = ["build/fpga-flow/tests/rtl/tb_hdmi_source_protocol_monitor/run.log", "build/fpga-flow/tests/rtl/tb_hdmi_source_protocol_monitor/bench.json", "build/fpga-flow/tests/rtl/tb_hdmi_14b_cts_scoreboard/run.log", "build/fpga-flow/tests/rtl/tb_hdmi_14b_cts_scoreboard/bench.json", "build/fpga-flow/tests/rtl/tb_cts_protocol_full_compliance/run.log", "build/fpga-flow/tests/rtl/tb_cts_protocol_full_compliance/bench.json", "build/fpga-flow/tests/rtl/tb_cts_dynamic_transitions_stress/run.log", "build/fpga-flow/tests/rtl/tb_cts_dynamic_transitions_stress/bench.json", "build/fpga-flow/tests/rtl/tb_cts_audio_async_drift_and_underflow/run.log", "build/fpga-flow/tests/rtl/tb_cts_audio_async_drift_and_underflow/bench.json"]
 success_markers = ["VIDEO_SELECTED_TESTS_PASS"]
 timeout_seconds = 1800
 toolchains = ["python", "vivado"]

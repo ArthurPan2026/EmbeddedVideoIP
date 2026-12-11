@@ -380,7 +380,7 @@ class CompositeResetPolarityTests(unittest.TestCase):
         self.assertNotIn(".RST(mmcm_reset ||", clocks)
         self.assertNotIn(".CLR(mmcm_reset ||", clocks)
         self.assertIn("if(!resetn) bufr_clear<=1'b1;", clocks)
-        self.assertIn("else if(mmcm_reset || !lock_sync[1] || !ref_lock_sync[1]) bufr_clear<=1'b1;", clocks)
+        self.assertIn("else if(mmcm_reset || !lock_sync[1] || !ref_locked_sync) bufr_clear<=1'b1;", clocks)
         self.assertIn("phy_release_pipe <= '1;", tx)
         self.assertIn("phy_release_pipe <= {phy_release_pipe[14:0],1'b0};", tx)
         self.assertEqual(tx.count("u_phy_reset_delay"), 3)

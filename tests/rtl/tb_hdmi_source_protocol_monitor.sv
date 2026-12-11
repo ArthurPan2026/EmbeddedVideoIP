@@ -31,9 +31,34 @@ module tb_hdmi_source_protocol_monitor;
   wire [31:0] ycc_f_max_control_run, ycc_f_ecp_events, ycc_f_max_ecp_gap;
   wire [31:0] ycc_f_dvi_errors;
   integer profile, ecp_window_cycles, mode_wait_cycles;
+  logic cts_resetn=0, cts_sample_clk=0;
+  wire cts_locked;
+  wire [31:0] cts_errors, cts_control, cts_video, cts_video_periods, cts_islands, cts_packets;
+  wire [31:0] cts_avi, cts_audio_info, cts_audio_sample, cts_acr;
+  wire [7:0] cts_vic;
+  logic [23:0] source_rbg_delay [0:15];
+  int unsigned serial_pixels_checked = 0;
+
+  // 十一级输入流水、三级编码和一级 PHY 寄存后的源像素。
+  always @(posedge pixel_clk) begin
+    source_rbg_delay[0] <= video_rgb;
+    for (int stage = 1; stage <= 15; stage++)
+      source_rbg_delay[stage] <= source_rbg_delay[stage-1];
+    #950;
+    if (cts_resetn && cts_locked && cts_rx.decoded_de) begin
+      if (cts_rx.decoded_rbg !== rgb_case.expected_rgb(source_rbg_delay[15],
+                                                        top_expected_vic(profile)))
+        $fatal(1, "串行 VIC%0d 像素错误，源=%06h 接收=%06h",
+               top_expected_vic(profile), source_rbg_delay[15], cts_rx.decoded_rbg);
+      serial_pixels_checked++;
+    end else if (!cts_resetn) serial_pixels_checked = 0;
+  end
 
   always #SIM_PIXEL_HALF_NS pixel_clk=~pixel_clk;
   initial begin #25; forever #100 serial_clk=~serial_clk; end
+  // 行为模型在像素沿推出第 0 位，随后 DDR 边沿推出其余位。
+  // 在像素沿后 10 ns 以及其后每 100 ns 采样一次。
+  initial begin #10; cts_sample_clk=1; forever #50 cts_sample_clk=~cts_sample_clk; end
 
   always_comb begin
     case (mode_timing_profile)
@@ -91,6 +116,16 @@ module tb_hdmi_source_protocol_monitor;
     .ecp_min_run(rgb_ecp_min_run),
     .dvi_video_symbols(rgb_dvi_video_symbols), .dvi_control_symbols(rgb_dvi_control_symbols),
     .dvi_errors(rgb_dvi_errors)
+  );
+
+  hdmi_14b_cts_scoreboard #(.MEASURE_TIMING(1'b1), .DECODE_VIDEO(1'b1)) cts_rx (
+    .resetn(cts_resetn), .serial_sample_clk(cts_sample_clk),
+    .tmds_clk_p(rgb_case.tmds_tx_clk_p), .tmds_clk_n(rgb_case.tmds_tx_clk_n),
+    .tmds_data_p(rgb_case.tmds_tx_data_p), .tmds_data_n(rgb_case.tmds_tx_data_n),
+    .locked(cts_locked), .errors(cts_errors), .control_symbols(cts_control),
+    .video_symbols(cts_video), .video_periods(cts_video_periods), .data_islands(cts_islands),
+    .packet_count(cts_packets), .avi_packets(cts_avi), .audio_info_packets(cts_audio_info),
+    .audio_sample_packets(cts_audio_sample), .acr_packets(cts_acr), .last_avi_vic(cts_vic)
   );
 
   function automatic integer expected_profile_pclk(input integer profile_id);
@@ -163,8 +198,48 @@ module tb_hdmi_source_protocol_monitor;
     end
   endtask
 
+  task automatic check_serial_timing(input bit hdmi, input logic [7:0] vic);
+    int unsigned expected_h_high, expected_v_high, limit;
+    expected_h_high = hsync_active_level ? h_sync_width : h_total - h_sync_width;
+    expected_v_high = (vsync_active_level ? v_sync_width : v_total - v_sync_width) * h_total;
+    if (serial_pixels_checked < h_active ||
+        cts_rx.measured_h_active != h_active || cts_rx.measured_h_total != h_total ||
+        cts_rx.measured_h_high != expected_h_high ||
+        cts_rx.measured_frame_pixels != h_total * v_total ||
+        cts_rx.measured_v_high_pixels != expected_v_high || cts_rx.measured_v_active != v_active)
+      $fatal(1, "串行 VIC%0d 时序错误 H_ACTIVE=%0d H_TOTAL=%0d HS_HIGH=%0d FRAME_PIXELS=%0d VS_HIGH_PIXELS=%0d V_ACTIVE=%0d",
+             vic, cts_rx.measured_h_active, cts_rx.measured_h_total, cts_rx.measured_h_high,
+             cts_rx.measured_frame_pixels, cts_rx.measured_v_high_pixels, cts_rx.measured_v_active);
+    if (hdmi) begin
+      limit = 2*h_total*v_total;
+      if (cts_rx.last_avi_tick == 0 || cts_rx.max_avi_gap > limit ||
+          cts_rx.tick - cts_rx.last_avi_tick > limit || cts_rx.last_audio_info_tick == 0 ||
+          cts_rx.max_audio_info_gap > limit || cts_rx.tick - cts_rx.last_audio_info_tick > limit)
+        $fatal(1, "串行 VIC%0d InfoFrame 间隔错误 AVI=%0d/%0d Audio=%0d/%0d limit=%0d",
+               vic, cts_rx.max_avi_gap, cts_rx.tick - cts_rx.last_avi_tick,
+               cts_rx.max_audio_info_gap, cts_rx.tick - cts_rx.last_audio_info_tick, limit);
+      limit = expected_profile_pclk(profile)/20;
+      if (cts_rx.last_ecp == 0 || cts_rx.max_ecp_gap > limit ||
+          cts_rx.tick - cts_rx.last_ecp > limit)
+        $fatal(1, "串行 VIC%0d ECP 间隔错误 first/max=%0d tail=%0d limit=%0d",
+               vic, cts_rx.max_ecp_gap, cts_rx.tick - cts_rx.last_ecp, limit);
+      if (cts_rx.min_control_period < 12)
+        $fatal(1, "串行 VIC%0d 普通控制段不足：实测=%0d 要求=12 结束=%0d",
+               vic, cts_rx.min_control_period, cts_rx.min_control_end);
+    end
+    $display("MODEL_EQUIVALENT_SERIAL_TIMING_PASS: HDMI=%0b VIC%0d %0dx%0d total=%0dx%0d HS=%0d/%0b VS=%0d/%0b pixels=%0d control_min=%0d ECP_gap=%0d AVI_gap=%0d AudioInfo_gap=%0d",
+             hdmi, vic, h_active, v_active, h_total, v_total, h_sync_width, hsync_active_level,
+             v_sync_width, vsync_active_level, serial_pixels_checked, cts_rx.min_control_period,
+             cts_rx.max_ecp_gap, cts_rx.max_avi_gap, cts_rx.max_audio_info_gap);
+  endtask
+
   task automatic check_dvi_profile;
     begin
+      if (!cts_locked || cts_errors!=0 || cts_control==0 || cts_video==0 ||
+          cts_video_periods!=0 || cts_islands!=0 || cts_packets!=0)
+        $fatal(1,"串行 DVI 检查失败 lock=%b errors=%0d control=%0d video=%0d periods=%0d islands=%0d packets=%0d",
+               cts_locked,cts_errors,cts_control,cts_video,cts_video_periods,cts_islands,cts_packets);
+      $display("MODEL_EQUIVALENT_SERIAL_DVI_PASS: control=%0d video=%0d",cts_control,cts_video);
       if (rgb_dvi_errors!=0 || rgb_data_islands!=0)
         $fatal(1,"DVI stream leaked HDMI data-island/framing symbols: errors=%0d islands=%0d",
                rgb_dvi_errors,rgb_data_islands);
@@ -176,6 +251,14 @@ module tb_hdmi_source_protocol_monitor;
   task automatic check_hdmi_profile(input integer profile_id, input logic [7:0] vic);
     integer ecp_window_cycles;
     begin
+      if (!cts_locked || cts_errors!=0 || cts_control==0 || cts_video==0 || cts_video_periods==0 ||
+          cts_islands==0 || cts_packets==0 || cts_avi==0 || cts_vic!==vic ||
+          cts_audio_info==0 || cts_audio_sample==0 || cts_acr==0)
+        $fatal(1,"串行 HDMI VIC%0d 检查失败 lock=%b errors=%0d control=%0d video=%0d/%0d islands=%0d packets=%0d AVI=%0d/%0d audio=%0d/%0d/%0d",
+               vic,cts_locked,cts_errors,cts_control,cts_video,cts_video_periods,cts_islands,cts_packets,
+               cts_avi,cts_vic,cts_audio_info,cts_audio_sample,cts_acr);
+      $display("MODEL_EQUIVALENT_SERIAL_HDMI_PASS: VIC%0d islands=%0d BCH_packets=%0d AVI=%0d audio=%0d/%0d/%0d",
+               vic,cts_islands,cts_packets,cts_avi,cts_audio_info,cts_audio_sample,cts_acr);
       ecp_window_cycles=expected_profile_pclk(profile_id)/20;
       if (rgb_data_islands==0 || rgb_avi_packets==0) begin
         $display("MODEL_EQUIVALENT_SOURCE_TRACE: VIC%0d request=%b mode=%b profile_valid=%b active_VIC=%0d pixel_reset=%b serializer_resetn=%b phy_reset=%b DE=%b HS=%b line_prepare=%b packet_valid=%b packet_ready=%b packet_loaded=%b packet_active=%b packet_start=%b packet_cancel=%b symbol_mode=%0d timing_locked=%b phase_active=%b phase_count=%0d x_count=%0d",
@@ -240,19 +323,27 @@ module tb_hdmi_source_protocol_monitor;
       wait_profile_ready(profile);
       if (profile==0) begin
         wait (rgb_case.dut.hdmi_mode_active===1'b0);
-        repeat(12*h_total) @(posedge pixel_clk);
+        cts_resetn=1'b1;
+        repeat(2*v_total*h_total) @(posedge pixel_clk);
         @(negedge pixel_clk);
         #1;
         check_dvi_profile();
+        check_serial_timing(1'b0, 8'd1);
+        cts_resetn=1'b0;
         hdmi_mode_request=1'b1;
         hdmi_audio_enable=1'b1;
       end
       wait_hdmi_active(profile);
+      cts_resetn=1'b1;
       ecp_window_cycles=expected_profile_pclk(profile)/20;
+      // VIC 34 的标称 50 ms 窗口可能只包含一次 VSYNC 上升沿。
+      if (ecp_window_cycles < 2*v_total*h_total) ecp_window_cycles=2*v_total*h_total;
       repeat(ecp_window_cycles+(4*h_total)) @(posedge pixel_clk);
       @(negedge pixel_clk);
       #1;
       check_hdmi_profile(profile,top_expected_vic(profile));
+      check_serial_timing(1'b1, top_expected_vic(profile));
+      cts_resetn=1'b0;
     end
     $display("MODEL_EQUIVALENT_PASS: independent TMDS symbol, packet/BCH, HDMI/DVI, AVI quantization, ECP, serialized-lane checks; not official HDMI CTS");
     $finish;
@@ -312,17 +403,23 @@ module hdmi_source_protocol_case #(
   integer i, slot, interval;
   integer phy_was_released, protocol_warmup=0;
   logic [23:0] rgb_pipe [0:10];
+  logic [7:0] rgb_vic_pipe [0:10];
   integer rgb_pipe_index;
 
-  // Independent reference delay for the ten-cycle RGB quantization path.
+  // 像素和采样当拍的链路模式一起延迟，覆盖 HDMI/DVI 切换边界。
   always_ff @(posedge pixel_clk or negedge aresetn) begin
     if (!aresetn) begin
-      for (rgb_pipe_index = 0; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1)
+      for (rgb_pipe_index = 0; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1) begin
         rgb_pipe[rgb_pipe_index] <= 24'd0;
+        rgb_vic_pipe[rgb_pipe_index] <= 8'd1;
+      end
     end else begin
       rgb_pipe[0] <= video_rgb;
-      for (rgb_pipe_index = 1; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1)
+      rgb_vic_pipe[0] <= dut.hdmi_mode_active ? expected_vic(mode_timing_profile) : 8'd1;
+      for (rgb_pipe_index = 1; rgb_pipe_index <= 10; rgb_pipe_index = rgb_pipe_index + 1) begin
         rgb_pipe[rgb_pipe_index] <= rgb_pipe[rgb_pipe_index-1];
+        rgb_vic_pipe[rgb_pipe_index] <= rgb_vic_pipe[rgb_pipe_index-1];
+      end
     end
   end
 
@@ -705,10 +802,10 @@ module hdmi_source_protocol_case #(
                lane0,lane1,lane2);
       if (COLOR_MODE==0 && dut.active_profile_valid &&
           dut.active_video_vic===expected_vic(mode_timing_profile)) begin
-        if (dut.encoder_pixel_rbg !== expected_rgb(rgb_pipe[10],dut.active_video_vic))
+        if (dut.encoder_pixel_rbg !== expected_rgb(rgb_pipe[10],rgb_vic_pipe[10]))
           $fatal(1,"RGB default quantization mismatch VIC%0d: input=%06h encoded_pixel=%06h expected=%06h",
                  dut.active_video_vic,rgb_pipe[10],dut.encoder_pixel_rbg,
-                 expected_rgb(rgb_pipe[10],dut.active_video_vic));
+                 expected_rgb(rgb_pipe[10],rgb_vic_pipe[10]));
         quantizer_checks=quantizer_checks+1;
       end
 

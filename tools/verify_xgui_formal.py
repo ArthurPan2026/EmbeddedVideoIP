@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SMT proof of the finite EmbeddedVideoIP 1.1.0 XGUI parameter domain."""
+"""SMT proof of the finite EmbeddedVideoIP 1.1.1 XGUI parameter domain."""
 
 from __future__ import annotations
 
@@ -254,7 +254,7 @@ def main() -> int:
         "schema_version": 1,
         "proof_method": "Z3 SMT unsatisfiability of negated invariants plus exhaustive state reachability",
         "z3_version": get_version_string(),
-        "product_version": "1.1.0",
+        "product_version": "1.1.1",
         "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
         "mode_masks": reachable_masks,
         "ipxact_choice_values": ipxact_choices,

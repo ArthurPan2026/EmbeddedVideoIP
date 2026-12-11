@@ -8,7 +8,7 @@
 
 音频格式为双声道 24-bit LPCM，采样率为 32、44.1、48、96 和 192 kHz。DVI-only build 不声明 HDMI packet/audio 能力。不声明 Deep Color、xvYCC、扩展色彩空间、HBR 音频、One-Bit 音频、3D、4K×2K 或第二路模拟/未压缩数字视频输出。
 
-EVIP 1.1.0 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capable build 根据 EDID 选择 DVI/HDMI 链路，并允许 PS 在接收端能力允许时选择 YCbCr 4:4:4；AVI InfoFrame 必须与实际色彩编码、colorimetry 和量化范围一致。
+EVIP 1.1.1 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capable build 根据 EDID 选择 DVI/HDMI 链路，并允许 PS 在接收端能力允许时选择 YCbCr 4:4:4；AVI InfoFrame 必须与实际色彩编码、colorimetry 和量化范围一致。
 
 ## 能力声明、色彩和 AVI
 
@@ -21,13 +21,13 @@ EVIP 1.1.0 的 DVI-safe startup 与 DVI-only build 强制使用 RGB。HDMI-capab
 | 34 | 1080p30 | BT.709 | Limited |
 | 16 | 1080p60 | BT.709 | Limited |
 
-VIC 1 是 VESA/VGA 格式，默认色彩空间为 sRGB，AVI C[1:0]=00。VIC 4、16、34 使用 BT.709，AVI C[1:0]=10。BT.601/SMPTE 170M 的 AVI C[1:0]=01 只用于相应 CEA SD 格式。RGB 量化范围按 HDMI 默认规则随 VIC 选择；如果应用选择其他 range，必须确认接收端 VCDB QS 声明允许该选择。AVI Q 必须反映实际输出范围。
+VIC 1 是 VESA/VGA 格式，RGB 模式默认色彩空间为 sRGB（AVI C[1:0]=00）；VIC 4、16、34 在 RGB 模式下默认使用 BT.709（AVI C[1:0]=00）。当输出 YCbCr 4:4:4 时，依据 HDMI 1.4b 6.7.1 与 8.2.1，AVI C[1:0] 必须显式标出实际使用的转换矩阵（BT.601 为 01，BT.709 为 10，EC[2:0]=000）。RGB 量化范围按 HDMI 默认规则随 VIC 选择；如果应用选择其他 range，必须确认接收端 VCDB QS 声明允许该选择。AVI Q 必须反映实际输出范围。
 
 YCbCr 模式按当前 VIC 和 XGUI colorimetry/range 设置生成 AVI InfoFrame。只有接收端 VCDB QY 允许时才选择 YCbCr 全范围；未声明时使用 Limited。DVI framing 必须使用 RGB。
 
 ## CTS 范围和发布门禁
 
-CTS 7-1 DDC 属于系统集成检查。edid-system-integration 套件运行 EDID 解析器的主机测试。该测试不验证 DDC 总线、热插拔信号或真实接收端；这些仍需 BOARD_VERIFIED 证据。CTS 7-2～7-15 属于电气测量范围，需要物理夹具和实验室仪器，因此不在数字 CTS 套件中。该排除项不是因 CEC 不支持而判为 N/A。CTS 7-20 为保留编号，没有测试。
+CTS 7-1 DDC 属于系统集成检查。`edid-system-integration` 运行 EDID 解析和连接策略主机测试，覆盖畸形 EDID、DVI-only 接收端、读取失败回退和断连后的重新读取。实板验收需要 `BOARD_VERIFIED` 证据，包含 DDC 总线事务、HPD 拉低超过 100 ms 后重读 EDID，以及与实际接收端的互操作。CTS 7-2～7-15 属于电气测量范围，需要物理夹具和实验室仪器，因此不在数字 CTS 套件中。该排除项不是因 CEC 不支持而判为 N/A。CTS 7-20 为保留编号，没有测试。
 
 CTS 7-16～7-19、7-21～7-33 按当前声明纳入检查。7-22 仅在 Source 另有传输指定格式的模拟或未压缩数字视频输出时适用；本项目没有声明此类输出。7-34～7-40 按未声明的特性分别跳过。7-35 Gamut Metadata Transmission 与 7-40 Extended Colorimetry without xvYCC 是两个独立测试。
 
@@ -55,4 +55,6 @@ CTS 音频长测按指定组合执行：
 | TV_INTEROP_VERIFIED | 对指定电视、显示器和 EDID 组合完成的互操作验证。 |
 | ATC_CERTIFIED | 指定授权产品和构建通过 HDMI 授权测试中心（HDMI Authorized Test Center，ATC）的正式测试。只有 ATC 正式结果可以使用此标签。 |
 
-Flow 发布门禁要求数字模型测试通过。电气报告、板级测量、电视互操作和 ATC 认证需要各自的证据。tb_hdmi_source_protocol_monitor 提供 Extended Control Period 最小长度和 50 ms 节奏的 MODEL_EQUIVALENT 检查；这不替代物理测量或 ATC 测试。DVI/HDMI EDID 切换流程仍需要板级与接收端集成证据。
+Flow 发布门禁要求数字模型测试通过。`tb_hdmi_source_protocol_monitor` 平行运行两套检查：串行接收端从 TMDS 差分输出恢复符号，验证四个 VIC 的 HDMI RGB 链路和 VIC 1 的 DVI 链路，核对 DE/HSYNC/VSYNC 时序、逐像素 RGB、AVI/Audio InfoFrame 两帧间隔、ECP 间隔，并强制执行 CTS 7-17 普通控制段不少于 12 TPIXEL 的门槛；并行符号监测器同步核对扩展控制周期最小长度与 50 ms 节奏。
+
+Phase 2 补充了三项数字 CTS 专项测试台：`tb_cts_protocol_full_compliance`（覆盖 4 个 VIC × 16 组链路/色彩/音频速率的 64 例稳态全合规矩阵）、`tb_cts_dynamic_transitions_stress`（四档模式切换、HDMI/DVI 往返与锁超时恢复）以及 `tb_cts_audio_async_drift_and_underflow`（±500/+1000 ppm 异步音频时钟漂移、下溢与满背压恢复）。运行 `tools/generate_cts_verification_matrix.py` 可基于正式 `bench.json` 与 `run.log` 的 SHA-256 校验结果生成 [docs/cts-1.4b-verification-matrix.md](cts-1.4b-verification-matrix.md)。上述仿真均只产生 `MODEL_EQUIVALENT` 证据；电气报告（CTS 7-2～7-15）、DVI/HDMI EDID/HPD 板级切换（CTS 7-1）、电视互操作和 ATC 认证各自需要对应证据。

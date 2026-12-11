@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "product_version": "1.1.0",
+  "product_version": "1.1.1",
   "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
   "standard": {
     "specification": "HDMI Specification 1.4b",
@@ -68,9 +68,17 @@
     "build_profiles": [
       {
         "id": "hdmi_capable",
-        "runtime_modes": [1, 4, 34, 16],
+        "runtime_modes": [
+          1,
+          4,
+          34,
+          16
+        ],
         "compiled_mode_policy": "VIC 1 is mandatory; VIC 4, 34 and 16 are independently enabled in XGUI and intersected with EDID at runtime.",
-        "runtime_color_modes": ["RGB 4:4:4", "YCbCr 4:4:4"],
+        "runtime_color_modes": [
+          "RGB 4:4:4",
+          "YCbCr 4:4:4"
+        ],
         "dvi_safe_startup_encoding": "RGB",
         "hdmi_audio_compiled": "optional",
         "claim_boundary": "The exact active XGUI capability set, PS mode selection and sink EDID are recorded with each build."
@@ -119,8 +127,8 @@
       }
     ],
     "avi_colorimetry": {
-      "VIC_1_other_format_default": "AVI C[1:0]=00 (sRGB)",
-      "HD_VICs_4_16_34": "AVI C[1:0]=10 (BT.709); EC[2:0]=000",
+      "VIC_1_other_format_default": "RGB mode uses default sRGB with AVI C[1:0]=00; YCbCr 4:4:4 explicitly signals the active matrix via C[1:0]=01 (BT.601) or 10 (BT.709) per HDMI 1.4b 6.7.1/8.2.1.",
+      "HD_VICs_4_16_34": "RGB default uses AVI C[1:0]=00 (BT.709 default); YCbCr 4:4:4 explicitly signals C[1:0]=10 (BT.709) or 01 (BT.601); EC[2:0]=000.",
       "unclaimed_CEA_SD_model_vector": "AVI C[1:0]=01 (BT.601 / SMPTE 170M) only for CEA 480/576-line model vectors, not in supported_vic."
     },
     "rgb_quantization": {
@@ -194,7 +202,7 @@
       }
     },
     "additional_engineering_long_check": {
-    "bench": "tb_hdmi_cts730_vic1_10s_48k_phase",
+      "bench": "tb_hdmi_cts730_vic1_10s_48k_phase",
       "vic": 1,
       "sample_rate_hz": 48000,
       "duration_seconds": 10,
@@ -236,7 +244,11 @@
       "classification": "Project robustness stress for the declared 96 kHz profile; not an additional mandatory CTS 7-29/7-30 tuple."
     },
     "additional_video_mode_extension": {
-      "video_vics": [4, 34, 16],
+      "video_vics": [
+        4,
+        34,
+        16
+      ],
       "sample_rate_hz": 192000,
       "bench_names": [
         "tb_hdmi_cts730_vic4_192k_2s_phase",
@@ -262,7 +274,9 @@
       "required_evidence_label": "BOARD_VERIFIED",
       "host_parser_test": "tests/host/test_video_edid_host.py",
       "host_parser_evidence_label": "MODEL_EQUIVALENT",
-      "coverage_gap": "The host parser test does not verify DDC bus wiring, hot-plug signaling, or a physical sink; those require BOARD_VERIFIED evidence."
+      "host_connection_policy_test": "tests/host/test_video_out.c",
+      "host_model_coverage": "模拟 EDID 读取和 HPD 电平，检查校验和与畸形扩展、CTA SVD 边界、DVI-only sink、三次读取失败回退、四种旧模式的 DVI 安全配置及断连后的重新读取。",
+      "coverage_gap": "实板仍需验证 DDC 接线和总线事务、HPD 拉低超过 100 ms 后重读 EDID，以及与实际 sink 的互操作。验收要求 BOARD_VERIFIED 证据。"
     },
     {
       "id": "7-2..7-15",
@@ -280,8 +294,11 @@
       "model_evidence_benches": [
         "tb_hdmi_primitives",
         "tb_hdmi_video_encoder",
-        "tb_hdmi_7series_output_serdes"
-      ]
+        "tb_hdmi_7series_output_serdes",
+        "tb_hdmi_source_protocol_monitor",
+        "tb_cts_protocol_full_compliance"
+      ],
+      "serial_model_scope": "串行检查使用视频码表判定合法码字，覆盖 VIC 1/4/34/16 的 RGB 路径和 VIC 1 的 DVI 路径。"
     },
     {
       "id": "7-17",
@@ -292,10 +309,15 @@
         "guard bands and packet BCH"
       ],
       "model_evidence_benches": [
+        "tb_cts_dynamic_transitions_stress",
         "tb_hdmi_packet_assembler",
         "tb_hdmi_line_slot_scheduler",
-        "tb_hdmi_tmds_mode_mux"
-      ]
+        "tb_hdmi_tmds_mode_mux",
+        "tb_hdmi_source_protocol_monitor",
+        "tb_hdmi_14b_cts_scoreboard",
+        "tb_cts_protocol_full_compliance"
+      ],
+      "serial_model_scope": "从 TMDS 差分引脚恢复符号并检查前导、保护带、数据岛与 BCH。自测注入 BCH、时钟和差分错误。"
     },
     {
       "id": "7-18",
@@ -307,7 +329,7 @@
       "model_evidence_benches": [
         "tb_hdmi_source_protocol_monitor"
       ],
-      "coverage_scope": "The protocol monitor checks model-equivalent ECP minimum length and 50 ms cadence from serialized TX behavior; it is not a physical or ATC result."
+      "coverage_scope": "串行监视器和并行符号检查分别验证 ECP 最短 32 字符及 50 ms 间隔上限；普通控制段属于 7-17。"
     },
     {
       "id": "7-19",
@@ -322,7 +344,9 @@
       "model_evidence_benches": [
         "tb_hdmi_packet_assembler",
         "tb_hdmi_audio_packets",
-        "tb_hdmi_color_avi_infoframe"
+        "tb_hdmi_color_avi_infoframe",
+        "tb_hdmi_source_protocol_monitor",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -339,7 +363,8 @@
         "VIC 1 640x480p is supported"
       ],
       "model_evidence_benches": [
-        "tb_hdmi_video_timing_gen"
+        "tb_hdmi_video_timing_gen",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -363,7 +388,8 @@
       ],
       "model_evidence_benches": [
         "tb_hdmi_color_avi_infoframe",
-        "tb_hdmi_rgb_quantization"
+        "tb_hdmi_rgb_quantization",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -382,7 +408,8 @@
         "VCDB QY-gated full range"
       ],
       "model_evidence_benches": [
-        "tb_hdmi_color_avi_infoframe"
+        "tb_hdmi_color_avi_infoframe",
+        "tb_cts_protocol_full_compliance"
       ],
       "coverage_gap": "The current supported_vic set contains no CEA 480/576-line VIC, so the BT.601 model vector is not a hardware CTS claim."
     },
@@ -398,7 +425,8 @@
       ],
       "model_evidence_benches": [
         "tb_hdmi_video_timing_gen",
-        "tb_hdmi_four_mode_clocks"
+        "tb_hdmi_four_mode_clocks",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -426,7 +454,8 @@
       "model_evidence_benches": [
         "tb_hdmi_color_avi_infoframe",
         "tb_hdmi_packet_assembler",
-        "tb_hdmi_rgb_quantization"
+        "tb_hdmi_rgb_quantization",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -437,14 +466,17 @@
         "24-bit stereo LPCM at 32/44.1/48/96/192 kHz"
       ],
       "model_evidence_benches": [
+        "tb_cts_audio_async_drift_and_underflow",
         "tb_hdmi_audio_packets",
         "tb_hdmi_pcm_packet_source",
-        "tb_hdmi_pcm_profile_rates"
+        "tb_hdmi_pcm_profile_rates",
+        "tb_cts_protocol_full_compliance"
       ],
       "model_check_note": "tb_hdmi_audio_packets checks the IEC 60958 Fs and original-Fs fields for all five advertised rates and B-bit cadence across 192-frame blocks."
     },
     {
       "id": "7-29",
+      "coverage_scope": "32、44.1、48 kHz 长窗用例用于验证所选 7-29 组合。异步压力用例补充验证包源、调度及组包在漂移、下溢和背压恢复时的行为，不替代长期 ACR 测量。",
       "name": "ACR",
       "disposition": "in_scope",
       "claims": [
@@ -456,10 +488,10 @@
         "VIC 1 at 48 kHz"
       ],
       "duration_seconds_min": 2,
-      "planned_benches": [
-      "tb_hdmi_cts730_vic1_32k_2s_phase",
-      "tb_hdmi_cts730_vic1_44k1_2s_phase",
-      "tb_hdmi_cts730_vic1_10s_48k_phase"
+      "model_evidence_benches": [
+        "tb_hdmi_cts730_vic1_32k_2s_phase",
+        "tb_hdmi_cts730_vic1_44k1_2s_phase",
+        "tb_hdmi_cts730_vic1_10s_48k_phase"
       ]
     },
     {
@@ -475,9 +507,10 @@
       ],
       "duration_seconds_min": 2,
       "limit": "One horizontal line period plus one audio sample period.",
-      "planned_benches": [
-      "tb_hdmi_cts730_vic1_192k_2s_phase",
-      "tb_hdmi_cts730_vic1_10s_48k_phase"
+      "coverage_scope": "所选 CTS 组合为 VIC 1 的 192 kHz 和 48 kHz；其他档位长窗仅作为项目压力测试。",
+      "model_evidence_benches": [
+        "tb_hdmi_cts730_vic1_192k_2s_phase",
+        "tb_hdmi_cts730_vic1_10s_48k_phase"
       ]
     },
     {
@@ -500,8 +533,10 @@
         "Two-channel LPCM uses the claimed audio packet layout"
       ],
       "model_evidence_benches": [
+        "tb_cts_audio_async_drift_and_underflow",
         "tb_hdmi_audio_packets",
-        "tb_hdmi_pcm_packet_source"
+        "tb_hdmi_pcm_packet_source",
+        "tb_cts_protocol_full_compliance"
       ]
     },
     {
@@ -513,9 +548,13 @@
       ],
       "coverage_gap": "RTL mode checks are model-equivalent; the DVI/HDMI EDID lifecycle still needs board and sink integration evidence.",
       "model_evidence_benches": [
+        "tb_cts_dynamic_transitions_stress",
         "tb_hdmi_tmds_mode_mux",
-        "tb_hdmi_mode_transition_ctrl"
-      ]
+        "tb_hdmi_mode_transition_ctrl",
+        "tb_hdmi_source_protocol_monitor",
+        "tb_cts_protocol_full_compliance"
+      ],
+      "serial_model_scope": "VIC 1 DVI 场景在串行端观察到控制和视频符号，且没有 HDMI 保护带或数据岛。"
     },
     {
       "id": "7-34",

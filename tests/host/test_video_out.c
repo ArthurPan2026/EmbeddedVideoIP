@@ -226,6 +226,26 @@ static int test_atomic_mode_configuration(void)
     return 0;
 }
 
+static int test_force_dvi_safe_from_all_modes(void)
+{
+    const uint32_t hdmi_control = (1U << 0) | (1U << 3) | (1U << 4) | (1U << 5);
+    const uint32_t dvi_safe_control = (1U << 0) | (1U << 6) | (1U << 7);
+
+    for (uint32_t mode = 0U; mode < 4U; ++mode) {
+        FakeIo fake;
+        VideoOutIo io;
+        memset(&fake, 0, sizeof(fake));
+        io = io_for(&fake);
+        fake.regs[REG_CONTROL / 4U] = hdmi_control | (mode << 1);
+        fake.regs[REG_INPUT_SIZE / 4U] = (1080U << 16) | 1920U;
+        CHECK(VideoOut_ForceDviSafe(&io) == 0);
+        CHECK(fake.regs[REG_CONTROL / 4U] == dvi_safe_control);
+        CHECK(fake.regs[REG_INPUT_SIZE / 4U] == ((480U << 16) | 640U));
+        CHECK(fake.writes == 2U && fake.commits == 1U);
+    }
+    return 0;
+}
+
 static int test_hpd_and_three_retry_fallback(void)
 {
     FakeIo fake;
@@ -270,6 +290,21 @@ static int test_hpd_and_three_retry_fallback(void)
           VIDEO_OUT_POLICY_DISCONNECTED);
     CHECK((fake.regs[REG_CONTROL / 4U] & 1U) == 0U);
     CHECK(connection.fallback_active == 0U);
+    CHECK(connection.retry_count == 0U);
+    {
+        uint32_t disconnected_calls = calls;
+        uint32_t disconnected_commits = fake.commits;
+        CHECK(VideoOut_UpdateConnection(&io, 0U, &reader, &tx, &caps,
+                                        &connection, &selection) ==
+              VIDEO_OUT_POLICY_DISCONNECTED);
+        CHECK(calls == disconnected_calls && fake.commits == disconnected_commits);
+        CHECK(VideoOut_UpdateConnection(&io, 1U, &reader, &tx, &caps,
+                                        &connection, &selection) ==
+              VIDEO_OUT_POLICY_RETRYING);
+        CHECK(calls == disconnected_calls + 1U);
+        CHECK(fake.commits == disconnected_commits + 1U);
+        CHECK(connection.retry_count == 1U && connection.fallback_active == 0U);
+    }
     return 0;
 }
 
@@ -280,6 +315,8 @@ int main(void)
     if (test_build_capability_readback() != 0)
         return 1;
     if (test_atomic_mode_configuration() != 0)
+        return 1;
+    if (test_force_dvi_safe_from_all_modes() != 0)
         return 1;
     if (test_hpd_and_three_retry_fallback() != 0)
         return 1;

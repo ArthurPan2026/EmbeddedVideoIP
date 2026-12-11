@@ -553,6 +553,25 @@ static int test_tmds_filtering_dvi_and_no_common(void)
     return 0;
 }
 
+static int test_cta_svd_encoding_boundary(void)
+{
+    MockEdid edid;
+    VideoEdidReader reader;
+    VideoEdidSinkCaps sink;
+
+    make_base(&edid, 1U, 0);
+    make_cta(edid.blocks[1], 1U, 0U, 0U, 1U, 0U, 0U, 0U);
+    /* 193 是扩展 VIC，不能掩码成原生 VIC 65。 */
+    edid.blocks[1][6] = 193U;
+    checksum(edid.blocks[1]);
+    reader = reader_for(&edid);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(sink.required_cea_valid == 1U);
+    CHECK(sink.explicitly_advertised_vic[4] == 1U);
+    CHECK(sink.supported_vic[65] == 0U);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_preferred_native_audio_color_and_vic1() == 0);
@@ -563,6 +582,7 @@ int main(void)
     CHECK(test_optional_malformed_and_read_errors() == 0);
     CHECK(test_late_required_cea_and_optional_limit() == 0);
     CHECK(test_tmds_filtering_dvi_and_no_common() == 0);
+    CHECK(test_cta_svd_encoding_boundary() == 0);
     puts("VIDEO_EDID_HOST_TEST_PASS");
     return 0;
 }
