@@ -1,4 +1,8 @@
-# Changelog
+# 更新日志
+
+## 未发布
+
+- 统一中文接入说明、接口文档与验证导航。已发布的 1.1.2 附件保持原样。
 
 ## 1.1.2
 
@@ -6,25 +10,21 @@
 
 ## 1.1.1
 
-- Fixed HDMI 1.4b CTS 7-17 minimum control-period violation in `hdmi_line_slot_scheduler` by shifting the three-island phase start two TPIXEL earlier so all four video profiles maintain at least 12 control characters before every non-control transition while preserving CTS 7-30 audio jitter margins.
-- Fixed DVI full-range RGB quantization and DVI-safe startup color selection in `embedded_video_ip_7series_tx`, ensuring DVI framing always outputs full-range RGB across VIC 1/4/34/16.
-- Expanded HDMI 1.4b digital CTS Phase 2 verification with differential serial timing/pixel/InfoFrame/ECP/control-period enforcement (`tb_hdmi_source_protocol_monitor` and `hdmi_14b_cts_scoreboard`), a 64-case steady-state compliance matrix (`tb_cts_protocol_full_compliance`), dynamic mode/link/lock-recovery stress (`tb_cts_dynamic_transitions_stress`), async audio drift/underflow/backpressure stress (`tb_cts_audio_async_drift_and_underflow`), and SHA-256-verified report generation (`tools/generate_cts_verification_matrix.py` and `docs/cts-1.4b-verification-matrix.md`).
-- Clarified AVI colorimetry signaling in `contracts/hdmi_source_cts.json` and `docs/hdmi-1.4b-conformance.md` per HDMI 1.4b Sections 6.7.1 and 8.2.1 (RGB uses format default C=00; YCbCr 4:4:4 explicitly signals BT.601/BT.709).
-- Added formal verification harnesses under `tests/formal/`, refined PS EDID/video-out handling, and removed legacy 1.0.x scaler/source HDL, testbenches, and stale generated example files.
+- 调整三段数据岛的起始相位，提前两个 TPIXEL，修复 CTS 7-17 控制周期不足，保留 CTS 7-30 音频抖动余量。
+- 修复 DVI 启动色彩和全范围 RGB 量化，明确 RGB 与 YCbCr 的 AVI 色度标识。
+- 增加 64 组稳态矩阵、动态切换、失锁恢复、音频异步压力、协议监视及带哈希的报告生成。补充形式化验证和 PS 端 EDID 处理，移除过时的源选择及缩放逻辑。
 
 ## 1.1.0
 
-- Replaced the multi-source/scaler top with one 24-bit AMD AXI4-Stream Video input using TUSER[0]=SOF, TLAST=EOL, RBG component lanes and TREADY backpressure.
-- Removed source selection, source format conversion, stride/frame-start and scaler geometry from the packaged EVIP core. Consumers normalize their video stream and may add AMD Video Processing Subsystem Scaler Only upstream.
-- Added four compile-time output-mode capabilities, with 640x480p60/VIC 1 required and other modes optional. The maximum input size is derived from enabled outputs; the selected input size must exactly match the selected output mode.
-- Added a DVI-only build option and a mode-aware PS API for EDID/build-capability intersection, atomic output mode/link/color commit, HPD disconnect handling and bounded invalid-EDID DVI-safe fallback.
-- Added runtime RGB/YCbCr selection, HDMI-only packet/audio capability gating, updated register map, migration guide and XGUI/RTL/host acceptance coverage.
-- Raised the Vivado VLNV to panfpga.org:video:embedded_video_ip:2.0. This is a breaking interface change; 1.0.4 XCI instances require replacement and reconnection.
+- Vivado VLNV 升级到 2.0。原多源缩放接口改为单路 24 位 RBG AXI Video。1.0.4 实例需重新连接。
+- 源选择、格式转换、步长和缩放几何配置移到接入工程。始终支持 VIC 1，其余三个模式按需编入。
+- 新增 DVI-only、EDID 能力交集、模式原子提交、断开处理和有界回退，更新接口与寄存器说明。
 
 ## 1.0.0
 
-- Reworked HDMI audio packet scheduling around explicit phase credit and packet staging, with mathematical models and long-window CTS 7-30 checks.
-- Expanded HDMI 1.4b digital source checks for video framing, InfoFrames, ACR, LPCM sample packets, BCH, and packet timing.
-- Added four-profile composite transmission coverage for 480p60, 720p60, 1080p30, and 1080p60, including RGB quantization and YCbCr paths.
-- Updated the Zynq-7000 PS library and EDID support for display capability parsing and output mode selection.
-- Raised the Vivado IP core revision to 32 and aligned the hardware IP and PS library release identities.
+- 引入音频相位累加与数据包暂存，增加长窗口 CTS 7-30 模型和四模式数字验证。
+- 扩展 InfoFrame、ACR、LPCM、BCH、量化、YCbCr 及数据包时序测试。更新 Zynq-7000 库和 EDID 模式选择。该版本 coreRevision 为 32。
+
+## 早期开发记录
+
+2026 年 11 月至 12 月初完成工程流程迁移、模式复位修复、双行 BRAM 缩放及定向发布验证。dev.18 和 dev.28 的 IP Catalog、采集与资源记录对应旧接口。当前的缩放职责见[兼容性说明](docs/compatibility.md)。

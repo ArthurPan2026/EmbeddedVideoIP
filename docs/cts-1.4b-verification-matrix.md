@@ -1,7 +1,7 @@
 # HDMI 1.4b CTS 验证矩阵
 
 本报告读取项目回归保存的 `bench.json` 和 `run.log`，校验日志 SHA-256，按合同列出测试与仿真产物。
-回归产物目录：`/home/pzy/Projects/EmbeddedVideoIP/build/fpga-flow/tests/rtl`。报告不证明产物与其他工作树一致。
+回归产物目录：`build/fpga-flow/tests/rtl`。报告不证明产物与其他工作树一致。
 运行器默认尝试复用结果，并会重新计算输入指纹。
 
 | CTS | 项目范围 | 仿真用例及结果 |
