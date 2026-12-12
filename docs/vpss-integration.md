@@ -1,35 +1,16 @@
-# Consumer Integration Contract: VPSS Scaler Only
+# VPSS Scaler Only 集成
 
-EmbeddedVideoIP 1.1.0 does not contain a scaler. A consumer that needs scaling may place AMD Video Processing Subsystem (PG231) in Scaler Only mode before EVIP. The source format adapter, VPSS, DDC/HPD adapter and application policy remain in the consumer project.
+需要缩放时，在接入工程中将 AMD Video Processing Subsystem 置于 S_AXIS_VIDEO 上游。Scaler Only 无需外部帧存储。IP 包不包含 VPSS 工程。直连时配置每拍一个 24 位像素，按[组合接口](composite-ip-api.md)传递背压及帧行标记。
 
-AMD documents Scaler Only as an AXI4-Stream mode that does not require external frame memory. For a resolution change, PG231 requires both the external reset and the internal GPIO-controlled reset to be asserted. See [PG231 Scaling](https://docs.amd.com/r/en-US/pg231-v-proc-ss/Scaling), [PG231 GPIO](https://docs.amd.com/r/en-US/pg231-v-proc-ss/GPIO), [PG231 AXI4-Stream Video](https://docs.amd.com/r/en-US/pg231-v-proc-ss/AXI4-Stream-Video) and [PG231 Performance](https://docs.amd.com/r/en-US/pg231-v-proc-ss/Performance).
+## 切换尺寸
 
-## Stream contract
+1. 确认目标 VIC，暂停视频源，避免旧尺寸数据进入新时序。
+2. 按 PG231 同时处理 VPSS 外部复位和内部 GPIO 复位。配置输入输出尺寸、格式和每拍像素数，按驱动要求释放复位并确认就绪。
+3. 配置上游并从完整帧边界恢复。VPSS 输出宽高必须等于选定 VIC 的有效区域。使用 VideoOut_ConfigureMode 提交相同尺寸。
+4. 轮询状态直至切换结束，检查帧错误。默认使用 8 位 RGB，选择 YCbCr 时上下游必须一致。
 
-Configure the consumer pipeline to emit one 24-bit pixel per beat:
+## 吞吐量
 
-- TDATA[23:16]=R, TDATA[15:8]=B, TDATA[7:0]=G, following the AMD AXI4-Stream Video component mapping.
-- TUSER[0] marks the first pixel of a frame.
-- TLAST marks the last pixel of each line.
-- TREADY backpressure must propagate to the source, and all stream fields must remain stable while TVALID=1 and TREADY=0.
-- Select 8-bit RGB output unless the application deliberately selects runtime YCbCr and configures matching VPSS output.
-- Set pixels-per-clock to one for direct connection to the EVIP interface.
+按输入与输出中较大的像素吞吐量选择时钟，预留至少 10% 余量。核对目标器件、资源与时序。IP 自身综合报告不包含上游 VPSS。
 
-EVIP input width and height must equal the selected output VIC. For pass-through, configure the source directly to this size. For scaling, configure VPSS output to this size and configure EVIP with the same dimensions.
-
-## Resolution-change sequence
-
-1. Stop or quiesce the source.
-2. Assert VPSS external reset and its internal GPIO scaler reset as required by PG231.
-3. Program VPSS input/output dimensions and format.
-4. Deassert the resets according to the VPSS control sequence and wait until its output interface is ready.
-5. Configure the source to the new input size, start a correctly framed stream, then call VideoOut_ConfigureMode with the matching expected EVIP input dimensions and selected EDID mode.
-6. Resume the source and poll EVIP status for mode transition completion and frame-size errors.
-
-Do not change EVIP timing while the consumer still sends the previous dimensions. The core checks accepted pixels and reports line/frame size faults; it does not resize or repair malformed frames.
-
-## Throughput and device support
-
-Select VPSS pixels-per-clock and clock frequency from the maximum of the configured input/output pixel throughput. PG231 recommends at least ten percent throughput margin and requires calculation against the greater resolution for upscaling or downscaling. Confirm that the chosen PG231 configuration is available for the target device and that it meets the consumer's timing/resource limits. EVIP synthesis reports do not include VPSS resources.
-
-EmbeddedVideoIP 1.1.0 provides the stream/interface contract only; it does not ship a VPSS Block Design example.
+[PG231 Scaling](https://docs.amd.com/r/en-US/pg231-v-proc-ss/Scaling), [PG231 GPIO](https://docs.amd.com/r/en-US/pg231-v-proc-ss/GPIO), [PG231 AXI4-Stream Video](https://docs.amd.com/r/en-US/pg231-v-proc-ss/AXI4-Stream-Video) 及 [PG231 Performance](https://docs.amd.com/r/en-US/pg231-v-proc-ss/Performance).

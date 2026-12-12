@@ -1,37 +1,17 @@
-# EmbeddedVideoIP 1.1.0 Architecture
+# 视频输出架构
 
-## Responsibility boundary
+![视频通路](figures/video-overview.svg)
 
-EmbeddedVideoIP is a display output core. It accepts one normalized AMD AXI4-Stream Video input, validates SOF/EOL dimensions and backpressure behavior, converts the stream to the selected display timing, and transmits DVI/HDMI over 7-series TMDS.
+## 视频输入与时序
 
-The consumer owns the image source and source conversion. If the source size differs from the display mode, the consumer may place AMD Video Processing Subsystem in Scaler Only mode before EVIP and configure/reset that subsystem. The consumer also owns physical DDC/HPD access and coordinates source/scaler changes with the EVIP mode commit.
+接入工程从帧缓冲或其他源取得视频，完成格式转换与缩放。IP 在 TVALID 和 TREADY 同时有效时接收像素，按 SOF 和 EOL 检查每帧的宽高。帧首锁存输入尺寸，下一次模式提交不会改变上一帧的检查基准。错误标志用于诊断，不裁剪或修复输入。
 
-Consumer video source → consumer format adapter → optional AMD VPSS Scaler Only → EmbeddedVideoIP 1.1 → TMDS display
+## 模式和链路
 
-Consumer DDC/HPD adapter → consumer PS application → EDID selection, build capabilities, source/scaler setup and EVIP mode commit
+XGUI 决定可用 VIC、音频和 DVI 能力，PS 根据显示设备 EDID 选择交集。源尺寸准备完成后，PS 原子提交模式和链路。相同 VIC 的链路或色彩更新无需重启时钟。断开与无共同模式分别处理，见[兼容性](compatibility.md)。
 
-Optional stereo PCM source → EmbeddedVideoIP audio packet path
+## 音频和 TMDS
 
-## Video path
+HDMI 路径对 PCM 样本进行跨时钟域缓冲并调度音频、ACR 与 InfoFrame。DVI 路径仅发视频和控制符号。采样率由编译配置确定。发送端使用 7 系列串行化资源。
 
-The packaged input is a single 24-bit AXI4-Stream Video interface. TUSER[0] marks SOF, TLAST marks EOL, and a pixel transfers only on TVALID && TREADY. The core passes the RBG-packed pixel lanes through without source conversion or scaler geometry. Its size monitor counts accepted pixels per line and lines per frame; sticky flags report malformed stream dimensions.
-
-The downstream AXI4S-to-video bridge consumes the stream and the selected video timing. The mode controller coordinates output clock changes at a frame boundary and keeps TMDS in DVI-safe state during reset and transition. The compiled mode set always contains VIC 1 and may include VIC 4, VIC 34 and VIC 16.
-
-## Mode selection and color/link policy
-
-XGUI derives maximum input dimensions from the enabled output mode mask. The PS API receives a valid EDID selection, the build capabilities and the consumer's expected AXI Video size. It rejects a mode that is not compiled or an input size that differs from the selected VIC.
-
-The application configures its source or VPSS output first, then writes INPUT_SIZE and commits mode/link/color settings in one AXI-Lite CONTROL transaction. A valid DVI sink is a normal result. Invalid or unreadable EDID is retried by the portable connection policy; after three failed attempts it reports VIC 1 DVI fallback. HPD low disables stream input and waits for a sink.
-
-In an HDMI-capable build, PS selects RGB or YCbCr 4:4:4 at runtime. DVI-safe framing forces RGB. DVI-only is a compile-time capability that fixes RGB/DVI and removes active HDMI packet/audio generation.
-
-## Audio and TMDS path
-
-Optional stereo 24-bit PCM crosses from audio_pcm_clk through the asynchronous FIFO and HDMI packet scheduler. The TMDS transmitter creates AVI InfoFrame, ACR and audio sample packets when the selected link is HDMI and the audio path was compiled. DVI framing emits video without HDMI data islands. Audio sample-rate support remains a compile-time option.
-
-The TMDS transmitter uses the four timing profiles and the 7-series serializer path. Clock, reset and packet scheduling details remain documented in the [clock domains](figures/clock-domains.svg) and [packet pipeline](figures/packet-pipeline.svg) diagrams.
-
-## Package identity
-
-Product version is 1.1.0; Vivado VLNV is panfpga.org:video:embedded_video_ip:2.0. Source selection, pixel format conversion and scaler implementation from 1.0.x are not part of the new package. The prior self-contained 1.0.4 XPR remains a historical example.
+[时钟域](figures/clock-domains.svg) · [数据包流水线](figures/packet-pipeline.svg) · [暂存边界](figures/packet-staging-boundary.svg)

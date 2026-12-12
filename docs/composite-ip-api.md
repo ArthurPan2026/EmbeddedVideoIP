@@ -1,71 +1,36 @@
-# EmbeddedVideoIP 1.1.0 Composite IP Interface
+# 组合 IP 接口
 
-## Scope
+## 端口与像素
 
-Instantiate VLNV panfpga.org:video:embedded_video_ip:2.0. Product package version is 1.1.0. The core accepts one normalized video stream and drives the selected display timing and TMDS output. Source conversion, frame-buffer/VDMA setup, VPSS scaling and DDC/HPD electrical access belong to the consumer project.
-
-This is an intentional breaking change from 1.0.4. The old multi-source, pixel-format and scaler geometry registers are gone. Vivado does not upgrade a 1.0.4 XCI to this interface.
-
-## Interfaces
-
-| Interface or pins | Direction | Contract |
-|---|---|---|
-| S_AXIS_VIDEO | Input | AMD AXI4-Stream Video; one 24-bit pixel per accepted transfer |
-| S_AXI | Input/control | AXI-Lite mode, input-size, status and audio registers |
-| S_AXIS_AUDIO_PCM | Input | Stereo 24-bit PCM samples when HDMI audio is compiled |
-| aclk / aresetn | Input | AXI Video/control clock and active-low reset |
-| audio_pcm_clk | Input | PCM input clock |
-| hdmi_ref_clk | Input | Clock source for the four display timing profiles |
-| TMDS | Output | Three differential data lanes and one differential clock pair |
-
-For S_AXIS_VIDEO, TUSER[0] marks Start of Frame, TLAST marks End of Line, and TREADY applies standard AXI backpressure. There are no video hsync, vsync or blanking fields in the stream. Pixel components follow AMD UG934 RBG packing:
-
-| TDATA bits | Component |
+| 接口 | 方向与用途 |
 |---|---|
-| 23:16 | R |
-| 15:8 | B |
-| 7:0 | G |
+| S_AXIS_VIDEO | 输入，每次有效传输一个 24 位像素 |
+| S_AXI | AXI-Lite 控制、输入尺寸、状态及音频寄存器 |
+| S_AXIS_AUDIO_PCM | 编入音频能力时接收双声道 24 位 PCM |
+| aclk / aresetn | 视频与控制时钟、低有效复位 |
+| audio_pcm_clk | PCM 输入时钟 |
+| hdmi_ref_clk | 输出时序参考时钟 |
+| TMDS | 三对差分数据和一对差分时钟输出 |
 
-The EVIP forwards the stream and checks accepted line/frame dimensions. It does not convert memory formats, select among sources, crop, scale or change aspect ratio.
+遵循 AMD UG934 的 RBG 分量顺序，TDATA[23:16]、[15:8]、[7:0] 分别为 R、B、G。TUSER[0] 标记帧首，TLAST 标记行尾。TVALID 为 1 且 TREADY 为 0 时保持数据与标志稳定。视频流不携带独立的行场同步及消隐字段。
 
-## Output mode capabilities
+## 输出能力
 
-XGUI always includes 640x480p60/VIC 1. The user can compile any subset of the other modes:
-
-| Mode ID | VIC | Active size | Refresh |
+| Mode ID | VIC | 有效区域 | 刷新率 |
 |---:|---:|---:|---:|
-| 0 | 1 | 640x480 | 60 Hz, required |
-| 1 | 4 | 1280x720 | 60 Hz, optional |
-| 2 | 34 | 1920x1080 | 30 Hz, optional |
-| 3 | 16 | 1920x1080 | 60 Hz, optional |
+| 0 | 1 | 640x480 | 60 Hz, 必选 |
+| 1 | 4 | 1280x720 | 60 Hz, 可选 |
+| 2 | 34 | 1920x1080 | 30 Hz, 可选 |
+| 3 | 16 | 1920x1080 | 60 Hz, 可选 |
 
-The XGUI displays maximum input width and height derived from the enabled modes. Runtime selection is the intersection of this compile-time set and the valid EDID capabilities. The source or VPSS output dimensions must exactly match the selected output mode.
+最大宽高由所选模式推导。DVI-only 默认关闭。勾选后禁用 HDMI 音频、采样率和 YCbCr 相关控件，保留音频选项的原值。综合删除 HDMI 音频及数据包逻辑。支持 HDMI 时可以运行时选择 RGB 或 YCbCr 4:4:4。
 
-If a consumer needs scaling, place an AMD Video Processing Subsystem in Scaler Only mode before S_AXIS_VIDEO. The consumer configures the scaler and resets it as required by PG231 whenever its input/output geometry changes. Keep scaler mode, video format and dimensions coordinated with the selected EVIP output mode. EVIP does not package VPSS or a source adapter.
+## PS 配置顺序
 
-## HDMI and DVI
+1. 消费端平台适配器读取 HPD 与 EDID。
+2. 调用 VideoOut_GetBuildCapabilities 读取实例化的 XGUI 模式掩码、DVI-only 和音频能力，再调用 VideoOut_SelectEdidMode 选择 EDID 与已编译模式的交集。
+3. 先把源或 VPSS 配置成选定 VIC 的尺寸和 24-bit RBG AXI Video 输出。
+4. 调用 VideoOut_ConfigureMode，传入 selection、build capabilities 和实际输入宽高。
+5. 轮询 VideoOut_GetStatus，确认配置就绪且模式切换不再 busy。
 
-The DVI-only XGUI option defaults off.
-
-| Build selection | Runtime behavior |
-|---|---|
-| DVI-only | RGB and DVI-compatible framing only. Selecting it disables the Include HDMI Audio checkbox and the sample-rate and YCbCr-only controls while preserving the stored audio selection. Clearing DVI-only re-enables the controls. HDMI audio and HDMI packet generation are removed from the synthesized path. The same compiled output modes remain available. |
-| HDMI-capable | PS selects DVI or HDMI after reading EDID. RGB and YCbCr 4:4:4 can be selected at runtime. HDMI audio is present only when its compile-time option is enabled. |
-
-The transmitter starts in DVI-safe RGB framing. A valid EDID without an HDMI VSDB is a normal DVI sink. A valid EDID with no common output mode returns NO_COMMON_MODE and does not select an arbitrary timing. HPD low means disconnected: the PS library disables the incoming stream and waits without switching to a 480p fallback.
-
-When HPD is high but DDC/EDID read or validation repeatedly fails, VideoOut_UpdateConnection reports DVI_FALLBACK after three attempts and returns VIC 1/DVI. The application first configures its source or VPSS to 640x480, then commits the fallback with VideoOut_ConfigureMode. If an HDMI session is already active, the API moves the link to DVI-safe RGB and mute on that observable fault. A display that is black while HPD, DDC and EDID remain valid cannot be detected by EVIP.
-
-## PS library flow
-
-The portable C library reads the instantiated XGUI output-mode mask, DVI-only flag and HDMI-audio/sample-rate capability from STATUS. VideoOut_GetBuildCapabilities returns this build contract. The mode API accepts a VideoEdidSelection and expected input width/height; it validates the selected VIC and exact dimensions before programming. The output VIC, DVI/HDMI framing and runtime color mode commit together through CONTROL.MODE_COMMIT.
-
-Recommended order:
-
-1. Read HPD and EDID using the platform's DDC adapter.
-2. Call VideoOut_GetBuildCapabilities, then call VideoOut_SelectEdidMode with those capabilities.
-3. Configure the source adapter or VPSS to emit the selected mode size and the RBG 24-bit stream contract.
-4. Call VideoOut_ConfigureMode to atomically commit VIC and link/color/audio policy.
-5. Poll VideoOut_GetStatus until the transition is idle; inspect frame error flags if the sink does not display expected content.
-
-See the [register map](register-map.md), [migration guide](compatibility.md) and [package quickstart](ip-package-quickstart.md).
+配置被拒绝时检查输入宽高和能力掩码，详见[寄存器](register-map.md)与[迁移说明](compatibility.md)。

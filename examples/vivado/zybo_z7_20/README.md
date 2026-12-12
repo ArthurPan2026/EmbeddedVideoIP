@@ -1,21 +1,13 @@
-# Zybo Z7-20 Vivado GUI example
+# Zybo Z7-20 Vivado 示例
 
-This folder contains the source-controlled generator for a directly openable Vivado project using EmbeddedVideoIP 1.1.0 and VLNV panfpga.org:video:embedded_video_ip:2.0. The committed GUI_1_0_4 XPR remains a historical 1.0.4 example.
+目录内的 GUI_1_1_0 工程用于查看历史 1.1.0 接口。当前实例请使用与仓库 VERSION 一致的 IP 包重新生成。旧版 XCI 不能直接升级到 VLNV 2.0。
 
-## Open the committed 1.1.0 project
+在仓库根目录准备包含 component.xml 的 IP 仓库后运行以下命令。
 
-Open `EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0.xpr` directly in Vivado. This self-contained example uses the packaged 1.1.0 IP repository, enables all four output modes and HDMI audio, and exposes the AXI video/audio, AXI-Lite, clock/reset and TMDS interfaces.
+```sh
+vivado -mode gui -source examples/vivado/zybo_z7_20/create_gui_project.tcl -tclargs build/fpga-flow/packages/ip_repo
+```
 
-## Generate an 1.1.0 XPR
+脚本读取 VERSION，拒绝包版本不符或输出目录已存在的情况。默认输出位于 `build/fpga-flow/gui-examples/zybo_z7_20_v<版本>`。生成的 Block Design 启用四种输出模式，展示视频、控制、可选 PCM、时钟和 TMDS 端口。
 
-First build the 1.1.0 IP package, then run the generator from the EmbeddedVideoIP repository:
-
-    vivado -mode gui -source examples/vivado/zybo_z7_20/create_gui_project.tcl -tclargs build/fpga-flow/packages/ip_repo
-
-The script writes a fresh project beneath build/fpga-flow/gui-examples/zybo_z7_20_v1.1.0. It copies the package into the project, creates a Block Design with all four modes enabled, and refuses to overwrite an existing output directory.
-
-The generated project demonstrates the single S_AXIS_VIDEO input, S_AXI, optional stereo PCM and TMDS interfaces. It does not include a Zynq Processing System, DDR/VDMA source, VPSS, DDC/EDID adapter, board constraints or a bitstream.
-
-## Legacy example
-
-The committed EmbeddedVideoIP_Zybo_Z7_20_GUI_1_0_4 project is preserved to inspect the 1.0.4 interface and its matching package. It cannot be upgraded into 1.1.0; create a new 2.0 IP instance and reconnect the consumer stream.
+该示例不包含 Zynq PS、DDR/VDMA 视频源、VPSS、DDC/EDID 适配、板级约束和 bitstream。参阅[构建与使用](../../../docs/build-and-use.md)。

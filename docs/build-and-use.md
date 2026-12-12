@@ -1,40 +1,23 @@
-# Build and Use EmbeddedVideoIP
+# 构建和使用
 
-## Requirements
+## 集成发布包
 
-- Vivado 2025.2.1 for package, Catalog, example project, synthesis and implementation checks.
-- Python 3.15 through the configured uv environment for host tests and release tools.
-- The target FPGA board and its clock/pin constraints for board-level validation.
+优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.md)配置 Vivado 与软件。1.0.4 的旧 XCI 需要重新实例化。
 
-AMD licensed tools are not downloaded by the project. The tool host must already provide Vivado.
+## 从源码构建
 
-## Repository workflow
+安装 Vivado 2025.2.1、目标器件支持、Python 3.15 与 FPGAFlow。在仓库根目录逐步核对清单、IP Catalog、仿真及综合结果。
 
-The FPGAFlow manifest declares the active package, host tests, RTL benches and release gates. Run the plan to see selected stages and source fingerprints. Use fast mode for focused edits; use release mode for complete acceptance.
+```sh
+fpga-flow --project fpga-project.toml plan
+fpga-flow --project fpga-project.toml package --validate
+fpga-flow --project fpga-project.toml sim
+fpga-flow --project fpga-project.toml synth --part xc7z020clg400-1 --profile generic
+fpga-flow --project fpga-project.toml release
+```
 
-Typical commands:
+最后一条命令用于本地发布验证和产物生成。重新打包后必须重新计算哈希，即使只修改了压缩包中的文档。不要用新包覆盖同名正式附件。
 
-    fpga-flow --project fpga-project.toml plan
-    fpga-flow --project fpga-project.toml package --validate
-    fpga-flow --project fpga-project.toml sim
-    fpga-flow --project fpga-project.toml synth --part xc7z020clg400-1 --profile generic
-    fpga-flow --project fpga-project.toml release
+## 接入检查
 
-The generic synthesis profile includes all four EVIP output modes. Additional synthesis profiles cover DVI-only, HDMI audio and YCbCr configurations. Synthesis results describe EVIP only; VPSS resource and timing reports must come from the consumer project.
-
-Build output is written under build/fpga-flow. Package generation builds VLNV 2.0 from the canonical source and checks registered files. The release stage creates the hardware IP ZIP, the Zynq-7000 PS C library ZIP and SHA256SUMS.
-
-## Consumer integration
-
-The consumer converts its source to the AMD AXI4-Stream Video contract: 24-bit RBG, one pixel per beat, SOF in TUSER[0], EOL in TLAST and standard TREADY backpressure. When scaling is needed, the consumer configures AMD VPSS Scaler Only upstream and ensures its output dimensions equal the selected EVIP VIC.
-
-The consumer platform adapter handles HPD/DDC/EDID. Application order:
-
-1. Read the sink EDID and select a compiled mode.
-2. Configure source or VPSS output format and size.
-3. Commit output mode, DVI/HDMI link, runtime RGB/YCbCr choice and optional audio using VideoOut_ConfigureMode.
-4. Poll status and inspect frame-size errors.
-
-For invalid EDID/DDC after three retries with HPD high, VideoOut_UpdateConnection returns a VIC 1 DVI-safe fallback request. Configure the source/VPSS to 640x480 before committing it. HPD low instead disables input and waits.
-
-See [the composite API](composite-ip-api.md), [register map](register-map.md), [migration guide](compatibility.md) and [VPSS consumer contract](vpss-integration.md).
+确认 Block Design 中只有一个目标版本的 Catalog 实例。通过 examples/vivado/zybo_z7_20/create_gui_project.tcl 生成当前示例。联调时先核对能力掩码和 EDID，再检查帧尺寸、时钟、链路及 FIFO。参考[组合接口](composite-ip-api.md)与[验证方法](validation.md)。
