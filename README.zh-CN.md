@@ -4,18 +4,26 @@
 
 AMD 7 系列的 **AXI4-Stream Video → HDMI / DVI 发送 IP**。单路输入，1 pixel/clock，RGB888，最高 1920 × 1080p60。内置视频时序、色彩转换、HDMI 音频封包和 TMDS 串行器。通过 AXI4-Lite 控制，附 Zynq-7000 C 驱动。
 
-| 选型条件 | v1.1.2 |
+| 选型条件 | v2.0.0 |
 |---|---|
 | 器件与工具 | Vivado 2025.2.1，Zybo Z7-20（XC7Z020-1）有实板记录。需要 50 MHz 参考时钟和 4 对 TMDS 差分输出 |
 | 接入位置 | 接在视频源或缩放器之后。上游负责从帧缓冲读数和缩放。HPD 和 DDC 由平台提供 |
 | 格式边界 | 4 档逐行时序，8 bpc，HDMI RGB / YCbCr 4:4:4 或 DVI RGB。音频限双声道 24 位 LPCM，不支持 4K 和 Deep Color |
 | 实板限制 | 480p60、720p60、1080p30 和 1080p60 均已出图。**1080p60 有 8 条 OSERDESE2 最小周期违例**，该档仅作实验使用 |
 
-[下载 v1.1.2](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) · [快速接入](#快速接入) · [验证结果](#验证结果) · [接口与文档](#接口与文档)
+[下载 v2.0.0](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0) · [快速接入](#快速接入) · [验证结果](#验证结果) · [接口与文档](#接口与文档)
 
 ![从上游视频源到 EmbeddedVideoIP 和显示器的信号通路](docs/figures/video-overview.zh-CN.svg)
 
 [架构与 Draw.io 图源](docs/architecture.zh-CN.md)
+
+**源码与正式包**　[v2.0.0](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0) 使用 `ArthurPanFPGA:video:embedded_video_ip:2.0`。v1.1.2 及更早版本使用旧厂商标识，迁移时请重新实例化并检查连线。可直接使用 Vivado，也可选用 [FPGAFlow](https://github.com/ArthurPan2026/FPGAFlow) 的官方目录。
+
+```sh
+fpga-flow ip add EmbeddedVideoIP@2.0.0
+fpga-flow ip validate
+fpga-flow ip generate
+```
 
 ## 功能与可配置项
 
@@ -65,11 +73,11 @@ v1.1.2 发布包，Vivado 2025.2.1，`xc7z020clg400-1`。四档全开，HDMI 和
 
 | 下载 | 用途 |
 |---|---|
-| [Vivado 硬件 IP](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/EmbeddedVideoIP-1.1.2-vivado-2025.2.1.zip) | 在 Vivado 2025.2.1 中添加 `embedded-video-ip/ip_repo` |
-| [Zynq-7000 PS 库](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/EmbeddedVideoIP-PS-Zynq7000-1.1.2.zip) | 在 Vitis 中加入 `Video/Lib` 的源码和头文件 |
-| [SHA256SUMS](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/SHA256SUMS) | 在同一目录执行 `sha256sum -c SHA256SUMS` |
+| [Vivado 硬件 IP](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/EmbeddedVideoIP-2.0.0-vivado-2025.2.1.zip) | 在 Vivado 2025.2.1 中添加 `embedded-video-ip/ip_repo` |
+| [Zynq-7000 PS 库](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/EmbeddedVideoIP-PS-Zynq7000-2.0.0.zip) | 在 Vitis 中加入 `Video/Lib` 的源码和头文件 |
+| [SHA256SUMS](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/SHA256SUMS) | 在同一目录执行 `sha256sum -c SHA256SUMS` |
 
-在 Vivado 的 IP Repository 中添加上述目录。在 Block Design 中搜索 EmbeddedVideoIP，核对 `panfpga.org:video:embedded_video_ip:2.0` 和 `coreRevision 5`。从 1.0.4 升级需[重新实例化](docs/compatibility.zh-CN.md)。
+在 Vivado 的 IP Repository 中添加上述目录。在 Block Design 中搜索 EmbeddedVideoIP，核对 `ArthurPanFPGA:video:embedded_video_ip:2.0` 和 `coreRevision 5`。从 1.0.4 升级需[重新实例化](docs/compatibility.zh-CN.md)。
 
 ### 2. 连接硬件
 
@@ -101,7 +109,7 @@ vivado -mode gui -source examples/vivado/zybo_z7_20/create_gui_project.tcl \
 
 ### 四档实板数据
 
-Zybo Z7-20，GBA-Zynq7020 v1.1.0 集成验证。按[公开原始汇总](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/evidence/verification-summary.json)筛选全部 10 秒窗口，共 35 个，累计 350 秒。各窗口分开采样。帧率取 IP 接受的帧首标志（SOF）计数。
+Zybo Z7-20 外部集成测试，筛选全部 10 秒窗口，共 35 个，累计 350 秒。各窗口分开采样。帧率取 IP 接受的帧首标志（SOF）计数。
 
 | 模式 | 窗口通过数 | 输入帧率范围（fps） | 均值（fps） | 系统故障 / DMA 错误 |
 |---|---:|---:|---:|---:|
@@ -110,14 +118,14 @@ Zybo Z7-20，GBA-Zynq7020 v1.1.0 集成验证。按[公开原始汇总](https://
 | 1080p30 | 4 / 4 | 30.00～30.00 | 30.000 | 0 / 0 |
 | 1080p60 | 23 / 23 | 59.90～60.00 | 59.996 | 0 / 0 |
 
-1080p60 还包括 6 款游戏各 3 个窗口和 1 个冒烟测试窗口。输入 SOF 反映视频流进入 IP 的速率。显示器的实际刷新率需在输出端另测。
+输入 SOF 反映视频流进入 IP 的速率。显示器的实际刷新率需在输出端另测。
 
 ### 驱动、RTL 和协议
 
 | 测试 | 已确认的结果 | 证据 |
 |---|---|---|
 | PS 驱动及工具 | C 主机测试、50 项 Python 测试通过 | [GitHub CI](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) |
-| RTL 仿真 | 6 个 Icarus 测试台通过。另用 XSim 复现并验证了 480p 切至 720p 时的帧高误报修复 | [测试记录](docs/validation.zh-CN.md) |
+| RTL 仿真 | 6 个 XSim 测试台通过。另用 XSim 复现并验证了 480p 切至 720p 时的帧高误报修复 | [测试记录](docs/validation.zh-CN.md) |
 | 形式化验证 | v1.1.2 定向检查通过，覆盖 AXI 控制、模式切换和视频时序 | [验证范围与深度](docs/validation.zh-CN.md) |
 | Vivado 参数 | 640 种 XGUI 参数组合、12 条性质通过 Z3 检查，覆盖 8 种模式掩码 | [配置验证](docs/validation.zh-CN.md) |
 | HDMI 数字协议 | 2026-12-05 的 9 个音频长窗中，最大峰值为 CTS 7-30 限值的 65.56%。TMDS、数据岛、InfoFrame 和 ACR 的覆盖范围见矩阵 | [测量数据](docs/hdmi-1.4b-conformance.zh-CN.md) · [CTS 逐项矩阵](docs/cts-1.4b-verification-matrix.zh-CN.md) |

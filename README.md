@@ -4,18 +4,26 @@
 
 **AXI4-Stream Video to HDMI or DVI for AMD 7 series.** A single RGB888 input supplies one pixel per clock. The IP generates video timing, color conversion, HDMI packets and serialized TMDS up to 1920 × 1080p60. Control it over AXI4-Lite with the Zynq-7000 C library.
 
-| Selection criterion | v1.1.2 |
+| Selection criterion | v2.0.0 |
 |---|---|
 | Platform | Vivado 2025.2.1, board results on Zybo Z7-20 (XC7Z020-1). Requires a 50 MHz reference and four TMDS differential pairs |
 | Placement | After the video source or scaler. Supply frame reads, scaling, HPD and DDC externally |
 | Limits | Four progressive modes, 8 bpc, HDMI RGB or YCbCr 4:4:4, DVI RGB and stereo 24-bit LPCM. No 4K or Deep Color |
 | Board status | All four modes displayed video. **1080p60 is experimental** with eight OSERDESE2 minimum-period violations |
 
-[Download v1.1.2](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation)
+[Download v2.0.0](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation)
 
 ![Single input, control, audio and TMDS output](docs/figures/video-overview.svg)
 
 [Architecture and Draw.io sources](docs/architecture.md)
+
+**Source and releases**　[v2.0.0](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0) uses `ArthurPanFPGA:video:embedded_video_ip:2.0`. Versions through 1.1.2 use the previous vendor. Recreate instances and review wiring when migrating. Use Vivado directly or the optional [FPGAFlow](https://github.com/ArthurPan2026/FPGAFlow) catalog.
+
+```sh
+fpga-flow ip add EmbeddedVideoIP@2.0.0
+fpga-flow ip validate
+fpga-flow ip generate
+```
 
 ## Features
 
@@ -55,7 +63,7 @@ Eight OSERDESE2 are also used. Only one MMCM remains. Post-synthesis WNS +0.353 
 
 Start with RGB color bars at 640 × 480 in DVI mode. Verify wiring, timing and color order before enabling EDID selection and audio.
 
-1. Download the [Vivado IP](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/EmbeddedVideoIP-1.1.2-vivado-2025.2.1.zip), [PS library](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/EmbeddedVideoIP-PS-Zynq7000-1.1.2.zip) and [SHA256SUMS](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v1.1.2/SHA256SUMS). Run `sha256sum -c SHA256SUMS`. Add `embedded-video-ip/ip_repo` in Vivado and `Video/Lib` in Vitis. Check `panfpga.org:video:embedded_video_ip:2.0` and coreRevision 5. [Reinstantiate older XCI files](docs/compatibility.md).
+1. Download the [Vivado IP](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/EmbeddedVideoIP-2.0.0-vivado-2025.2.1.zip), [PS library](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/EmbeddedVideoIP-PS-Zynq7000-2.0.0.zip) and [SHA256SUMS](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/download/v2.0.0/SHA256SUMS). Run `sha256sum -c SHA256SUMS`. Add `embedded-video-ip/ip_repo` in Vivado and `Video/Lib` in Vitis. Check `ArthurPanFPGA:video:embedded_video_ip:2.0` and coreRevision 5. [Reinstantiate older XCI files](docs/compatibility.md).
 2. On `S_AXIS_VIDEO` map `TDATA[23:16]=R`, `[15:8]=B`, `[7:0]=G`. Mark the first pixel with TUSER[0] and each last pixel of a line with TLAST. Advance only on `TVALID && TREADY`. Connect S_AXI to the PS and assign an address. Share aclk and active-low aresetn.
 3. Supply 50 MHz on hdmi_ref_clk. Constrain three data pairs and one clock pair. Connect HPD and DDC to platform GPIO and I²C. Disable optional audio initially or connect audio_pcm_clk and two 24-bit channels on S_AXIS_AUDIO_PCM at the configured rate (default 48 kHz).
 
@@ -72,7 +80,7 @@ For hot-plug, use `VideoOut_UpdateConnection`, resize upstream, then call `Video
 
 ## Verification
 
-Zybo Z7-20, GBA-Zynq7020 v1.1.0. The [public data](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/evidence/verification-summary.json) cover 35 separate ten-second windows (350 s). SOF measures accepted input, independent of physical display refresh.
+On Zybo Z7-20, an external integration recorded 35 separate ten-second windows (350 s). SOF measures accepted input, independent of physical display refresh.
 
 | Mode | Passed | Input fps | Mean fps | System faults / DMA errors |
 |---|---:|---:|---:|---:|
@@ -81,7 +89,7 @@ Zybo Z7-20, GBA-Zynq7020 v1.1.0. The [public data](https://github.com/ArthurPan2
 | 1080p30 | 4 / 4 | 30.00 to 30.00 | 30.000 | 0 / 0 |
 | 1080p60 | 23 / 23 | 59.90 to 60.00 | 59.996 | 0 / 0 |
 
-1080p60 includes three windows per game for six games and a smoke window. [CI](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) passed C host tests and 50 Python tests. Six Icarus benches passed. XSim verified the 480p to 720p frame-height fix. Targeted formal checks covered AXI control, transitions and timing. Z3 checked 12 properties over 640 XGUI combinations and eight masks.
+[CI](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) passed C host tests and 50 Python tests. Six selected XSim benches passed. XSim verified the 480p to 720p frame-height fix. Targeted formal checks covered AXI control, transitions and timing. Z3 checked 12 properties over 640 XGUI combinations and eight masks.
 
 On 2026-12-05, the largest of nine long-window audio peaks reached 65.56% of the CTS 7-30 limit. See [protocol measurements](docs/hdmi-1.4b-conformance.md) and the [CTS matrix](docs/cts-1.4b-verification-matrix.md). Electrical compliance and ATC certification require independent evidence.
 

@@ -2,9 +2,9 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 2.0.0
 
-Paired English and Chinese integration, interface and validation guides and corrected the IP boundary in the diagrams. The 1.1.2 assets remain unchanged.
+The Vivado identifier is now `ArthurPanFPGA:video:embedded_video_ip:2.0`. The TMDS interface definitions also use the new vendor. Replace old instances and check interface bindings. The input remains a single 24-bit RBG stream with scaling upstream. Added an integration manifest and Vivado XSim checks. 1080p60 remains experimental on XC7Z020-1.
 
 ## 1.1.2
 

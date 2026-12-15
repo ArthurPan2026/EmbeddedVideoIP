@@ -20,7 +20,7 @@ set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
 create_bd_design embedded_video_ip_synth
-create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 set config {}
 foreach generic $generic_values {

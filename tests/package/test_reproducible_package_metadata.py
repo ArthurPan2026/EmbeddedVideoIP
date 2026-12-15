@@ -19,7 +19,7 @@ class ReproduciblePackageMetadataTests(unittest.TestCase):
             source = project / "ip/video_pipeline_1_0/hdl/core.sv"
             source.parent.mkdir(parents=True)
             source.write_text("module core; endmodule\n", encoding="utf-8")
-            package1 = project / "build/fpga-flow/runs/run-a/work/packages/ip_repo/panfpga/embedded_video_ip"
+            package1 = project / "build/fpga-flow/runs/run-a/work/packages/ip_repo/ArthurPanFPGA/embedded_video_ip"
             (package1 / "src").mkdir(parents=True)
             (package1 / "src/core.sv").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
             (package1 / "component.xml").write_text(
@@ -28,7 +28,7 @@ class ReproduciblePackageMetadataTests(unittest.TestCase):
                 '<xilinx:coreCreationDateTime>2026-12-01T10:00:00Z</xilinx:coreCreationDateTime>'
                 '</spirit:component>\n', encoding="utf-8"
             )
-            package2 = project / "build/fpga-flow/runs/run-b/work/packages/ip_repo/panfpga/embedded_video_ip"
+            package2 = project / "build/fpga-flow/runs/run-b/work/packages/ip_repo/ArthurPanFPGA/embedded_video_ip"
             package2.parent.mkdir(parents=True)
             shutil.copytree(package1, package2)
             component2 = package2 / "component.xml"
@@ -43,7 +43,7 @@ class ReproduciblePackageMetadataTests(unittest.TestCase):
             metadata1 = json.loads((package1 / "PACKAGE_METADATA.json").read_text(encoding="utf-8"))
             metadata2 = json.loads((package2 / "PACKAGE_METADATA.json").read_text(encoding="utf-8"))
             self.assertEqual(metadata1, metadata2)
-            self.assertEqual(metadata1["package"]["root"], "ip_repo/panfpga/embedded_video_ip")
+            self.assertEqual(metadata1["package"]["root"], "ip_repo/ArthurPanFPGA/embedded_video_ip")
             self.assertEqual((package1 / "component.xml").read_bytes(), (package2 / "component.xml").read_bytes())
             self.assertIn(b"1980-01-01T00:00:00Z", (package1 / "component.xml").read_bytes())
 

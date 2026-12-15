@@ -135,7 +135,7 @@ def build_metadata(root: Path, package: Path, vivado_version: str = "unknown") -
             "files": canonical_entries,
         },
         "package": {
-            "root": "ip_repo/panfpga/embedded_video_ip",
+            "root": "ip_repo/ArthurPanFPGA/embedded_video_ip",
             "sha256": package_hash,
             "files": package_entries,
         },

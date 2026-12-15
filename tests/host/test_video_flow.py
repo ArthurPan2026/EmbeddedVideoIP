@@ -90,7 +90,7 @@ class VideoFlowProfileTests(unittest.TestCase):
 
     def test_composite_synth_tcl_validates_mode_and_dvi_capabilities(self) -> None:
         synth_tcl = (REPO_ROOT / "tools/synth_composite.tcl").read_text(encoding="utf-8")
-        self.assertIn("panfpga.org:video:embedded_video_ip:2.0", synth_tcl)
+        self.assertIn("ArthurPanFPGA:video:embedded_video_ip:2.0", synth_tcl)
         self.assertIn("CONFIG.ENABLE_720P60", synth_tcl)
         self.assertIn("CONFIG.MAX_INPUT_WIDTH", synth_tcl)
         self.assertIn("CONFIG.DVI_ONLY", synth_tcl)
@@ -562,14 +562,14 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             self.assertIn("run_video_tests.py", runner)
             self.assertNotIn("xvhdl", runner)
 
-            composite_root = root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip"
+            composite_root = root / "build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip"
             (composite_root / "src").mkdir(parents=True)
             (composite_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
             (composite_root / "src/hdl.sv").write_text("packaged RTL\n", encoding="utf-8")
             catalog = set(video_flow.input_manifest("ip_catalog", root))
             self.assertIn("tools/validate_ip_catalog.tcl", catalog)
-            self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/component.xml", catalog)
-            self.assertIn("build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/src/hdl.sv", catalog)
+            self.assertIn("build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip/component.xml", catalog)
+            self.assertIn("build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip/src/hdl.sv", catalog)
             self.assertNotIn("tools/package_ip.tcl", catalog)
             self.assertNotIn("software/video_out.c", catalog)
             before_catalog = video_flow.input_manifest("ip_catalog", root)
@@ -630,7 +630,7 @@ class VideoFlowCacheTests(unittest.TestCase):
 
             def runner(command, cwd, text, capture_output, check, env):
                 calls.append(command)
-                package_root = root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip"
+                package_root = root / "build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip"
                 (package_root / "src").mkdir(parents=True, exist_ok=True)
                 (package_root / "component.xml").write_text("<component/>\n", encoding="utf-8")
                 (package_root / "src/hdl.sv").write_text(
@@ -667,7 +667,7 @@ class VideoFlowCacheTests(unittest.TestCase):
             ))
             self.assertEqual(len(calls), 1)
 
-            (root / "build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/src/hdl.sv").write_text(
+            (root / "build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip/src/hdl.sv").write_text(
                 "tampered\n", encoding="utf-8"
             )
             self.assertTrue(video_flow.run_stage(

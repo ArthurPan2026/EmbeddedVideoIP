@@ -2,7 +2,7 @@
 
 [English](compatibility.md) · **简体中文**
 
-产品 1.1.2 的 Vivado 标识为 `panfpga.org:video:embedded_video_ip:2.0`，coreRevision 为 5。产品版本和接口标识各自独立。硬件包与 PS 库应取自同一次发布。
+产品 2.0.0 的 Vivado 标识为 `ArthurPanFPGA:video:embedded_video_ip:2.0`，coreRevision 为 5。产品版本和接口标识各自独立。硬件包与 PS 库应取自同一次发布。
 
 ## 从 1.0.4 迁移
 

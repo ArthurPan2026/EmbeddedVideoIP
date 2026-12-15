@@ -123,7 +123,7 @@ def main() -> int:
             raise ValueError("package dependency must provide exactly one IP repository")
         dependency_repo = root / matches[0]
     ip_repo = (args.ip_repo or dependency_repo or root / "build/fpga-flow/packages/ip_repo").resolve()
-    ip_root = ip_repo / "panfpga/embedded_video_ip"
+    ip_root = ip_repo / "ArthurPanFPGA/embedded_video_ip"
     component = ip_root / "component.xml"
     metadata_path = ip_root / "PACKAGE_METADATA.json"
     if not component.is_file() or not metadata_path.is_file():
@@ -166,7 +166,7 @@ def main() -> int:
         "schema_version": 1,
         "product": "EmbeddedVideoIP Vivado IP",
         "version": version,
-        "vlnv": "panfpga.org:video:embedded_video_ip:2.0",
+        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.0",
         "core_revision": core_revision,
         "vivado_version": args.vivado_version,
         "source_commit": source_commit,

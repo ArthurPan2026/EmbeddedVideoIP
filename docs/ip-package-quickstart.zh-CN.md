@@ -2,13 +2,13 @@
 
 [English](ip-package-quickstart.md) · **简体中文**
 
-先用固定的 640 × 480 RGB 彩条验证视频通路，再启用自动选模和音频。以下步骤适用于 v1.1.2、Vivado 2025.2.1 和 Zynq-7000。
+先用固定的 640 × 480 RGB 彩条验证视频通路，再启用自动选模和音频。以下步骤适用于 v2.0.0、Vivado 2025.2.1 和 Zynq-7000。
 
 ## 在 Vivado 中接线
 
-从[同一次发布](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2)下载两个 ZIP 和 `SHA256SUMS`。在下载目录执行 `sha256sum -c SHA256SUMS`，确认两项均为 `OK` 后解压。
+从[同一次发布](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0)下载两个 ZIP 和 `SHA256SUMS`。在下载目录执行 `sha256sum -c SHA256SUMS`，确认两项均为 `OK` 后解压。
 
-1. 添加 IP Repository，选择 `embedded-video-ip/ip_repo`。目录中应有 `panfpga/embedded_video_ip/component.xml`。实例化 `panfpga.org:video:embedded_video_ip:2.0`，核对 `coreRevision 5`。1.0.4 的旧 XCI 需要重新实例化。
+1. 添加 IP Repository，选择 `embedded-video-ip/ip_repo`。目录中应有 `panfpga/embedded_video_ip/component.xml`。实例化 `ArthurPanFPGA:video:embedded_video_ip:2.0`，核对 `coreRevision 5`。1.0.4 的旧 XCI 需要重新实例化。
 2. 保留 VIC 1，按需勾选其他模式。初次调试关闭 `ENABLE_HDMI_AUDIO`。若以后需要 HDMI，请保留 `DVI_ONLY=0`。此时仍可在运行时使用 DVI。
 3. 将 `s_axi` 接到处理器的 AXI 互连，分配寄存器基地址。`aclk` 驱动控制和视频接口，`aresetn` 低有效。`hdmi_ref_clk` 输入 50 MHz，`tmds_tx` 接板上的时钟和数据差分对。按实际器件和原理图配置引脚与时序约束。
 4. 将上游接到 `s_axis_video`。每拍 1 像素，遵循 AMD UG934。`TDATA[23:16]` 为 R，`[15:8]` 为 B，`[7:0]` 为 G。纯红、纯绿、纯蓝分别送 `0xFF0000`、`0x0000FF` 和 `0x00FF00`。

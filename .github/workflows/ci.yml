@@ -17,22 +17,26 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
-      - name: Install RTL simulator
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y iverilog
       - name: Run host regression
         run: |
           mkdir -p build/fpga-flow/ci
           gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware software/video_edid.c software/video_out.c tests/host/test_video_out.c -o build/fpga-flow/ci/test_video_out
           build/fpga-flow/ci/test_video_out
           python -m unittest discover -s tests/host -v
-      - name: Run portable RTL regression
-        run: python tools/run_iverilog_tests.py
-      - name: Upload RTL logs
+  xsim:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VIVADO_RUNNER_ENABLED == 'true'
+    runs-on: [self-hosted, linux, x64, vivado]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run Vivado standalone RTL regression
+        run: >-
+          python3.15 tools/run_video_tests.py --no-resume
+          --bench tb_hdmi_primitives --bench tb_audio_pcm_async_fifo
+          --bench tb_hdmi_packet_assembler --bench tb_hdmi_line_slot_scheduler
+          --bench tb_hdmi_tmds_mode_mux --bench tb_hdmi_video_encoder
+      - uses: actions/upload-artifact@v7
         if: always()
-        uses: actions/upload-artifact@v7
         with:
-          name: portable-rtl-logs
-          path: build/fpga-flow/tests/iverilog/*/*.log
-          if-no-files-found: ignore
+          name: xsim-short-logs
+          path: build/fpga-flow/tests/rtl/*/*.log

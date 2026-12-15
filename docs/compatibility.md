@@ -2,7 +2,7 @@
 
 **English** · [简体中文](compatibility.zh-CN.md)
 
-Product 1.1.2 uses `panfpga.org:video:embedded_video_ip:2.0`, coreRevision 5. Match hardware and PS archives from one release.
+Product 2.0.0 uses `ArthurPanFPGA:video:embedded_video_ip:2.0`, coreRevision 5. Match hardware and PS archives from one release.
 
 ## From 1.0.4
 

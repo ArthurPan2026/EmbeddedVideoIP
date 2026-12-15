@@ -2,13 +2,13 @@
 
 **English** · [简体中文](ip-package-quickstart.zh-CN.md)
 
-Bring up 640 × 480 RGB bars first, then enable automatic selection and audio. This guide targets v1.1.2, Vivado 2025.2.1 and Zynq-7000.
+Bring up 640 × 480 RGB bars first, then enable automatic selection and audio. This guide targets v2.0.0, Vivado 2025.2.1 and Zynq-7000.
 
 ## Vivado wiring
 
-Download both ZIPs and SHA256SUMS from [the same release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2). Run `sha256sum -c SHA256SUMS` and require two OK results before extraction.
+Download both ZIPs and SHA256SUMS from [the same release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0). Run `sha256sum -c SHA256SUMS` and require two OK results before extraction.
 
-1. Add `embedded-video-ip/ip_repo` containing `panfpga/embedded_video_ip/component.xml`. Instantiate `panfpga.org:video:embedded_video_ip:2.0`, coreRevision 5. Replace 1.0.4 XCI files.
+1. Add `embedded-video-ip/ip_repo` containing `panfpga/embedded_video_ip/component.xml`. Instantiate `ArthurPanFPGA:video:embedded_video_ip:2.0`, coreRevision 5. Replace 1.0.4 XCI files.
 2. Keep VIC 1. Disable ENABLE_HDMI_AUDIO for bring-up. Keep DVI_ONLY=0 to retain HDMI for later.
 3. Connect s_axi to the processor interconnect and assign a base address. Share aclk and active-low aresetn with video. Supply 50 MHz on hdmi_ref_clk and constrain tmds_tx data and clock pairs per schematic.
 4. Drive s_axis_video with one active pixel per beat. Pack R in [23:16], B in [15:8], G in [7:0]. Red, green and blue are 0xFF0000, 0x0000FF and 0x00FF00 respectively.

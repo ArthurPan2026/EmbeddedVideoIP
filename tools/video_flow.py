@@ -214,7 +214,7 @@ def stage_input_paths(stage: str, root: Path = ROOT,
         ]
     elif stage == "ip_catalog":
         package_roots = [
-            output_root(root) / "packages/ip_repo/panfpga/embedded_video_ip",
+            output_root(root) / "packages/ip_repo/ArthurPanFPGA/embedded_video_ip",
         ]
         package_files = []
         for package_root in package_roots:
@@ -363,7 +363,7 @@ def vivado_version(vivado: Path) -> str:
 def stage_output_paths(name: str, root: Path = ROOT, part: str | None = None,
                        profile: str | None = None) -> list[Path]:
     if name == "package":
-        composite_root = output_root(root) / "packages/ip_repo/panfpga/embedded_video_ip"
+        composite_root = output_root(root) / "packages/ip_repo/ArthurPanFPGA/embedded_video_ip"
         paths = [*_tree_files(composite_root), *_tree_files(root / "ip_repo/if")]
         if not (composite_root / "component.xml").is_file():
             raise FlowError(f"Composite IP is missing: {composite_root / 'component.xml'}")

@@ -20,7 +20,7 @@ class ReleasePackageTests(unittest.TestCase):
             project = work / "project"
             output = work / "release"
             package = project / "build/fpga-flow/packages/ip_repo"
-            composite = package / "panfpga/embedded_video_ip"
+            composite = package / "ArthurPanFPGA/embedded_video_ip"
             interface = package / "if/tmds_v1_0"
             composite.mkdir(parents=True)
             (composite / "src").mkdir()
@@ -70,14 +70,14 @@ class ReleasePackageTests(unittest.TestCase):
             ps_archive = next(path for path in archives if "-PS-" in path.name)
             with zipfile.ZipFile(ip_archive) as archive:
                 names = set(archive.namelist())
-                self.assertIn("embedded-video-ip/ip_repo/panfpga/embedded_video_ip/component.xml", names)
+                self.assertIn("embedded-video-ip/ip_repo/ArthurPanFPGA/embedded_video_ip/component.xml", names)
                 self.assertIn("embedded-video-ip/ip_repo/if/tmds_v1_0/tmds.xml", names)
                 self.assertIn("embedded-video-ip/LICENSES/CERN-OHL-W-2.0.txt", names)
                 self.assertIn("embedded-video-ip/docs/compatibility.md", names)
                 self.assertIn("embedded-video-ip/docs/vpss-integration.md", names)
                 release_meta = json.loads(archive.read("embedded-video-ip/RELEASE-METADATA.json"))
                 self.assertEqual(release_meta["core_revision"], 5)
-                self.assertEqual(release_meta["vlnv"], "panfpga.org:video:embedded_video_ip:2.0")
+                self.assertEqual(release_meta["vlnv"], "ArthurPanFPGA:video:embedded_video_ip:2.0")
                 self.assertNotIn("embedded-video-ip/tests/testbench.sv", names)
             with zipfile.ZipFile(ps_archive) as archive:
                 names = set(archive.namelist())

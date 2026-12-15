@@ -4,7 +4,7 @@
 
 ## 集成发布包
 
-优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.zh-CN.md)配置 Vivado 与软件。1.0.4 的旧 XCI 需要重新实例化。
+优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.zh-CN.md)配置 Vivado 与软件。1.0.4 的旧 XCI 需要重新实例化。
 
 ## 从源码构建
 

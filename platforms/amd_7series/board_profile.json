@@ -45,7 +45,7 @@
     "audio_sample_bits": 24,
     "transmitter_hdl_module": "embedded_video_ip_7series_tx",
     "clock_mux_hdl_module": "hdmi_clock_profile_mux",
-    "tmds_interface_vlnv": "panfpga.org:interface:tmds:1.0",
+    "tmds_interface_vlnv": "ArthurPanFPGA:interface:tmds:1.0",
     "sideband_in_embedded_video_ip": false
   },
   "ps_domain": "freertos_ps7_cortexa9_0",

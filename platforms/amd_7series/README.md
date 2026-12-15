@@ -8,4 +8,4 @@ VIC 1 uses approximately 25.178571 MHz for 480p60. VIC 4 (720p60) and 34 (1080p3
 
 The composite includes an AXI video bridge, timing generator, VGA/HD references and serializer MMCM. BUFIO and BUFR drive OSERDESE2, BUFG drives pixel logic. Connect PS, DDR, VDMA, reference, resets and GPIO/IIC for HPD/DDC externally.
 
-TMDS uses OSERDESE2 and OBUFDS. Disabling audio removes PCM FIFO and audio packet logic. Enabled builds support 24-bit LPCM, ACR and Audio InfoFrame. XSim covers protocol logic. GBA integration records final timing, display and audio capture. Porting requires PHY, clock, constraints, implementation and board validation.
+TMDS uses OSERDESE2 and OBUFDS. Disabling audio removes PCM FIFO and audio packet logic. Enabled builds support 24-bit LPCM, ACR and Audio InfoFrame. XSim covers protocol logic. The consuming design records final timing, display and audio capture. Porting requires PHY, clock, constraints, implementation and board validation.

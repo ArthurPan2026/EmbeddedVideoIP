@@ -36,7 +36,7 @@ jobs:
       - name: Prove XGUI configuration matrix
         run: >-
           python tools/verify_xgui_formal.py
-          --component build/fpga-flow/packages/ip_repo/panfpga/embedded_video_ip/component.xml
+          --component build/fpga-flow/packages/ip_repo/ArthurPanFPGA/embedded_video_ip/component.xml
           --output build/fpga-flow/xgui-formal-proof.json
       - name: Create consumer release archives
         run: python tools/package_release.py --vivado-version 2025.2.1

@@ -4,7 +4,7 @@ if {$argc != 3} {
 set repo_root [file normalize [lindex $argv 0]]
 set ip_repo [file normalize [lindex $argv 1]]
 set validation_dir [file normalize [lindex $argv 2]]
-set component_file [file join $ip_repo panfpga embedded_video_ip component.xml]
+set component_file [file join $ip_repo ArthurPanFPGA embedded_video_ip component.xml]
 set component_fd [open $component_file r]
 set component_text [read $component_fd]
 close $component_fd
@@ -19,12 +19,12 @@ create_project -force embedded_video_ip_catalog_validation $validation_dir -part
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
-set definitions [get_ipdefs -all panfpga.org:video:embedded_video_ip:2.0]
+set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.0]
 if {[llength $definitions] != 1} {
   error "Catalog must contain exactly one EmbeddedVideoIP 2.0 definition"
 }
 create_bd_design embedded_video_ip_catalog_validation
-create_bd_cell -type ip -vlnv panfpga.org:video:embedded_video_ip:2.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 
 if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
@@ -103,8 +103,8 @@ validate_bd_design
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
 if {[llength $bd_file] != 1} { error "Catalog validation Block Design was not saved" }
-if {[get_property VLNV $cell] ne "panfpga.org:video:embedded_video_ip:2.0"} {
+if {[get_property VLNV $cell] ne "ArthurPanFPGA:video:embedded_video_ip:2.0"} {
   error "Composite IP VLNV does not match version 2.0"
 }
-puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: panfpga.org:video:embedded_video_ip:2.0 mode_masks=8 mode_dvi_audio_states=$primary_states"
+puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: ArthurPanFPGA:video:embedded_video_ip:2.0 mode_masks=8 mode_dvi_audio_states=$primary_states"
 close_project

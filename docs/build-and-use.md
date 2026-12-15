@@ -2,7 +2,7 @@
 
 **English** · [简体中文](build-and-use.zh-CN.md)
 
-Verify both [v1.1.2 packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) and follow [package setup](ip-package-quickstart.md). Reinstantiate 1.0.4 XCI files.
+Verify both [v2.0.0 packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.0.0) and follow [package setup](ip-package-quickstart.md). Reinstantiate 1.0.4 XCI files.
 
 ## Source build
 

@@ -6,14 +6,14 @@
 
 [v1.1.2](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) fixes a false frame-height error when resolution changes. Release checks, main CI and board measurements have separate scopes.
 
-- [CI at f151fbe](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) passed the C driver and 50 Python tests covering EDID, HPD retry, fallback, parameters and packaging. Six Icarus benches passed. See [workflow](../.github/workflows/ci.yml) and [runner](../tools/run_iverilog_tests.py).
+- [CI at f151fbe](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) passed the C driver and 50 Python tests covering EDID, HPD retry, fallback, parameters and packaging. Six selected XSim benches passed. See [workflow](../.github/workflows/ci.yml) and [runner](../tools/run_video_tests.py).
 - [XSim](../tests/rtl/tb_embedded_video_ip_axis_core.sv) reproduced 0x00000002 for a complete 480p frame before the fix. Four modes, stalls and transitions passed afterward. Truncated frames still faulted.
 - On 2026-12-11 three [formal tasks](../tests/formal/run_evip_formal.py) passed. AXI and timing BMC depths were 16 and 24. Transition prove depth was 20. BMC covers only its bound. This run covered a subset of formal tasks. CI omits full implementation and long HDMI tests.
 - [Hardware and PS packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) shipped. Eye diagrams, universal interoperability and ATC certification remain outside the [available evidence](hdmi-1.4b-conformance.md).
 
 ## Zybo Z7-20
 
-On 2026-12-12 GBA-Zynq7020 used EVIP v1.1.2. Each row shows one mode test. The README combines 35 separate ten-second windows. SOF measures accepted input, independent of output refresh or wire rate.
+On 2026-12-12 an external integration used EVIP v1.1.2. Each row shows one mode test. The README combines 35 separate ten-second windows. SOF measures accepted input, independent of output refresh or wire rate.
 
 | Mode | Input | Switch, load and return |
 |---|---:|---|
@@ -23,25 +23,6 @@ On 2026-12-12 GBA-Zynq7020 used EVIP v1.1.2. Each row shows one mode test. The R
 | 1080p60 | 59.90 fps | Passed with serializer exception |
 
 Routed system `20261212T065936Z-c4653a6a64` had WNS +0.522 ns, WHS +0.204 ns, zero TNS, THS and DRC errors and passing bus skew. CDC-4, CDC-6 and CDC-15 counts were 8, 8 and 2668. Eight OSERDESE2 minimum-period violations remain at 1080p60 despite positive setup and hold.
-
-[System record](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/verification.md) · [Raw windows](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/evidence/verification-summary.json)
-
-Reproduce from GBA-Zynq7020 v1.1.0 root. Filter only by duration, excluding ten three-second cold starts. Resolution is 0.1 fps per window. Means retain three decimal places.
-
-```python
-import json
-from pathlib import Path
-from statistics import mean
-
-rows = json.loads(Path("docs/evidence/verification-summary.json").read_text(
-    encoding="utf-8"))["windows"]
-for mode in ("480p60", "720p60", "1080p30", "1080p60"):
-    group = [r for r in rows if r["mode"] == mode and r["elapsed_ms"] == 10000]
-    fps = [r["evip_input_sof_fps"] for r in group]
-    print(mode, sum(r["passed"] for r in group), len(group),
-          min(fps), max(fps), round(mean(fps), 3),
-          sum(r["faults"] for r in group), sum(r["dma_errors"] for r in group))
-```
 
 ## Standalone synthesis
 
@@ -85,7 +66,7 @@ On 2026-12-13 Z3 5.5.0 passed 12 IP-XACT properties for 8 masks × 2 DVI setting
 
 ## Reproduce
 
-Use GCC, Python 3.15, Icarus Verilog and vvp at repository root.
+Use GCC, Python 3.15, Vivado XSim at repository root.
 
 ```sh
 mkdir -p build/fpga-flow/ci
@@ -94,7 +75,7 @@ gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware \
   -o build/fpga-flow/ci/test_video_out
 build/fpga-flow/ci/test_video_out
 python3.15 -m unittest discover -s tests/host
-python3.15 tools/run_iverilog_tests.py
+python3.15 tools/run_video_tests.py --bench tb_hdmi_primitives --bench tb_audio_pcm_async_fifo --bench tb_hdmi_packet_assembler --bench tb_hdmi_line_slot_scheduler --bench tb_hdmi_tmds_mode_mux --bench tb_hdmi_video_encoder
 ```
 
 Install SymbiYosys and required solvers. Use the extracted package for XGUI checks.

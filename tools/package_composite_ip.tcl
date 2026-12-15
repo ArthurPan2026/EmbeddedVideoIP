@@ -3,7 +3,7 @@ set repo_root [file normalize [lindex $argv 0]]
 set output_repo [file normalize [lindex $argv 1]]
 set project_dir [file normalize [lindex $argv 2]]
 set hdl_dir [file join $repo_root ip video_pipeline_1_0 hdl]
-set package_root [file join $output_repo panfpga embedded_video_ip]
+set package_root [file join $output_repo ArthurPanFPGA embedded_video_ip]
 if {[file exists $package_root]} { file delete -force $package_root }
 file mkdir [file dirname $package_root]
 file mkdir [file dirname $project_dir]
@@ -76,7 +76,7 @@ set video_out_impl [lindex $video_out_impl_matches 0]
 # Use the canonical source wrapper, not a generated duplicate BD wrapper.
 set_property top embedded_video_ip_top [current_fileset]
 update_compile_order -fileset sources_1
-ipx::package_project -root_dir $package_root -vendor panfpga.org -library video -taxonomy /Video -import_files -force
+ipx::package_project -root_dir $package_root -vendor ArthurPanFPGA -library video -taxonomy /Video -import_files -force
 set core [ipx::current_core]
 set_property xpm_libraries {XPM_CDC XPM_FIFO} $core
 # The parent wrapper instantiates this generated child wrapper by module name;
@@ -110,7 +110,7 @@ set_property name embedded_video_ip $core
 set_property display_name "EmbeddedVideoIP $product_version" $core
 set_property description "EmbeddedVideoIP $product_version: single 24-bit AMD AXI4-Stream Video display core, DVI/HDMI output, no scaler." $core
 set_property version 2.0 $core
-set_property vendor_display_name {Personal FPGA IP} $core
+set_property vendor_display_name {ArthurPanFPGA} $core
 set supported {}
 foreach family {zynq} {
   lappend supported $family Production
@@ -123,8 +123,8 @@ ipx::remove_bus_interface tmds_tx_clk_n $core
 # Group the differential clock and data lanes as the EmbeddedVideoIP TMDS I/O interface.
 # The RTL ports stay unchanged so board XDC pin names and lane order are stable.
 set tmds_if [ipx::add_bus_interface tmds_tx $core]
-set_property bus_type_vlnv {panfpga.org:interface:tmds:1.0} $tmds_if
-set_property abstraction_type_vlnv {panfpga.org:interface:tmds_rtl:1.0} $tmds_if
+set_property bus_type_vlnv {ArthurPanFPGA:interface:tmds:1.0} $tmds_if
+set_property abstraction_type_vlnv {ArthurPanFPGA:interface:tmds_rtl:1.0} $tmds_if
 set_property interface_mode {master} $tmds_if
 foreach {logical physical} {
   CLK_P tmds_tx_clk_p

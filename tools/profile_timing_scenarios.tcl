@@ -1,4 +1,4 @@
-# Per-mode static timing scenarios, adapted from the verified GBA 08 flow.
+# Per-mode static timing scenarios, for the four supported output modes.
 
 proc qor_generate_static_profile_xdc {snapshot output_xdc case_value} {
     set input [open $snapshot r]

@@ -9,7 +9,7 @@
 | 项目 | 检查内容和实测结果 | 证据 |
 |---|---|---|
 | PS 和工具 | C 驱动测试通过。50 项 Python 测试通过，覆盖 EDID、HPD 重试、DVI 回退、参数和打包工具 | [主分支 f151fbe 的 CI](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) |
-| 可移植 RTL | Icarus Verilog 的 6 个测试台通过 | [CI 命令](../.github/workflows/ci.yml) · [执行脚本](../tools/run_iverilog_tests.py) |
+| 可移植 RTL | XSim 的 6 个定向测试台通过 | [CI 命令](../.github/workflows/ci.yml) · [执行脚本](../tools/run_video_tests.py) |
 | 帧尺寸切换 | XSim 在旧逻辑下复现完整 480p 帧报错 `0x00000002`。修复后 4 模式、背压和切换用例通过。真实截短帧仍报错 | [测试台](../tests/rtl/tb_embedded_video_ip_axis_core.sv) |
 | 形式化 | 2026-12-11 定向运行 3 项通过。AXI 核心 BMC 深度 16，视频时序 BMC 深度 24，模式切换控制器使用 `prove` 模式、深度 20 | [任务定义](../tests/formal/run_evip_formal.py) |
 | Vivado 集成 | 硬件 IP 与 Zynq-7000 PS 库已发布。Zybo Z7-20 接入工程完成四档切换 | [发布附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) |
@@ -19,7 +19,7 @@ BMC 只检查指定深度内的性质。上表中的 3 项不代表整个形式�
 
 ## Zybo Z7-20 实板
 
-2026-12-12，GBA-Zynq7020 使用 EmbeddedVideoIP v1.1.2。下表每档取一次正式模式测试。README 则汇总全部 35 个 10 秒窗口，包含重复验证、游戏和冒烟测试。输入帧率按 IP 接受的 SOF 计算，不能当作 TMDS 线速或显示器刷新率的独立测量。
+2026-12-12，外部集成工程 使用 EmbeddedVideoIP v1.1.2。下表每档取一次正式模式测试。README 则汇总全部 35 个 10 秒窗口，包含重复验证、游戏和冒烟测试。输入帧率按 IP 接受的 SOF 计算，不能当作 TMDS 线速或显示器刷新率的独立测量。
 
 | 模式 | IP 输入帧率 | 模式切换、游戏加载与返回菜单 |
 |---|---:|---|
@@ -29,27 +29,6 @@ BMC 只检查指定深度内的性质。上表中的 3 项不代表整个形式�
 | 1080p60 | 59.90 fps | 通过，保留串行器时序例外 |
 
 整机实现编号为 `20261212T065936Z-c4653a6a64`。WNS 为 +0.522 ns，WHS 为 +0.204 ns，TNS、THS 和 DRC 错误均为 0。Bus Skew 通过。CDC-4、CDC-6 和 CDC-15 分别为 8、8 和 2668 项。1080p60 仍有 8 条 OSERDESE2 最小周期违例。正的建立和保持裕量不覆盖这类检查。
-
-[整机验证记录](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/verification.md) · [逐窗口数据与构建身份](https://github.com/ArthurPan2026/GBA-Zynq7020/blob/v1.1.0/docs/evidence/verification-summary.json)
-
-### 复算首页的统计值
-
-在 GBA-Zynq7020 v1.1.0 源码根目录运行以下脚本。仅按时长筛选，保留所有通过和失败记录。10 个 3 秒 ROM 冷启动窗口不参与统计。单窗帧率的分辨率为 0.1 fps，均值保留 3 位小数便于复算。
-
-```python
-import json
-from pathlib import Path
-from statistics import mean
-
-rows = json.loads(Path("docs/evidence/verification-summary.json").read_text(
-    encoding="utf-8"))["windows"]
-for mode in ("480p60", "720p60", "1080p30", "1080p60"):
-    group = [r for r in rows if r["mode"] == mode and r["elapsed_ms"] == 10000]
-    fps = [r["evip_input_sof_fps"] for r in group]
-    print(mode, sum(r["passed"] for r in group), len(group),
-          min(fps), max(fps), round(mean(fps), 3),
-          sum(r["faults"] for r in group), sum(r["dma_errors"] for r in group))
-```
 
 ## 独立综合
 
@@ -97,7 +76,7 @@ vivado -mode batch -source tools/synth_composite.tcl -tclargs \
 
 ## 复现测试
 
-在仓库根目录执行。主机与可移植 RTL 测试需要 GCC、Python 3.15、Icarus Verilog 和 vvp。
+在仓库根目录执行。主机与可移植 RTL 测试需要 GCC、Python 3.15、Vivado XSim。
 
 ```sh
 mkdir -p build/fpga-flow/ci
@@ -106,7 +85,7 @@ gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware \
   -o build/fpga-flow/ci/test_video_out
 build/fpga-flow/ci/test_video_out
 python3.15 -m unittest discover -s tests/host
-python3.15 tools/run_iverilog_tests.py
+python3.15 tools/run_video_tests.py --bench tb_hdmi_primitives --bench tb_audio_pcm_async_fifo --bench tb_hdmi_packet_assembler --bench tb_hdmi_line_slot_scheduler --bench tb_hdmi_tmds_mode_mux --bench tb_hdmi_video_encoder
 ```
 
 安装 SymbiYosys 和任务脚本所需的求解器后，可复现定向形式化检查。执行 XGUI 检查时使用上文解压的发布包。
