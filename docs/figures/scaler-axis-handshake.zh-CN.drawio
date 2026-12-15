@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net" version="32.5.5">
+  <diagram id="scaler-axis-handshake" name="scaler-axis-handshake.zh-CN">
+    <mxGraphModel page="1" pageWidth="1540" pageHeight="700" background="#ffffff" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="同步 BRAM 读取与 AXI4-Stream 背压" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=none;strokeWidth=1.99;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="28" y="20" width="1460" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="s0" value="行有效&#xa;line_y 匹配&#xa;source_y" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="35" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="时钟沿 n&#xa;按 source_x&#xa;发起读取&#xa;推进 DDA" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="285" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="时钟沿 n+1&#xa;数据返回&#xa;read_valid = 1" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="535" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="TVALID = 1&#xa;保持像素与&#xa;SOF、EOL" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="785" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="TREADY = 1&#xa;TVALID = 1&#xa;握手成功" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1035" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="推进输出位置&#xa;更新活动区&#xa;剩余像素数" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1285" y="125" width="195" height="145" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" value="" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=2.40;edgeStyle=orthogonalEdgeStyle;endArrow=block;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="s0" target="s1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=2.40;edgeStyle=orthogonalEdgeStyle;endArrow=block;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=2.40;edgeStyle=orthogonalEdgeStyle;endArrow=block;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="s2" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=2.40;edgeStyle=orthogonalEdgeStyle;endArrow=block;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="s3" target="s4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=2.40;edgeStyle=orthogonalEdgeStyle;endArrow=block;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="s4" target="s5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="stall" value="当 TVALID 为高且 TREADY 为低时，保持输出与活动窗口，保留已返回的数据。&#xa;若读缓存为空，仍可预取当前像素。" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=#000000;strokeWidth=1.99;fillColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="208" y="325" width="1100" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="foot" value="read_issue 更新源坐标、误差与进位，输出坐标 emit_x 仅在握手后推进。" style="rounded=0;html=0;whiteSpace=nowrap;fontFamily=Microsoft YaHei;fontSize=24;fontColor=#000000;strokeColor=none;strokeWidth=1.99;fillColor=none;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="128" y="450" width="1260" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

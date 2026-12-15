@@ -1,12 +1,12 @@
-# 构建和使用
+# Build and integration
 
-## 集成发布包
+**English** · [简体中文](build-and-use.zh-CN.md)
 
-优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.md)配置 Vivado 与软件。1.0.4 的旧 XCI 需要重新实例化。
+Verify both [v1.1.2 packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) and follow [package setup](ip-package-quickstart.md). Reinstantiate 1.0.4 XCI files.
 
-## 从源码构建
+## Source build
 
-安装 Vivado 2025.2.1、目标器件支持、Python 3.15 与 FPGAFlow。在仓库根目录逐步核对清单、IP Catalog、仿真及综合结果。
+Install Vivado 2025.2.1 with target device support, Python 3.15 and FPGAFlow. Run from the repository root.
 
 ```sh
 fpga-flow --project fpga-project.toml plan
@@ -16,8 +16,6 @@ fpga-flow --project fpga-project.toml synth --part xc7z020clg400-1 --profile gen
 fpga-flow --project fpga-project.toml release
 ```
 
-最后一条命令用于本地发布验证和产物生成。重新打包后必须重新计算哈希，即使只修改了压缩包中的文档。不要用新包覆盖同名正式附件。
+Release produces local artifacts. Recalculate hashes after every repack including documentation changes. Preserve published assets.
 
-## 接入检查
-
-确认 Block Design 中只有一个目标版本的 Catalog 实例。通过 examples/vivado/zybo_z7_20/create_gui_project.tcl 生成当前示例。联调时先核对能力掩码和 EDID，再检查帧尺寸、时钟、链路及 FIFO。参考[组合接口](composite-ip-api.md)与[验证方法](validation.md)。
+Keep a single matching catalog instance. Generate the example with examples/vivado/zybo_z7_20/create_gui_project.tcl. Check capabilities and EDID first, then size, clocks, link and FIFO. See [ports](composite-ip-api.md) and [validation](validation.md).

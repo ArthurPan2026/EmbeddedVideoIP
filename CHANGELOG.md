@@ -1,30 +1,29 @@
-# 更新日志
+# Changelog
 
-## 未发布
+**English** · [简体中文](CHANGELOG.zh-CN.md)
 
-- 统一中文接入说明、接口文档与验证导航。已发布的 1.1.2 附件保持原样。
+## Unreleased
+
+Paired English and Chinese integration, interface and validation guides and corrected the IP boundary in the diagrams. The 1.1.2 assets remain unchanged.
 
 ## 1.1.2
 
-- 在 AXI4-Stream 视频帧首锁存输入尺寸，修复分辨率切换时上一帧被误判为高度错误的问题。
+Latch dimensions at AXI4-Stream SOF to avoid reporting a height error on the previous frame after a resolution change.
 
 ## 1.1.1
 
-- 调整三段数据岛的起始相位，提前两个 TPIXEL，修复 CTS 7-17 控制周期不足，保留 CTS 7-30 音频抖动余量。
-- 修复 DVI 启动色彩和全范围 RGB 量化，明确 RGB 与 YCbCr 的 AVI 色度标识。
-- 增加 64 组稳态矩阵、动态切换、失锁恢复、音频异步压力、协议监视及带哈希的报告生成。补充形式化验证和 PS 端 EDID 处理，移除过时的源选择及缩放逻辑。
+- Advanced the three data islands by two TPIXEL to fix CTS 7-17 control duration while preserving CTS 7-30 jitter margin.
+- Fixed DVI startup color, full-range RGB and AVI colorimetry.
+- Added 64 steady-state cases, transitions, lock recovery, asynchronous audio stress, protocol monitors and hashed reports. Extended formal checks and PS EDID handling. Removed obsolete selection and scaling logic.
 
 ## 1.1.0
 
-- Vivado VLNV 升级到 2.0。原多源缩放接口改为单路 24 位 RBG AXI Video。1.0.4 实例需重新连接。
-- 源选择、格式转换、步长和缩放几何配置移到接入工程。始终支持 VIC 1，其余三个模式按需编入。
-- 新增 DVI-only、EDID 能力交集、模式原子提交、断开处理和有界回退，更新接口与寄存器说明。
+VLNV 2.0 replaces multiple sources with one 24-bit RBG AXI input. Reconnect 1.0.4 designs. Move source selection, format, stride and scaling upstream. VIC 1 is mandatory. Added selectable modes, DVI-only, EDID intersection, atomic commit, disconnect handling and bounded fallback.
 
 ## 1.0.0
 
-- 引入音频相位累加与数据包暂存，增加长窗口 CTS 7-30 模型和四模式数字验证。
-- 扩展 InfoFrame、ACR、LPCM、BCH、量化、YCbCr 及数据包时序测试。更新 Zynq-7000 库和 EDID 模式选择。该版本 coreRevision 为 32。
+Revision 32 added audio phase accumulation, packet staging, long CTS 7-30 models and four-mode tests. Extended InfoFrame, ACR, LPCM, BCH, quantization, YCbCr and timing tests and updated the Zynq library and EDID selection.
 
-## 早期开发记录
+## Earlier work
 
-2026 年 11 月至 12 月初完成工程流程迁移、模式复位修复、双行 BRAM 缩放及定向发布验证。dev.18 和 dev.28 的 IP Catalog、采集与资源记录对应旧接口。当前的缩放职责见[兼容性说明](docs/compatibility.md)。
+November to early December 2026 covered flow migration, mode reset, BRAM scaling and targeted release. dev.18 and dev.28 results apply to the [older interface](docs/compatibility.md).

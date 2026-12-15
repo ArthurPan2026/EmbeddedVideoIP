@@ -1,16 +1,16 @@
-# HDMI 1.4b CTS 验证矩阵
+# HDMI 1.4b CTS verification matrix
 
-本报告读取项目回归保存的 `bench.json` 和 `run.log`，校验日志 SHA-256，按合同列出测试与仿真产物。
-回归产物目录：`build/fpga-flow/tests/rtl`。报告不证明产物与其他工作树一致。
-运行器默认尝试复用结果，并会重新计算输入指纹。
+**English** · [简体中文](cts-1.4b-verification-matrix.zh-CN.md)
 
-| CTS | 项目范围 | 仿真用例及结果 |
+Historical snapshot of bench.json and run.log under `build/fpga-flow/tests/rtl`. The report checks SHA-256. Provenance applies only to the recorded worktree. The runner rechecks fingerprints before reuse. Pending and running labels refer to the snapshot.
+
+| CTS | Scope | Bench and result |
 | --- | --- | --- |
-| 7-1 · DDC | system_integration | 主机测试需结合所选回归的主机日志核验 |
+| 7-1 · DDC | system_integration | Check the host log of the selected regression |
 | 7-2..7-15 · Electrical source tests | excluded_electrical_scope | — |
 | 7-16 · Legal Codes | in_scope | `tb_hdmi_primitives` · MODEL_EQUIVALENT<br>`tb_hdmi_video_encoder` · MODEL_EQUIVALENT<br>`tb_hdmi_7series_output_serdes` · MODEL_EQUIVALENT<br>`tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
 | 7-17 · Basic Protocol | in_scope | `tb_cts_dynamic_transitions_stress` · MODEL_EQUIVALENT<br>`tb_hdmi_packet_assembler` · MODEL_EQUIVALENT<br>`tb_hdmi_line_slot_scheduler` · MODEL_EQUIVALENT<br>`tb_hdmi_tmds_mode_mux` · MODEL_EQUIVALENT<br>`tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>`tb_hdmi_14b_cts_scoreboard` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
-| 7-18 · Extended Control Period | in_scope | `tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>串行监视器和并行符号检查分别验证 ECP 最短 32 字符及 50 ms 间隔上限；普通控制段属于 7-17。 |
+| 7-18 · Extended Control Period | in_scope | `tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>Serial and parallel checks cover the 32-character minimum ECP and 50 ms maximum spacing. Ordinary control is covered by 7-17. |
 | 7-19 · Packet Types | in_scope | `tb_hdmi_packet_assembler` · MODEL_EQUIVALENT<br>`tb_hdmi_audio_packets` · MODEL_EQUIVALENT<br>`tb_hdmi_color_avi_infoframe` · MODEL_EQUIVALENT<br>`tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
 | 7-20 · Reserved | reserved_no_test | — |
 | 7-21 · Minimum Format Support | in_scope | `tb_hdmi_video_timing_gen` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
@@ -21,8 +21,8 @@
 | 7-26 · Pixel Repetition | in_scope | `tb_hdmi_color_avi_infoframe` · MODEL_EQUIVALENT |
 | 7-27 · AVI InfoFrame | in_scope | `tb_hdmi_color_avi_infoframe` · MODEL_EQUIVALENT<br>`tb_hdmi_packet_assembler` · MODEL_EQUIVALENT<br>`tb_hdmi_rgb_quantization` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
 | 7-28 · IEC 60958/IEC 61937 | in_scope | `tb_cts_audio_async_drift_and_underflow` · MODEL_EQUIVALENT<br>`tb_hdmi_audio_packets` · MODEL_EQUIVALENT<br>`tb_hdmi_pcm_packet_source` · MODEL_EQUIVALENT<br>`tb_hdmi_pcm_profile_rates` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
-| 7-29 · ACR | in_scope | `tb_hdmi_cts730_vic1_32k_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_44k1_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_10s_48k_phase` · MODEL_EQUIVALENT<br>32、44.1、48 kHz 长窗用例用于验证所选 7-29 组合。异步压力用例补充验证包源、调度及组包在漂移、下溢和背压恢复时的行为，不替代长期 ACR 测量。 |
-| 7-30 · Audio Sample Packet Jitter | in_scope | `tb_hdmi_cts730_vic1_192k_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_10s_48k_phase` · MODEL_EQUIVALENT<br>所选 CTS 组合为 VIC 1 的 192 kHz 和 48 kHz；其他档位长窗仅作为项目压力测试。 |
+| 7-29 · ACR | in_scope | `tb_hdmi_cts730_vic1_32k_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_44k1_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_10s_48k_phase` · MODEL_EQUIVALENT<br>32, 44.1 and 48 kHz windows cover selected 7-29 cases. Drift, starvation and stall recovery stress complement long ACR measurements. |
+| 7-30 · Audio Sample Packet Jitter | in_scope | `tb_hdmi_cts730_vic1_192k_2s_phase` · MODEL_EQUIVALENT<br>`tb_hdmi_cts730_vic1_10s_48k_phase` · MODEL_EQUIVALENT<br>Selected VIC 1 cases use 192 and 48 kHz. Other modes are stress tests. |
 | 7-31 · Audio InfoFrame | in_scope | `tb_hdmi_audio_packets` · MODEL_EQUIVALENT<br>`tb_hdmi_pcm_packet_source` · MODEL_EQUIVALENT |
 | 7-32 · Audio Sample Packet Layout | in_scope | `tb_cts_audio_async_drift_and_underflow` · MODEL_EQUIVALENT<br>`tb_hdmi_audio_packets` · MODEL_EQUIVALENT<br>`tb_hdmi_pcm_packet_source` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
 | 7-33 · Interoperability with DVI | in_scope | `tb_cts_dynamic_transitions_stress` · MODEL_EQUIVALENT<br>`tb_hdmi_tmds_mode_mux` · MODEL_EQUIVALENT<br>`tb_hdmi_mode_transition_ctrl` · MODEL_EQUIVALENT<br>`tb_hdmi_source_protocol_monitor` · MODEL_EQUIVALENT<br>`tb_cts_protocol_full_compliance` · MODEL_EQUIVALENT |
@@ -34,11 +34,11 @@
 | 7-39 · 4K x 2K Video Format Timing | conditional_skip | — |
 | 7-40 · Extended Colorimetry Transmission (without xvYCC) | conditional_skip | — |
 
-## Phase 2 场景日志
+## Phase 2 scenario logs
 
 ### `tb_hdmi_cts730_vic1_10s`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=48000 N=6144 EXPECTED_CTS=25179 Ts_s=10.099920 n=484799 Fs_actual_Hz=48000.279 accepted_total=484819 accepted_in_Ts=484800 transmitted_in_Ts=484799 transmitted_total=484819 pending=0 ACR_in_Ts=10100 ACR_total=10101 ACR_mean_interval_us=999.992171 ACR_actual_Hz=1000.007829 ACR_expected_Hz=1000.005812 ACR_rate_ppm=2.017 CTS_mean_ppm=22.850 ACR_value_errors=0 AVI=606 AudioInfo=606 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=896 line_prepares=317880 sample_packets=390462 packet_samples_1=296125 packet_samples_2=94337 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=73184 Tmin_us=-37.021076 Tmax_us=15.966997 peak_deviation_us=26.494037 limit_us=52.606262 drain_timeout=60
@@ -47,7 +47,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=26.494037 limit_us=52.606262 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic4_2s`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=1 VIC=4 SLOT_SPREAD=1 PCLK=74250000 H_TOTAL=1650 AUDIO_RATE=48000 N=6144 EXPECTED_CTS=74250 Ts_s=2.099998 n=100800 Fs_actual_Hz=48000.048 accepted_total=100806 accepted_in_Ts=100800 transmitted_in_Ts=100800 transmitted_total=100806 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.999000 ACR_actual_Hz=1000.001000 ACR_expected_Hz=1000.001000 ACR_rate_ppm=-0.000 CTS_mean_ppm=1.000 ACR_value_errors=0 AVI=127 AudioInfo=127 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=2994 line_prepares=94500 sample_packets=100800 packet_samples_1=100800 packet_samples_2=0 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=18890 Tmin_us=-7.661609 Tmax_us=12.499988 peak_deviation_us=10.080798 limit_us=43.055535 drain_timeout=0
@@ -56,19 +56,19 @@ CTS730_PASS: profile=1 VIC=4 peak_us=10.080798 limit_us=43.055535 CTS_mean_ppm=1
 
 ### `tb_hdmi_cts730_vic34_2s`
 
-回归状态 **运行中**
+Recorded status **Running**
 
 ### `tb_hdmi_cts730_vic16_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_async_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_tone_480p60_1khz`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 TEST_PASS: tb_hdmi_cts730_tone_480p60
@@ -76,19 +76,19 @@ TEST_PASS: tb_hdmi_cts730_tone_480p60
 
 ### `tb_hdmi_cts730_vic1_32k_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_44k1_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_192k_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_source_protocol_monitor`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 MODEL_EQUIVALENT_SERIAL_DVI_PASS: control=225600 video=613766
@@ -110,7 +110,7 @@ MODEL_EQUIVALENT_PASS: independent TMDS symbol, packet/BCH, HDMI/DVI, AVI quanti
 
 ### `tb_hdmi_14b_cts_scoreboard`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 TEST_PASS: hdmi_14b_cts_scoreboard
@@ -118,7 +118,7 @@ TEST_PASS: hdmi_14b_cts_scoreboard
 
 ### `tb_cts_audio_async_drift_and_underflow`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS_AUDIO_DRIFT: target_ppm=-500 input_ppm=-500.77 output_ppm=-586.75 samples=2048 ACR=43
@@ -129,7 +129,7 @@ TEST_PASS: async PCM drift, FIFO underflow and full recovery, samples=6200 ACR=1
 
 ### `tb_cts_dynamic_transitions_stress`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS_DYNAMIC_WINDOW boot 480p60 HDMI profile=0 t_pixel=39.7170 ns lock=1 errors=0 control=16969 video=30720/48 islands=105 packets=105 AVI=4/VIC1 audio=4/94/3
@@ -146,7 +146,7 @@ TEST_PASS: cts_dynamic_transitions_stress changes=4 HDMI/DVI lock_timeout_retry=
 
 ### `tb_cts_protocol_full_compliance`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS_MATRIX_CASE_PASS id=0 VIC=1 mode=DVI rate=0 pixels=4800 lock=1 errors=0 control=944 video=3200 periods=0 islands=0 packets=0 AVI=0 AudioInfo=0 AudioSample=0 ACR=0 fields_bad=0 pixels_bad=0 vectors=111 PCM=0 IEC_Fs=0
@@ -219,27 +219,27 @@ TEST_PASS: tb_cts_protocol_full_compliance
 
 ### `tb_hdmi_cts730_vic1_96k_2s`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_192k_2s_fixed`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_192k_2s_spread`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_48k_2s_fixed`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_48k_2s_spread`
 
-回归状态 **待验证**
+Recorded status **Pending**
 
 ### `tb_hdmi_cts730_vic1_32k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=32000 N=4096 EXPECTED_CTS=25179 Ts_s=2.099983 n=67200 Fs_actual_Hz=32000.252 accepted_total=67212 accepted_in_Ts=67200 transmitted_in_Ts=67200 transmitted_total=67212 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.987953 ACR_actual_Hz=1000.012047 ACR_expected_Hz=1000.007876 ACR_rate_ppm=4.171 CTS_mean_ppm=24.915 ACR_value_errors=0 AVI=126 AudioInfo=126 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=848 line_prepares=66094 sample_packets=67200 packet_samples_1=67200 packet_samples_2=0 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=9990 Tmin_us=-5.726099 Tmax_us=22.378079 peak_deviation_us=14.052089 limit_us=63.022804 drain_timeout=0
@@ -248,7 +248,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=14.052089 limit_us=63.022804 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic1_44k1_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=44100 N=6272 EXPECTED_CTS=27976 Ts_s=2.099983 n=92611 Fs_actual_Hz=44100.824 accepted_total=92627 accepted_in_Ts=92610 transmitted_in_Ts=92611 transmitted_total=92627 pending=0 ACR_in_Ts=1890 ACR_total=1891 ACR_mean_interval_us=1111.106085 ACR_actual_Hz=900.004071 ACR_expected_Hz=900.016807 ACR_rate_ppm=-14.151 CTS_mean_ppm=11.883 ACR_value_errors=0 AVI=126 AudioInfo=126 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=896 line_prepares=66094 sample_packets=79718 packet_samples_1=66825 packet_samples_2=12893 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=13741 Tmin_us=-26.455205 Tmax_us=27.921699 peak_deviation_us=27.188452 limit_us=54.448364 drain_timeout=0
@@ -257,7 +257,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=27.188452 limit_us=54.448364 CTS_mean_ppm=1
 
 ### `tb_hdmi_cts730_vic1_48k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=48000 N=6144 EXPECTED_CTS=25179 Ts_s=2.099983 n=100800 Fs_actual_Hz=48000.378 accepted_total=100819 accepted_in_Ts=100800 transmitted_in_Ts=100800 transmitted_total=100819 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.987953 ACR_actual_Hz=1000.012047 ACR_expected_Hz=1000.007876 ACR_rate_ppm=4.171 CTS_mean_ppm=24.915 ACR_value_errors=0 AVI=126 AudioInfo=126 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=848 line_prepares=66094 sample_packets=81187 packet_samples_1=61574 packet_samples_2=19613 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=15219 Tmin_us=-16.222351 Tmax_us=16.165830 peak_deviation_us=16.194090 limit_us=52.606219 drain_timeout=628
@@ -266,7 +266,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=16.194090 limit_us=52.606219 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic1_96k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=96000 N=12288 EXPECTED_CTS=25179 Ts_s=2.099983 n=201601 Fs_actual_Hz=96001.232 accepted_total=201638 accepted_in_Ts=201600 transmitted_in_Ts=201601 transmitted_total=201638 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.987953 ACR_actual_Hz=1000.012047 ACR_expected_Hz=1000.012836 ACR_rate_ppm=-0.789 CTS_mean_ppm=29.875 ACR_value_errors=0 AVI=126 AudioInfo=126 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=800 line_prepares=66094 sample_packets=95776 packet_samples_1=29682 packet_samples_2=26368 packet_samples_3=39721 packet_samples_4=5 secondary_sample_packets=29933 Tmin_us=-26.537266 Tmax_us=15.317500 peak_deviation_us=20.927383 limit_us=42.189583 drain_timeout=626
@@ -275,7 +275,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=20.927383 limit_us=42.189583 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic1_192k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=192000 N=24576 EXPECTED_CTS=25179 Ts_s=2.099983 n=403202 Fs_actual_Hz=192002.465 accepted_total=403276 accepted_in_Ts=403200 transmitted_in_Ts=403202 transmitted_total=403276 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.987953 ACR_actual_Hz=1000.012047 ACR_expected_Hz=1000.012836 ACR_rate_ppm=-0.789 CTS_mean_ppm=29.875 ACR_value_errors=0 AVI=126 AudioInfo=126 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=800 line_prepares=66094 sample_packets=156896 packet_samples_1=43162 packet_samples_2=47359 packet_samples_3=178 packet_samples_4=66197 secondary_sample_packets=90802 Tmin_us=-26.533744 Tmax_us=21.883294 peak_deviation_us=24.208519 limit_us=36.981317 drain_timeout=626
@@ -284,7 +284,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=24.208519 limit_us=36.981317 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic1_10s_48k_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=0 VIC=1 SLOT_SPREAD=1 PCLK=25178571 H_TOTAL=800 AUDIO_RATE=48000 N=6144 EXPECTED_CTS=25179 Ts_s=10.099920 n=484799 Fs_actual_Hz=48000.279 accepted_total=484819 accepted_in_Ts=484800 transmitted_in_Ts=484799 transmitted_total=484819 pending=0 ACR_in_Ts=10100 ACR_total=10101 ACR_mean_interval_us=999.992171 ACR_actual_Hz=1000.007829 ACR_expected_Hz=1000.005812 ACR_rate_ppm=2.017 CTS_mean_ppm=22.850 ACR_value_errors=0 AVI=606 AudioInfo=606 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=896 line_prepares=317880 sample_packets=389254 packet_samples_1=293709 packet_samples_2=95545 packet_samples_3=0 packet_samples_4=0 secondary_sample_packets=71976 Tmin_us=-36.948477 Tmax_us=15.966997 peak_deviation_us=26.457737 limit_us=52.606262 drain_timeout=58
@@ -293,7 +293,7 @@ CTS730_PASS: profile=0 VIC=1 peak_us=26.457737 limit_us=52.606262 CTS_mean_ppm=2
 
 ### `tb_hdmi_cts730_vic4_192k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=1 VIC=4 SLOT_SPREAD=1 PCLK=74250000 H_TOTAL=1650 AUDIO_RATE=192000 N=24576 EXPECTED_CTS=74250 Ts_s=2.099998 n=403200 Fs_actual_Hz=192000.192 accepted_total=403225 accepted_in_Ts=403200 transmitted_in_Ts=403200 transmitted_total=403225 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.999000 ACR_actual_Hz=1000.001000 ACR_expected_Hz=1000.001000 ACR_rate_ppm=-0.000 CTS_mean_ppm=1.000 ACR_value_errors=0 AVI=127 AudioInfo=127 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=1650 line_prepares=94500 sample_packets=176390 packet_samples_1=81890 packet_samples_2=0 packet_samples_3=56690 packet_samples_4=37810 secondary_sample_packets=81890 Tmin_us=-0.347222 Tmax_us=21.920433 peak_deviation_us=11.133827 limit_us=27.430550 drain_timeout=0
@@ -302,7 +302,7 @@ CTS730_PASS: profile=1 VIC=4 peak_us=11.133827 limit_us=27.430550 CTS_mean_ppm=1
 
 ### `tb_hdmi_cts730_vic34_192k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=2 VIC=34 SLOT_SPREAD=1 PCLK=74250000 H_TOTAL=2200 AUDIO_RATE=192000 N=24576 EXPECTED_CTS=74250 Ts_s=2.099998 n=403200 Fs_actual_Hz=192000.192 accepted_total=403225 accepted_in_Ts=403200 transmitted_in_Ts=403200 transmitted_total=403225 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.995471 ACR_actual_Hz=1000.004529 ACR_expected_Hz=1000.001000 ACR_rate_ppm=3.529 CTS_mean_ppm=1.000 ACR_value_errors=0 AVI=64 AudioInfo=64 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=2200 line_prepares=70875 sample_packets=161556 packet_samples_1=61727 packet_samples_2=28889 packet_samples_3=65 packet_samples_4=70875 secondary_sample_packets=90681 Tmin_us=-21.743665 Tmax_us=11.689803 peak_deviation_us=16.716734 limit_us=34.837958 drain_timeout=955
@@ -311,15 +311,15 @@ CTS730_PASS: profile=2 VIC=34 peak_us=16.716734 limit_us=34.837958 CTS_mean_ppm=
 
 ### `tb_hdmi_cts730_vic16_192k_2s_phase`
 
-回归状态 **MODEL_EQUIVALENT**
+Recorded status **MODEL_EQUIVALENT**
 
 ```text
 CTS730_RESULT PROFILE=3 VIC=16 SLOT_SPREAD=1 PCLK=148500000 H_TOTAL=2200 AUDIO_RATE=192000 N=24576 EXPECTED_CTS=148500 Ts_s=2.099998 n=403200 Fs_actual_Hz=192000.192 accepted_total=403212 accepted_in_Ts=403200 transmitted_in_Ts=403200 transmitted_total=403212 pending=0 ACR_in_Ts=2100 ACR_total=2101 ACR_mean_interval_us=999.995471 ACR_actual_Hz=1000.004529 ACR_expected_Hz=1000.001000 ACR_rate_ppm=3.529 CTS_mean_ppm=1.000 ACR_value_errors=0 AVI=127 AudioInfo=127 underflow=0 input_drop=0 seq_errors=0 frame_marker_errors=0 maxgap_cycles=2200 line_prepares=141750 sample_packets=185845 packet_samples_1=44095 packet_samples_2=66145 packet_samples_3=75605 packet_samples_4=0 secondary_sample_packets=44095 Tmin_us=-10.846791 Tmax_us=3.240738 peak_deviation_us=7.043764 limit_us=20.023143 drain_timeout=955
 CTS730_PASS: profile=3 VIC=16 peak_us=7.043764 limit_us=20.023143 CTS_mean_ppm=1.000 ACR_interval_ppm=3.529
 ```
 
-## 实板与认证
+## Board and certification
 
-- CTS 7-1 需要 `BOARD_VERIFIED`。需验证 DDC、HPD 拉低超过 100 ms 后重读 EDID，以及与实际接收端的互操作。
-- CTS 7-2 至 7-15 的电气测量需要实板、夹具和仪器。
-- `ATC_CERTIFIED` 需要 HDMI 授权测试中心对相应产品和构建出具结果。
+- CTS 7-1 requires BOARD_VERIFIED evidence for DDC, reading EDID again after HPD stays low for over 100 ms and real sink interoperability.
+- CTS 7-2 through 7-15 require electrical fixtures, instruments and hardware.
+- ATC_CERTIFIED requires an authorized test center result for the product and build.

@@ -1,17 +1,47 @@
-# 视频输出架构
+# Video output architecture
 
-![视频通路](figures/video-overview.svg)
+**English** · [简体中文](architecture.zh-CN.md)
 
-## 视频输入与时序
+## Current interface
 
-接入工程从帧缓冲或其他源取得视频，完成格式转换与缩放。IP 在 TVALID 和 TREADY 同时有效时接收像素，按 SOF 和 EOL 检查每帧的宽高。帧首锁存输入尺寸，下一次模式提交不会改变上一帧的检查基准。错误标志用于诊断，不裁剪或修复输入。
+![The host scales first. The IP accepts one pixel per transfer and generates TMDS.](figures/video-overview.svg)
 
-## 模式和链路
+*Fig. 1. The host scales first. The IP accepts one pixel per transfer and generates TMDS.* [Draw.io source](figures/video-overview.drawio)
 
-XGUI 决定可用 VIC、音频和 DVI 能力，PS 根据显示设备 EDID 选择交集。源尺寸准备完成后，PS 原子提交模式和链路。相同 VIC 的链路或色彩更新无需重启时钟。断开与无共同模式分别处理，见[兼容性](compatibility.md)。
+A transfer requires TVALID and TREADY. SOF latches dimensions for the entire frame. SOF and EOL errors are diagnostic only. Select a common mode using XGUI capabilities and EDID, resize upstream and commit the link and mode together. Same-VIC color and link changes keep the clocks running. See [sink handling](compatibility.md).
 
-## 音频和 TMDS
+## Clocks and packets
 
-HDMI 路径对 PCM 样本进行跨时钟域缓冲并调度音频、ACR 与 InfoFrame。DVI 路径仅发视频和控制符号。采样率由编译配置确定。发送端使用 7 系列串行化资源。
+HDMI buffers asynchronous PCM at the configured rate and schedules ACR and InfoFrames. DVI sends only video and control symbols. The 7-series serializer has eight minimum-period violations at 1080p60 on XC7Z020-1.
 
-[时钟域](figures/clock-domains.svg) · [数据包流水线](figures/packet-pipeline.svg) · [暂存边界](figures/packet-staging-boundary.svg)
+![The serial clock runs at five times the pixel clock. At 1080p60 these are 742.5 and 148.5 MHz.](figures/clock-domains.svg)
+
+*Fig. 2. The serial clock runs at five times the pixel clock. At 1080p60 these are 742.5 and 148.5 MHz.* [Draw.io source](figures/clock-domains.drawio)
+
+![The scheduler shares three TMDS lanes between video and data islands.](figures/packet-pipeline.svg)
+
+*Fig. 3. The scheduler shares three TMDS lanes between video and data islands.* [Draw.io source](figures/packet-pipeline.drawio)
+
+![Priority is ACR, AVI, Audio InfoFrame, then samples. Disabling audio cancels pending non-ACR audio offers.](figures/packet-staging-boundary.svg)
+
+*Fig. 4. Priority is ACR, AVI, Audio InfoFrame, then samples. Disabling audio cancels pending non-ACR audio offers.* [Draw.io source](figures/packet-staging-boundary.drawio)
+
+## Historical scaler design
+
+Since 1.1.0, scaling belongs upstream. Figures 5 to 8 document the previous design for maintainers. For a new design see [VPSS integration](vpss-integration.md).
+
+![Two complete lines support prefetch. Exact 1:1 bypasses the banks.](figures/scaler-prefetch.svg)
+
+*Fig. 5. Two complete lines support prefetch. Exact 1:1 bypasses the banks.* [Draw.io source](figures/scaler-prefetch.drawio)
+
+![The input can reuse a bank once the output advances past its line tag.](figures/scaler-bank-ownership.svg)
+
+*Fig. 6. The input can reuse a bank once the output advances past its line tag.* [Draw.io source](figures/scaler-bank-ownership.drawio)
+
+![Read issue and output acceptance advance different counters.](figures/scaler-axis-handshake.svg)
+
+*Fig. 7. Read issue and output acceptance advance different counters.* [Draw.io source](figures/scaler-axis-handshake.drawio)
+
+![The active window gates reads. Backpressure freezes accepted-pixel progress.](figures/scaler-timing-path.svg)
+
+*Fig. 8. The active window gates reads. Backpressure freezes accepted-pixel progress.* [Draw.io source](figures/scaler-timing-path.drawio)

@@ -1,36 +1,32 @@
-# 组合 IP 接口
+# Composite IP interface
 
-## 端口与像素
+**English** · [简体中文](composite-ip-api.zh-CN.md)
 
-| 接口 | 方向与用途 |
+| Port | Function |
 |---|---|
-| S_AXIS_VIDEO | 输入，每次有效传输一个 24 位像素 |
-| S_AXI | AXI-Lite 控制、输入尺寸、状态及音频寄存器 |
-| S_AXIS_AUDIO_PCM | 编入音频能力时接收双声道 24 位 PCM |
-| aclk / aresetn | 视频与控制时钟、低有效复位 |
-| audio_pcm_clk | PCM 输入时钟 |
-| hdmi_ref_clk | 输出时序参考时钟 |
-| TMDS | 三对差分数据和一对差分时钟输出 |
+| S_AXIS_VIDEO | One 24-bit pixel per accepted transfer |
+| S_AXI | AXI-Lite controls, input dimensions, status and audio |
+| S_AXIS_AUDIO_PCM | Optional stereo 24-bit PCM |
+| aclk / aresetn | Video and control clock and active-low reset |
+| audio_pcm_clk | PCM input clock |
+| hdmi_ref_clk | Output timing reference |
+| TMDS | Three differential data outputs and one clock pair |
 
-遵循 AMD UG934 的 RBG 分量顺序，TDATA[23:16]、[15:8]、[7:0] 分别为 R、B、G。TUSER[0] 标记帧首，TLAST 标记行尾。TVALID 为 1 且 TREADY 为 0 时保持数据与标志稳定。视频流不携带独立的行场同步及消隐字段。
+Follow UG934 RBG ordering. TDATA[23:16], [15:8] and [7:0] carry R, B and G. TUSER[0] marks SOF and TLAST marks EOL. Hold pixel and flags while valid and stalled. The stream omits sync and blanking.
 
-## 输出能力
+| Mode ID | VIC | Active size | Rate |
+|---:|---:|---:|---|
+| 0 | 1 | 640x480 | 60 Hz mandatory |
+| 1 | 4 | 1280x720 | 60 Hz optional |
+| 2 | 34 | 1920x1080 | 30 Hz optional |
+| 3 | 16 | 1920x1080 | 60 Hz optional |
 
-| Mode ID | VIC | 有效区域 | 刷新率 |
-|---:|---:|---:|---:|
-| 0 | 1 | 640x480 | 60 Hz, 必选 |
-| 1 | 4 | 1280x720 | 60 Hz, 可选 |
-| 2 | 34 | 1920x1080 | 30 Hz, 可选 |
-| 3 | 16 | 1920x1080 | 60 Hz, 可选 |
+Selected modes determine maximum dimensions. DVI-only defaults off. Enabling it disables HDMI audio, rate and YCbCr controls, preserves saved audio values and removes packet and audio hardware. HDMI can switch between RGB and YCbCr 4:4:4 at runtime.
 
-最大宽高由所选模式推导。DVI-only 默认关闭。勾选后禁用 HDMI 音频、采样率和 YCbCr 相关控件，保留音频选项的原值。综合删除 HDMI 音频及数据包逻辑。支持 HDMI 时可以运行时选择 RGB 或 YCbCr 4:4:4。
+## PS sequence
 
-## PS 配置顺序
-
-1. 消费端平台适配器读取 HPD 与 EDID。
-2. 调用 VideoOut_GetBuildCapabilities 读取实例化的 XGUI 模式掩码、DVI-only 和音频能力，再调用 VideoOut_SelectEdidMode 选择 EDID 与已编译模式的交集。
-3. 先把源或 VPSS 配置成选定 VIC 的尺寸和 24-bit RBG AXI Video 输出。
-4. 调用 VideoOut_ConfigureMode，传入 selection、build capabilities 和实际输入宽高。
-5. 轮询 VideoOut_GetStatus，确认配置就绪且模式切换不再 busy。
-
-配置被拒绝时检查输入宽高和能力掩码，详见[寄存器](register-map.md)与[迁移说明](compatibility.md)。
+1. Read HPD and EDID using platform callbacks.
+2. Read the mode mask, DVI-only and audio with VideoOut_GetBuildCapabilities. Select the EDID intersection with VideoOut_SelectEdidMode.
+3. Prepare matching 24-bit RBG frames upstream.
+4. Pass selection, capabilities and actual dimensions to VideoOut_ConfigureMode.
+5. Poll VideoOut_GetStatus until ready and idle. On rejection check dimensions and mask. See [registers](register-map.md) and [migration](compatibility.md).

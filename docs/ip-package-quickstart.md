@@ -1,22 +1,24 @@
-# EmbeddedVideoIP 发布包接入
+# EmbeddedVideoIP package quick start
 
-先用固定的 640 × 480 RGB 彩条验证视频通路，再启用自动选模和音频。以下步骤适用于 v1.1.2、Vivado 2025.2.1 和 Zynq-7000。
+**English** · [简体中文](ip-package-quickstart.zh-CN.md)
 
-## 在 Vivado 中接线
+Bring up 640 × 480 RGB bars first, then enable automatic selection and audio. This guide targets v1.1.2, Vivado 2025.2.1 and Zynq-7000.
 
-从[同一次发布](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2)下载两个 ZIP 和 `SHA256SUMS`。在下载目录执行 `sha256sum -c SHA256SUMS`，确认两项均为 `OK` 后解压。
+## Vivado wiring
 
-1. 添加 IP Repository，选择 `embedded-video-ip/ip_repo`。目录中应有 `panfpga/embedded_video_ip/component.xml`。实例化 `panfpga.org:video:embedded_video_ip:2.0`，核对 `coreRevision 5`。1.0.4 的旧 XCI 需要重新实例化。
-2. 保留 VIC 1，按需勾选其他模式。初次调试关闭 `ENABLE_HDMI_AUDIO`。若以后需要 HDMI，请保留 `DVI_ONLY=0`。此时仍可在运行时使用 DVI。
-3. 将 `s_axi` 接到处理器的 AXI 互连，分配寄存器基地址。`aclk` 驱动控制和视频接口，`aresetn` 低有效。`hdmi_ref_clk` 输入 50 MHz，`tmds_tx` 接板上的时钟和数据差分对。按实际器件和原理图配置引脚与时序约束。
-4. 将上游接到 `s_axis_video`。每拍 1 像素，遵循 AMD UG934。`TDATA[23:16]` 为 R，`[15:8]` 为 B，`[7:0]` 为 G。纯红、纯绿、纯蓝分别送 `0xFF0000`、`0x0000FF` 和 `0x00FF00`。
-5. 仅发送有效像素。第一行第一个像素置 `TUSER[0]`，每行最后一个像素置 `TLAST`。当 `TVALID=1` 且 `TREADY=0` 时，保持数据和标志稳定。640 × 480 每行应有 640 次握手，每帧有 480 个行尾。
+Download both ZIPs and SHA256SUMS from [the same release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2). Run `sha256sum -c SHA256SUMS` and require two OK results before extraction.
 
-源尺寸不匹配时，先在上游缩放。HDMI 选择 YCbCr 4:4:4 时，输入仍为 RGB。XGUI 中的 `COLORIMETRY` 和 `YCC_RANGE` 决定转换矩阵和范围。
+1. Add `embedded-video-ip/ip_repo` containing `panfpga/embedded_video_ip/component.xml`. Instantiate `panfpga.org:video:embedded_video_ip:2.0`, coreRevision 5. Replace 1.0.4 XCI files.
+2. Keep VIC 1. Disable ENABLE_HDMI_AUDIO for bring-up. Keep DVI_ONLY=0 to retain HDMI for later.
+3. Connect s_axi to the processor interconnect and assign a base address. Share aclk and active-low aresetn with video. Supply 50 MHz on hdmi_ref_clk and constrain tmds_tx data and clock pairs per schematic.
+4. Drive s_axis_video with one active pixel per beat. Pack R in [23:16], B in [15:8], G in [7:0]. Red, green and blue are 0xFF0000, 0x0000FF and 0x00FF00 respectively.
+5. Assert TUSER[0] on the first pixel and TLAST at every line end. Hold markers and data under backpressure. Expect 640 handshakes per line and 480 line ends per frame.
 
-## 在 Vitis 中启动固定模式
+Scale upstream. Always feed RGB. COLORIMETRY and YCC_RANGE configure YCbCr output conversion.
 
-将 PS 包内的 `Video/Lib` 加入应用。头文件目录为 `Video/Lib/Inc` 和 `Video/Lib/XilinxZynq7000`。编译以下文件。
+## Fixed mode in Vitis
+
+Add Video/Lib with include paths Video/Lib/Inc and Video/Lib/XilinxZynq7000. Compile these files.
 
 ```text
 Video/Lib/Src/video_out.c
@@ -24,9 +26,7 @@ Video/Lib/Src/video_edid.c
 Video/Lib/XilinxZynq7000/video_out_xilinx.c
 ```
 
-用 `VideoOutXilinx_Bind(&adapter, base)` 绑定 Vivado 分配的基地址。返回 0 后调用 `VideoOutIo io = VideoOutXilinx_GetIo(&adapter);`。使用 `io` 期间要保持 `adapter` 有效。
-
-下面的函数分两步调用。先用 `first=1` 提交模式。若返回 1，下一次任务调度时用 `first=0` 查询进度。应用应按系统时钟设置超时，超时后读取诊断状态。返回 0 表示已请求接收视频，负值表示配置失败。
+Call `VideoOutXilinx_Bind(&adapter, base)`. On zero, use `VideoOutIo io = VideoOutXilinx_GetIo(&adapter);` and keep adapter alive. Submit with first=1. On return 1, poll on a later task invocation with first=0. Bound the wait and read diagnostics on timeout. Zero means reception requested. Negative values indicate failure.
 
 ```c
 #include "video_out.h"
@@ -52,46 +52,35 @@ int start_vga_step(const VideoOutIo *io, int first)
 }
 ```
 
-让视频源从完整帧开始发送。间隔约 100 ms 读两次 `VideoOut_GetStatus`，确认 `enabled=1`、`frame_count` 增长、`frame_error_flags=0` 和 `phy_errors=0`。帧计数只说明 IP 接受了帧首，还要在显示器上检查彩条和边界。
+Start at a complete frame. Read VideoOut_GetStatus twice about 100 ms apart. Check enabled=1, increasing frame_count, frame_error_flags=0 and phy_errors=0. Inspect colors and edges on the display.
 
-## 改用显示器自动选模
+## Automatic mode selection
 
-平台提供 HPD 电平、DDC 读回调和发送端能力。用 `VideoOut_ConnectionInit` 初始化一次连接状态，用 `VideoOut_GetBuildCapabilities` 读取硬件能力。每轮调用一次 `VideoOut_UpdateConnection`，跨轮保留连接状态。
+Supply HPD, DDC callbacks and transmitter capabilities. Initialize once with VideoOut_ConnectionInit. Read VideoOut_GetBuildCapabilities. Preserve state between VideoOut_UpdateConnection calls.
 
-| 返回状态（省略 `VIDEO_OUT_POLICY_`） | 应用处理 |
+| Result without VIDEO_OUT_POLICY_ | Action |
 |---|---|
-| `DISCONNECTED` | HPD 低，输入已关闭。等待重新连接 |
-| `RETRYING` | HPD 高，读取或校验失败。下一轮重试 |
-| `DVI_FALLBACK` | 连续 3 次失败。上游切到 640 × 480，提交 VIC 1、RGB、无音频 |
-| `NO_COMMON_MODE` | EDID 有效，但与硬件没有共同模式。检查模式掩码，不强制回退 |
-| `READY` | 按 `selection.vic` 准备上游，检查链路和音频能力后提交 |
-| `ERROR` | 检查参数、寄存器访问和平台回调 |
+| DISCONNECTED | HPD low, input disabled. Wait for reconnect |
+| RETRYING | HPD high, retry failed read or validation |
+| DVI_FALLBACK | After three failures set 640 × 480 upstream, VIC 1, RGB and no audio |
+| NO_COMMON_MODE | Valid EDID but no overlap. Check mask and avoid forced fallback |
+| READY | Prepare selection.vic upstream and check link and audio |
+| ERROR | Inspect arguments, register access and callbacks |
 
-已有解析好的 EDID 时，可直接调用 `VideoOut_SelectEdidMode`。有效 EDID 缺少 HDMI VSDB 时按 DVI 处理。只在选定配置变化时重新提交。暂停上游，配置源或 VPSS 后调用以下接口。`width` 和 `height` 必须等于所选 VIC 的有效尺寸。
+Use VideoOut_SelectEdidMode for parsed EDID. Missing HDMI VSDB means DVI. Recommit only changes. Pause and configure upstream or VPSS to the selected active width and height.
 
 ```c
-/* RGB，关闭音频，静音，启用视频。 */
+/* RGB, audio off, muted, video enabled. */
 int rc = VideoOut_ConfigureMode(&io, &selection, &caps, width, height,
                                 VIDEO_OUT_COLOR_RGB, 0, 1, 1);
 ```
 
-返回 0 后等待 `mode_busy=0`，确认 `active_mode` 与目标模式编号一致，再从帧首恢复视频。注意 `active_mode` 是 0～3 的编号，对应 VIC 1、4、34、16。
+On zero wait for mode_busy=0 and check active_mode before restarting at SOF. IDs 0 to 3 correspond to VIC 1, 4, 34 and 16.
 
-## 加入 HDMI 音频
+## Audio
 
-启用 `ENABLE_HDMI_AUDIO`，选择采样率，连接 `audio_pcm_clk` 和 `s_axis_audio_pcm`。每次有效握手传一对有符号样本，`TDATA[23:0]` 为左声道，`TDATA[47:24]` 为右声道。采样率由有效样本的到达速率决定，不能用总线时钟频率代替。
+Enable ENABLE_HDMI_AUDIO, choose rate and connect audio_pcm_clk and s_axis_audio_pcm. Each handshake carries signed left [23:0] and right [47:24]. Accepted samples determine rate. Confirm sink support for 24-bit stereo. Use `1, 0, 1` as the final VideoOut_ConfigureMode arguments. Use VideoOut_SetAudioMute and VideoOut_SetAudioGainQ15 with 32768 for unity.
 
-确认显示器支持所选采样率下的双声道 24 位 LPCM。将 `VideoOut_ConfigureMode` 最后三个参数改为 `1, 0, 1`。用 `VideoOut_SetAudioMute` 控制静音，用 `VideoOut_SetAudioGainQ15` 设置增益，32768 为原幅度。
+## Troubleshooting
 
-## 按现象排查
-
-| 现象 | 优先检查 |
-|---|---|
-| 模式提交失败 | 检查硬件模式掩码、输入宽高、DVI-only、色彩和音频能力。确认没有把 VIC 当作模式编号 |
-| 计数不增长 | 检查 `aresetn`、`enabled`、`TVALID/TREADY` 和首像素的 `TUSER[0]` |
-| 绿蓝互换 | 检查 RBG 字节顺序。先用纯色验证 |
-| `FRAME_ERRORS` 非零 | 位 0 查行宽，位 1 查帧高，位 2 查首个 SOF 前的数据。帧高在下一帧 SOF 才检查 |
-| 帧计数增长但无画面 | 检查参考时钟、PHY 错误、TMDS 约束、显示器支持的模式和布线后时序 |
-| 有画面但无声音 | 检查 HDMI 链路、EDID、静音、增益和 `AUDIO_STATUS` 的欠载或溢出位 |
-
-寄存器偏移见[寄存器表](https://github.com/ArthurPan2026/EmbeddedVideoIP/blob/main/docs/register-map.md)。硬件 ZIP 内也有 `docs/register-map.md`。
+Check mask, size, DVI-only, mode ID and capabilities for failed commits. For a stalled frame count check reset, enable, handshake and TUSER[0]. Swapped green and blue suggest incorrect RBG packing. FRAME_ERRORS bits 0, 1 and 2 indicate width, height checked at next SOF and data before SOF. For blank output check reference, PHY, TMDS constraints, sink and routing. For silence inspect HDMI, EDID, mute, gain and AUDIO_STATUS. See the [register map](https://github.com/ArthurPan2026/EmbeddedVideoIP/blob/main/docs/register-map.md) or docs/register-map.md in the ZIP.

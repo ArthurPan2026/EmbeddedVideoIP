@@ -1,71 +1,60 @@
-# AXI-Lite 寄存器
+# AXI4-Lite registers
 
-地址均为字节偏移，数据宽度为 32 位，写操作遵循 WSTRB。模式不支持、输入尺寸不符、链路组合非法或字段越界时返回 SLVERR。
+**English** · [简体中文](register-map.zh-CN.md)
 
-## 寄存器总览
+Offsets are bytes. Writes use WSTRB on a 32-bit bus. Unsupported modes, mismatched dimensions, illegal links and out-of-range fields return SLVERR.
 
-| 偏移 | 名称 | 访问 | 含义 |
-|---:|---|---|---|
-| 0x00 | CONTROL | R/W | 视频使能、VIC、链路、色彩、音频、提交与清错 |
-| 0x04 | INPUT_SIZE | R/W | [15:0] 输入宽度，[31:16] 输入高度 |
-| 0x08 | STATUS | R | 流状态、模式掩码、链路能力、时钟诊断与 PHY 错误 |
-| 0x0C | FRAME_COUNT | R | 已接受的帧首标志数量 |
-| 0x10 | FRAME_ERRORS | R | SOF/EOL 尺寸监测的锁存错误 |
-| 0x14 | AUDIO_GAIN_Q15 | R/W | 无符号 Q1.15 HDMI PCM 增益，范围 0～32768 |
-| 0x18 | AUDIO_STATUS | R | 音频使能、FIFO 欠载或溢出、PHY 错误 |
+| Offset | Name | Access | Meaning |
+|---|---|---|---|
+| 0x00 | CONTROL | R/W | Stream, mode, link, color, audio, commit and clear |
+| 0x04 | INPUT_SIZE | R/W | Width [15:0], height [31:16] |
+| 0x08 | STATUS | R | Stream, mask, capabilities, clocks and PHY |
+| 0x0C | FRAME_COUNT | R | Accepted SOF count |
+| 0x10 | FRAME_ERRORS | R | Sticky dimension errors |
+| 0x14 | AUDIO_GAIN_Q15 | R/W | Unsigned HDMI gain from 0 to 32768 |
+| 0x18 | AUDIO_STATUS | R | Audio enable, FIFO and PHY faults |
 
 ### CONTROL (0x00)
 
-| Bits | 名称 | 含义 |
-|---:|---|---|
-| 0 | STREAM_ENABLE | 允许接收 AXI 视频输入 |
-| 2:1 | MODE | 0 为 VIC 1 640×480p60，1 为 VIC 4 1280×720p60，2 为 VIC 34 1920×1080p30，3 为 VIC 16 1920×1080p60 |
-| 3 | HDMI_LINK | 0 选 DVI，1 选 HDMI，DVI-only 不支持 1 |
-| 4 | YCBCR | 0 选 RGB，1 选 YCbCr 4:4:4。DVI 安全模式和 DVI-only 忽略此位 |
-| 5 | HDMI_AUDIO_ENABLE | 请求 HDMI 音频，需要硬件能力及 HDMI 链路 |
-| 6 | AUDIO_MUTE | 请求静音 |
-| 7 | MODE_COMMIT | 写 1 原子提交暂存尺寸及链路、模式和色彩 |
-| 8 | CLEAR_ERRORS | 写 1 清除模式、帧和音频锁存错误 |
+| Bits | Name | Meaning |
+|---|---|---|
+| 0 | STREAM_ENABLE | Accept AXI video |
+| 2:1 | MODE | IDs 0, 1, 2, 3 select VIC 1, 4, 34, 16 respectively (480p60, 720p60, 1080p30, 1080p60) |
+| 3 | HDMI_LINK | 0 DVI, 1 HDMI if supported |
+| 4 | YCBCR | 0 RGB, 1 YCbCr 4:4:4. Ignored in DVI-safe and DVI-only modes |
+| 5 | HDMI_AUDIO_ENABLE | Request audio on a capable HDMI link |
+| 6 | AUDIO_MUTE | Request mute |
+| 7 | MODE_COMMIT | Write 1 to commit staged dimensions, link, mode and color atomically |
+| 8 | CLEAR_ERRORS | Write 1 to clear latched mode, frame and audio errors |
 
-修改位 4:1 必须在同一次写入中置 MODE_COMMIT。拒绝写入时保留原配置。VIC 变化或重试失败模式时才重启时钟切换。相同 VIC 下可原子更新链路、色彩和音频。位 7、8 为脉冲，读回为零。
+Set MODE_COMMIT in the same write as changes to bits 4:1. Rejected writes preserve the previous configuration. Only a VIC change or retry of a failed mode restarts clocks. Same-VIC link, color and audio updates are atomic. Bits 7 and 8 read zero.
 
 ### STATUS (0x08)
 
-| Bits | 含义 |
-|---:|---|
-| 0 | 输入流已启用 |
-| 1 | 模式切换忙 |
-| 2 | 模式切换错误 |
-| 4:3 | 当前模式编号 |
-| 5 | 暂存尺寸与已编入的模式匹配 |
-| 9:6 | 编译模式掩码，最低位 VIC 1 恒为 1，其余依次为 VIC 4、34、16 |
-| 10 | 仅支持 DVI |
-| 11 | 软件请求的 HDMI 链路位 |
-| 12 | 存在锁存的帧尺寸错误 |
-| 18:13 | 发送器时钟和运行时诊断状态 |
-| 20:19 | 同步后的 TMDS PHY 错误位 |
-| 21 | 已编入 HDMI 音频能力 |
-| 24:22 | 采样率编号 0～4 分别对应 32、44.1、48、96、192 kHz |
+| Bits | Meaning |
+|---|---|
+| 0 | Input enabled |
+| 1 | Transition busy |
+| 2 | Transition error |
+| 4:3 | Current mode ID |
+| 5 | Staged dimensions match a compiled mode |
+| 9:6 | Mode mask from low to high, VIC 1 (always set), 4, 34, 16 |
+| 10 | DVI-only build |
+| 11 | Requested HDMI link |
+| 12 | Latched dimension fault |
+| 18:13 | Clock and runtime diagnostics |
+| 20:19 | Synchronized PHY errors |
+| 21 | HDMI audio compiled in |
+| 24:22 | IDs 0 through 4 select 32, 44.1, 48, 96 and 192 kHz |
 
 ### FRAME_ERRORS (0x10)
 
-| Bit | 含义 |
-|---:|---|
-| 0 | 接收的行长度与设定宽度不同 |
-| 1 | 帧行数与设定高度不同，在下一帧 SOF 检查 |
-| 2 | 首个 SOF 前收到视频数据 |
-
-仅在 TVALID 与 TREADY 同时有效时计数。尺寸错误只用于诊断，不裁剪输入。
+Bit 0 indicates wrong line length. Bit 1 indicates wrong frame height checked at the next SOF. Bit 2 indicates data before the first SOF. Only TVALID and TREADY together count. Diagnostics leave pixels unchanged.
 
 ### AUDIO_STATUS (0x18)
 
-| Bit | 含义 |
-|---:|---|
-| 0 | HDMI 音频包已启用 |
-| 1 | 音频 FIFO 欠载锁存 |
-| 2 | 音频 FIFO 溢出锁存 |
-| 4:3 | 同步后的 TMDS PHY 错误位 |
+Bit 0 enables audio packets. Bits 1 and 2 latch FIFO underflow and overflow. Bits 4:3 report synchronized TMDS PHY errors.
 
-## 提交顺序
+## Commit
 
-先配置视频源或 VPSS，再将目标宽高写入 INPUT_SIZE。将 VIC、链路、色彩、音频与 MODE_COMMIT 一并写入 CONTROL，等待 STATUS[1] 清零并检查错误。输入宽高必须与目标模式一致。
+Configure the source or VPSS, write matching active dimensions to INPUT_SIZE, then write mode, link, color, audio and MODE_COMMIT together. Wait for STATUS[1] to clear and check errors.
