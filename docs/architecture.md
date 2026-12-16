@@ -8,13 +8,15 @@ Sampling, lane alignment and symbol decoding feed separate asynchronous video an
 
 ## TX path
 
-![The host scales first. The IP accepts one pixel per transfer and generates TMDS.](figures/video-overview.svg)
+![Each instance implements TX or RX. Scaling is external.](figures/video-overview.svg)
 
-*Fig. 1. The host scales first. The IP accepts one pixel per transfer and generates TMDS.* [Draw.io source](figures/video-overview.drawio)
+*Fig. 1. Each instance implements TX or RX. Scaling is external.* [Draw.io source](figures/video-overview.drawio)
 
 A transfer requires TVALID and TREADY. SOF latches dimensions for the entire frame. SOF and EOL errors are diagnostic only. Select a common mode using XGUI capabilities and EDID, resize upstream and commit the link and mode together. Same-VIC color and link changes keep the clocks running. See [sink handling](compatibility.md).
 
 ## Clocks and packets
+
+TX derives the reference clocks from a 50 MHz input through a PLL. The MMCM supplies a 5× DDR clock and two pixel-rate clocks. On RX, CLKOUT1 drives BUFR in bypass mode and BUFG in parallel. The 200 MHz rx_ref_clk calibrates IDELAYE2. The output clock rx_axis_clk is independent. The test fixture uses 200 MHz for that clock.
 
 HDMI buffers asynchronous PCM at the configured rate and schedules ACR and InfoFrames. DVI sends only video and control symbols. The 7-series serializer has eight minimum-period violations at 1080p60 on XC7Z020-1.
 
@@ -26,9 +28,9 @@ HDMI buffers asynchronous PCM at the configured rate and schedules ACR and InfoF
 
 *Fig. 3. The scheduler shares three TMDS lanes between video and data islands.* [Draw.io source](figures/packet-pipeline.drawio)
 
-![Priority is ACR, AVI, Audio InfoFrame, then samples. Disabling audio cancels pending non-ACR audio offers.](figures/packet-staging-boundary.svg)
+![Eligible packets take priority in this order — ACR, AVI, Audio InfoFrame, then samples. Only AVI can stay pending when audio is disabled.](figures/packet-staging-boundary.svg)
 
-*Fig. 4. Priority is ACR, AVI, Audio InfoFrame, then samples. Disabling audio cancels pending non-ACR audio offers.* [Draw.io source](figures/packet-staging-boundary.drawio)
+*Fig. 4. Eligible packets take priority in this order — ACR, AVI, Audio InfoFrame, then samples. Only AVI can stay pending when audio is disabled.* [Draw.io source](figures/packet-staging-boundary.drawio)
 
 ## Historical scaler design
 

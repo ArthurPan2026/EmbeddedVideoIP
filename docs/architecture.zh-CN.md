@@ -2,9 +2,9 @@
 
 [English](architecture.md) · **简体中文**
 
-![上游完成缩放，IP 每次握手接收一个像素并产生 TMDS。](figures/video-overview.zh-CN.svg)
+![单个实例选择发送或接收。缩放由上游完成。](figures/video-overview.zh-CN.svg)
 
-*图 1. 上游完成缩放，IP 每次握手接收一个像素并产生 TMDS。* [Draw.io 图源](figures/video-overview.zh-CN.drawio)
+*图 1. 单个实例选择发送或接收。缩放由上游完成。* [Draw.io 图源](figures/video-overview.zh-CN.drawio)
 
 ## RX 接收路径
 
@@ -20,6 +20,8 @@ XGUI 决定可用 VIC、音频和 DVI 能力，PS 根据显示设备 EDID 选择
 
 ## 音频和 TMDS
 
+TX 的 PLL 从 50 MHz 输入生成各模式的参考时钟。MMCM 提供一路 5 倍频 DDR 时钟和两路像素频率时钟。RX 的 CLKOUT1 并行驱动直通模式的 BUFR 和全局 BUFG。200 MHz 的 rx_ref_clk 用于校准 IDELAYE2。输出流使用独立的 rx_axis_clk，测试平台将其设为 200 MHz。
+
 HDMI 路径对 PCM 样本进行跨时钟域缓冲并调度音频、ACR 与 InfoFrame。DVI 路径仅发视频和控制符号。采样率由编译配置确定。发送端使用 7 系列串行化资源。
 
 XC7Z020-1 在 1080p60 下有 8 条串行器最小周期违例。
@@ -32,9 +34,9 @@ XC7Z020-1 在 1080p60 下有 8 条串行器最小周期违例。
 
 *图 3. 调度器让视频和数据岛分时使用三条 TMDS 数据通道。* [Draw.io 图源](figures/packet-pipeline.zh-CN.drawio)
 
-![优先级依次为 ACR、AVI、音频信息帧和样本。关闭音频时取消待发的非 ACR 音频包。](figures/packet-staging-boundary.zh-CN.svg)
+![满足发送条件的包按 ACR、AVI、音频信息帧、样本的顺序仲裁。关闭音频后仅 AVI 可保持待发。](figures/packet-staging-boundary.zh-CN.svg)
 
-*图 4. 优先级依次为 ACR、AVI、音频信息帧和样本。关闭音频时取消待发的非 ACR 音频包。* [Draw.io 图源](figures/packet-staging-boundary.zh-CN.drawio)
+*图 4. 满足发送条件的包按 ACR、AVI、音频信息帧、样本的顺序仲裁。关闭音频后仅 AVI 可保持待发。* [Draw.io 图源](figures/packet-staging-boundary.zh-CN.drawio)
 
 ## 历史缩放器设计
 
