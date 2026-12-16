@@ -327,7 +327,7 @@ def main():
                "|编号|PDF / 印刷页|项目|状态|证据或适用条件|" if zh else "|ID|PDF / print|Test|Status|Evidence or condition|","|---|---|---|---|---|"]
         if board:
             report=result["suite"]
-            lines[3:3]=[
+            lines[5:5]=[
                 ("## 实板自动验收通过，CTS 仍不完整" if zh else "## Automated board checks passed. CTS remains incomplete."),"",
                 (f'实板总耗时 {inv["board_wall_seconds"]:.3f} 秒。涵盖 72 条有向切换、45 组 RGB 音视频、9 组 YCbCr 4:4:4、12 组标清色彩和 4 组压力测试。另行完成 259 个日志负例。' if zh else
                  f'Board wall time {inv["board_wall_seconds"]:.3f} s. Coverage includes 72 transitions, 45 RGB audio/video combinations, 9 YCbCr 4:4:4 modes, 12 SD color cases and 4 stress vectors. Offline mutation tests rejected 259 cases.'),"",
