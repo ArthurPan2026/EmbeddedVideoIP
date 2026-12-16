@@ -1,8 +1,12 @@
-# Video output architecture
+# EmbeddedVideoIP V2.1 architecture
 
 **English** · [简体中文](architecture.zh-CN.md)
 
-## Current interface
+## RX path
+
+Sampling, lane alignment and symbol decoding feed separate asynchronous video and PCM FIFOs. RX checks header and subpacket BCH and parses AVI, Audio InfoFrames and ACR. Video holds 2048 beats and PCM holds 512 beats. Both outputs use rx_axis_clk. Status snapshots cross to the control domain. See the [integration manual](integration.md).
+
+## TX path
 
 ![The host scales first. The IP accepts one pixel per transfer and generates TMDS.](figures/video-overview.svg)
 

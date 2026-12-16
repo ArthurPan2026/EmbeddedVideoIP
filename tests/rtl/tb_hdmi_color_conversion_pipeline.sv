@@ -35,28 +35,28 @@ module tb_hdmi_color_conversion_pipeline;
     .rgb_rbg(rgb_input), .ycbcr_rbg(y601_limited_reference)
   );
   hdmi_rgb_to_ycbcr444_pipeline #(.COLORIMETRY(0), .YCC_RANGE(0), .LATENCY(PIPELINE_LATENCY)) u_y601_limited_pipeline (
-    .pixel_clk(pixel_clk), .resetn(resetn), .rgb_rbg(rgb_input), .ycbcr_rbg(y601_limited_output)
+    .pixel_clk(pixel_clk), .resetn(resetn), .use_709(1'b0), .rgb_rbg(rgb_input), .ycbcr_rbg(y601_limited_output)
   );
 
   hdmi_rgb_to_ycbcr444 #(.COLORIMETRY(0), .YCC_RANGE(1)) u_y601_full_reference (
     .rgb_rbg(rgb_input), .ycbcr_rbg(y601_full_reference)
   );
   hdmi_rgb_to_ycbcr444_pipeline #(.COLORIMETRY(0), .YCC_RANGE(1), .LATENCY(PIPELINE_LATENCY)) u_y601_full_pipeline (
-    .pixel_clk(pixel_clk), .resetn(resetn), .rgb_rbg(rgb_input), .ycbcr_rbg(y601_full_output)
+    .pixel_clk(pixel_clk), .resetn(resetn), .use_709(1'b0), .rgb_rbg(rgb_input), .ycbcr_rbg(y601_full_output)
   );
 
   hdmi_rgb_to_ycbcr444 #(.COLORIMETRY(1), .YCC_RANGE(0)) u_y709_limited_reference (
     .rgb_rbg(rgb_input), .ycbcr_rbg(y709_limited_reference)
   );
   hdmi_rgb_to_ycbcr444_pipeline #(.COLORIMETRY(1), .YCC_RANGE(0), .LATENCY(PIPELINE_LATENCY)) u_y709_limited_pipeline (
-    .pixel_clk(pixel_clk), .resetn(resetn), .rgb_rbg(rgb_input), .ycbcr_rbg(y709_limited_output)
+    .pixel_clk(pixel_clk), .resetn(resetn), .use_709(1'b1), .rgb_rbg(rgb_input), .ycbcr_rbg(y709_limited_output)
   );
 
   hdmi_rgb_to_ycbcr444 #(.COLORIMETRY(1), .YCC_RANGE(1)) u_y709_full_reference (
     .rgb_rbg(rgb_input), .ycbcr_rbg(y709_full_reference)
   );
   hdmi_rgb_to_ycbcr444_pipeline #(.COLORIMETRY(1), .YCC_RANGE(1), .LATENCY(PIPELINE_LATENCY)) u_y709_full_pipeline (
-    .pixel_clk(pixel_clk), .resetn(resetn), .rgb_rbg(rgb_input), .ycbcr_rbg(y709_full_output)
+    .pixel_clk(pixel_clk), .resetn(resetn), .use_709(1'b1), .rgb_rbg(rgb_input), .ycbcr_rbg(y709_full_output)
   );
 
   always @(posedge pixel_clk) begin

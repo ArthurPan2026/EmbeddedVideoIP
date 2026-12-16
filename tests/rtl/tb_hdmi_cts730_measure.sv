@@ -8,7 +8,7 @@ module tb_hdmi_cts730_measure #(
   parameter bit USE_PHASE_PACKETIZER=1'b0,
   parameter bit REQUIRE_TWO_THIRDS=1'b0
 );
-  localparam integer PCLK = (PROFILE==0) ? 25_178_571 :
+  localparam integer PCLK = (PROFILE==0) ? 25_169_492 :
                             ((PROFILE==1 || PROFILE==2) ? 74_250_000 : 148_500_000);
   localparam integer H_TOTAL = (PROFILE==0) ? 800 : (PROFILE==1) ? 1650 : 2200;
   localparam integer H_ACTIVE = (PROFILE==0) ? 640 : (PROFILE==1) ? 1280 : 1920;
@@ -132,7 +132,7 @@ module tb_hdmi_cts730_measure #(
     .AUDIO_SAMPLE_RATE_HZ(AUDIO_RATE), .FIFO_ADDR_WIDTH(4),
     .ACR_N(ACR_N),
     .USE_PACKET_PHASE_CREDIT(USE_PHASE_PACKETIZER),
-    .USE_VIDEO_PROFILE_CLOCKS(1'b1), .VGA_PROFILE_CLOCK_HZ(25_178_571)
+    .USE_VIDEO_PROFILE_CLOCKS(1'b1), .VGA_PROFILE_CLOCK_HZ(25_169_492)
   ) audio_source (
     .pixel_clk(pixel_clk), .audio_pcm_clk(pixel_clk),
     .pixel_clock_hz(32'(PCLK)), .h_total(32'(H_TOTAL)), .video_vic(VIDEO_VIC),

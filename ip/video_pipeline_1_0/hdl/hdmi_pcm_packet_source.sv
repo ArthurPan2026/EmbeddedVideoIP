@@ -14,7 +14,7 @@ module hdmi_pcm_packet_source #(
       (AUDIO_SAMPLE_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_SAMPLE_RATE_HZ == 192_000) ? 24_576 : 6_144,
   parameter bit USE_VIDEO_PROFILE_CLOCKS = 1'b0,
-  parameter integer VGA_PROFILE_CLOCK_HZ = 25_178_571,
+  parameter integer VGA_PROFILE_CLOCK_HZ = 25_169_492,
   parameter integer HD_PROFILE_CLOCK_HZ = 74_250_000,
   parameter bit DYNAMIC_AVI_COLOR_MODE = 1'b0,
   parameter integer AVI_COLOR_MODE = 0,
@@ -55,12 +55,7 @@ module hdmi_pcm_packet_source #(
   output logic        audio_overflow_event
 );
   function automatic logic [31:0] profile_clock_from_vic(input logic [7:0] vic);
-    case (vic)
-      8'd1: profile_clock_from_vic = 32'(VGA_PROFILE_CLOCK_HZ);
-      8'd4, 8'd34: profile_clock_from_vic = 32'(HD_PROFILE_CLOCK_HZ);
-      8'd16: profile_clock_from_vic = 32'd148500000;
-      default: profile_clock_from_vic = 32'd0;
-    endcase
+    profile_clock_from_vic = evip_modes::pixel_hz(evip_modes::clock_for(evip_modes::from_vic(vic)));
   endfunction
 
   function automatic logic [35:0] phase_credit_next_threshold(
@@ -71,8 +66,8 @@ module hdmi_pcm_packet_source #(
     logic [35:0] runtime_clock_extended;
     begin
       if (USE_VIDEO_PROFILE_CLOCKS != 0) begin
-        case (vic)
-          8'd1: begin
+        case (evip_modes::clock_for(evip_modes::from_vic(vic)))
+          2'd0: begin
             case (total_pixel_clocks)
               4'd2: phase_credit_next_threshold = 36'(VGA_PROFILE_CLOCK_HZ * 2 - AUDIO_SAMPLE_RATE_HZ);
               4'd3: phase_credit_next_threshold = 36'(VGA_PROFILE_CLOCK_HZ * 3 - AUDIO_SAMPLE_RATE_HZ);
@@ -84,7 +79,7 @@ module hdmi_pcm_packet_source #(
               default: phase_credit_next_threshold = 36'd0;
             endcase
           end
-          8'd4, 8'd34: begin
+          2'd1: begin
             case (total_pixel_clocks)
               4'd2: phase_credit_next_threshold = 36'(HD_PROFILE_CLOCK_HZ * 2 - AUDIO_SAMPLE_RATE_HZ);
               4'd3: phase_credit_next_threshold = 36'(HD_PROFILE_CLOCK_HZ * 3 - AUDIO_SAMPLE_RATE_HZ);
@@ -96,7 +91,19 @@ module hdmi_pcm_packet_source #(
               default: phase_credit_next_threshold = 36'd0;
             endcase
           end
-          8'd16: begin
+          2'd2: begin
+            case (total_pixel_clocks)
+              4'd2: phase_credit_next_threshold = 36'(27_000_000 * 2 - AUDIO_SAMPLE_RATE_HZ);
+              4'd3: phase_credit_next_threshold = 36'(27_000_000 * 3 - AUDIO_SAMPLE_RATE_HZ);
+              4'd4: phase_credit_next_threshold = 36'(27_000_000 * 4 - AUDIO_SAMPLE_RATE_HZ);
+              4'd5: phase_credit_next_threshold = 36'(27_000_000 * 5 - AUDIO_SAMPLE_RATE_HZ);
+              4'd6: phase_credit_next_threshold = 36'(27_000_000 * 6 - AUDIO_SAMPLE_RATE_HZ);
+              4'd7: phase_credit_next_threshold = 36'(27_000_000 * 7 - AUDIO_SAMPLE_RATE_HZ);
+              4'd8: phase_credit_next_threshold = 36'(27_000_000 * 8 - AUDIO_SAMPLE_RATE_HZ);
+              default: phase_credit_next_threshold = 36'd0;
+            endcase
+          end
+          2'd3: begin
             case (total_pixel_clocks)
               4'd2: phase_credit_next_threshold = 36'd297000000 - 36'(AUDIO_SAMPLE_RATE_HZ);
               4'd3: phase_credit_next_threshold = 36'd445500000 - 36'(AUDIO_SAMPLE_RATE_HZ);
@@ -213,8 +220,8 @@ module hdmi_pcm_packet_source #(
   );
     begin
       if (USE_VIDEO_PROFILE_CLOCKS != 0) begin
-        case (vic)
-          8'd1: begin
+        case (evip_modes::clock_for(evip_modes::from_vic(vic)))
+          2'd0: begin
             case (sample_count)
               3'd1: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - VGA_PROFILE_CLOCK_HZ);
               3'd2: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - VGA_PROFILE_CLOCK_HZ * 2);
@@ -223,7 +230,7 @@ module hdmi_pcm_packet_source #(
               default: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
             endcase
           end
-          8'd4, 8'd34: begin
+          2'd1: begin
             case (sample_count)
               3'd1: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - HD_PROFILE_CLOCK_HZ);
               3'd2: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - HD_PROFILE_CLOCK_HZ * 2);
@@ -232,7 +239,16 @@ module hdmi_pcm_packet_source #(
               default: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
             endcase
           end
-          8'd16: begin
+          2'd2: begin
+            case (sample_count)
+              3'd1: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000);
+              3'd2: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 2);
+              3'd3: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 3);
+              3'd4: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 4);
+              default: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
+            endcase
+          end
+          2'd3: begin
             case (sample_count)
               3'd1: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 148500000);
               3'd2: sample_phase_delta_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ - 297000000);
@@ -260,8 +276,8 @@ module hdmi_pcm_packet_source #(
     logic signed [34:0] runtime_delta;
     begin
       if (USE_VIDEO_PROFILE_CLOCKS != 0) begin
-        case (vic)
-          8'd1: begin
+        case (evip_modes::clock_for(evip_modes::from_vic(vic)))
+          2'd0: begin
             case (sample_count)
               3'd1: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - VGA_PROFILE_CLOCK_HZ));
               3'd2: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - VGA_PROFILE_CLOCK_HZ * 2));
@@ -270,7 +286,7 @@ module hdmi_pcm_packet_source #(
               default: sample_phase_delta_magnitude_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
             endcase
           end
-          8'd4, 8'd34: begin
+          2'd1: begin
             case (sample_count)
               3'd1: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - HD_PROFILE_CLOCK_HZ));
               3'd2: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - HD_PROFILE_CLOCK_HZ * 2));
@@ -279,7 +295,16 @@ module hdmi_pcm_packet_source #(
               default: sample_phase_delta_magnitude_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
             endcase
           end
-          8'd16: begin
+          2'd2: begin
+            case (sample_count)
+              3'd1: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000));
+              3'd2: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 2));
+              3'd3: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 3));
+              3'd4: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 27_000_000 * 4));
+              default: sample_phase_delta_magnitude_for_packet = 35'(AUDIO_SAMPLE_RATE_HZ);
+            endcase
+          end
+          2'd3: begin
             case (sample_count)
               3'd1: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 148500000));
               3'd2: sample_phase_delta_magnitude_for_packet = phase_delta_magnitude(35'(AUDIO_SAMPLE_RATE_HZ - 297000000));
@@ -298,17 +323,13 @@ module hdmi_pcm_packet_source #(
   endfunction
 
   function automatic logic [31:0] profile_h_total_from_vic(input logic [7:0] vic);
-    case (vic)
-      8'd1: profile_h_total_from_vic = 32'd800;
-      8'd4: profile_h_total_from_vic = 32'd1650;
-      8'd34, 8'd16: profile_h_total_from_vic = 32'd2200;
-      default: profile_h_total_from_vic = 32'd0;
-    endcase
+    evip_modes::raster_t r;
+    r = evip_modes::timing(evip_modes::from_vic(vic));
+    profile_h_total_from_vic = 32'(r.ht);
   endfunction
 
   function automatic logic profile_vic_supported(input logic [7:0] vic);
-    profile_vic_supported = (vic == 8'd1) || (vic == 8'd4) ||
-                            (vic == 8'd34) || (vic == 8'd16);
+    profile_vic_supported = evip_modes::from_vic(vic) != 4'hf;
   endfunction
 
   function automatic logic [7:0] advance_frame_index(
@@ -355,6 +376,17 @@ module hdmi_pcm_packet_source #(
     logic sample_due;
     logic [ACR_PHASE_WIDTH-1:0] acr_line_phase;
     logic [63:0] acr_line_phase_increment;
+    // Elaboration-time arithmetic avoids putting a multiplier in the mode path.
+    wire [ACR_PHASE_WIDTH-1:0] line_step [0:15];
+    wire [ACR_PHASE_WIDTH-1:0] line_limit [0:15];
+    for (genvar m=0; m<16; m++) begin : g_acr_timing
+      localparam evip_modes::raster_t R = evip_modes::timing(4'(m));
+      localparam integer STEP = ACR_PACKET_RATE_HZ * R.ht;
+      localparam integer LIMIT = evip_modes::pixel_hz(R.clock_id) - STEP;
+      assign line_step[m] = ACR_PHASE_WIDTH'(STEP);
+      assign line_limit[m] = m < 9 ? ACR_PHASE_WIDTH'(LIMIT) : '0;
+    end
+    wire [3:0] format_index = evip_modes::from_vic(video_vic);
     logic [63:0] acr_line_phase_increment_comb;
     logic [ACR_PHASE_WIDTH-1:0] acr_line_phase_threshold;
     logic [ACR_PHASE_WIDTH-1:0] acr_line_phase_threshold_comb;
@@ -521,15 +553,7 @@ module hdmi_pcm_packet_source #(
           profile_vic_supported(video_vic) : (pixel_clock_hz > AUDIO_SAMPLE_RATE_HZ);
       sample_phase_threshold_comb = '0;
       if (USE_VIDEO_PROFILE_CLOCKS) begin
-        case (video_vic)
-          8'd1: sample_phase_threshold_comb =
-              SAMPLE_PHASE_WIDTH'(VGA_PROFILE_CLOCK_HZ - AUDIO_SAMPLE_RATE_HZ);
-          8'd4, 8'd34: sample_phase_threshold_comb =
-              SAMPLE_PHASE_WIDTH'(HD_PROFILE_CLOCK_HZ - AUDIO_SAMPLE_RATE_HZ);
-          8'd16: sample_phase_threshold_comb =
-              SAMPLE_PHASE_WIDTH'(148_500_000 - AUDIO_SAMPLE_RATE_HZ);
-          default: sample_phase_threshold_comb = '0;
-        endcase
+        sample_phase_threshold_comb = SAMPLE_PHASE_WIDTH'(scheduler_pixel_clock_hz - AUDIO_SAMPLE_RATE_HZ);
       end else if (pixel_clock_hz > AUDIO_SAMPLE_RATE_HZ) begin
         sample_phase_threshold_comb =
             SAMPLE_PHASE_WIDTH'(pixel_clock_hz - AUDIO_SAMPLE_RATE_HZ);
@@ -557,12 +581,7 @@ module hdmi_pcm_packet_source #(
         sample_phase_next = sample_phase + SAMPLE_PHASE_WIDTH'(AUDIO_SAMPLE_RATE_HZ);
 
       if (USE_VIDEO_PROFILE_CLOCKS) begin
-        case (video_vic)
-          8'd1: acr_line_phase_increment_comb = 64'(ACR_PACKET_RATE_HZ) * 64'd800;
-          8'd4: acr_line_phase_increment_comb = 64'(ACR_PACKET_RATE_HZ) * 64'd1650;
-          8'd34, 8'd16: acr_line_phase_increment_comb = 64'(ACR_PACKET_RATE_HZ) * 64'd2200;
-          default: acr_line_phase_increment_comb = 64'd0;
-        endcase
+        acr_line_phase_increment_comb = 64'(line_step[format_index]);
       end else begin
         acr_line_phase_increment_comb = 64'(ACR_PACKET_RATE_HZ) * 64'(h_total);
       end
@@ -574,17 +593,7 @@ module hdmi_pcm_packet_source #(
       // compare, rather than a 64-bit phase add followed by another compare.
       acr_line_phase_threshold_comb = '0;
       if (USE_VIDEO_PROFILE_CLOCKS) begin
-        case (video_vic)
-          8'd1: acr_line_phase_threshold_comb =
-              ACR_PHASE_WIDTH'(VGA_PROFILE_CLOCK_HZ - (ACR_PACKET_RATE_HZ * 800));
-          8'd4: acr_line_phase_threshold_comb =
-              ACR_PHASE_WIDTH'(HD_PROFILE_CLOCK_HZ - (ACR_PACKET_RATE_HZ * 1650));
-          8'd34: acr_line_phase_threshold_comb =
-              ACR_PHASE_WIDTH'(HD_PROFILE_CLOCK_HZ - (ACR_PACKET_RATE_HZ * 2200));
-          8'd16: acr_line_phase_threshold_comb =
-              ACR_PHASE_WIDTH'(148_500_000 - (ACR_PACKET_RATE_HZ * 2200));
-          default: acr_line_phase_threshold_comb = '0;
-        endcase
+        acr_line_phase_threshold_comb = line_limit[format_index];
       end else if ((scheduler_pixel_clock_hz != 32'd0) &&
                    (acr_line_phase_increment_comb < 64'(scheduler_pixel_clock_hz))) begin
         acr_line_phase_threshold_comb = ACR_PHASE_WIDTH'(
@@ -896,11 +905,28 @@ module hdmi_pcm_packet_source #(
     // must still meet their exact average update rate. Keep samples in the
     // primary line slot; use a due secondary slot for ACR and per-frame AVI/
     // Audio InfoFrame deadlines before spending that slot on another sample.
-    assign select_acr = acr_request && (second_slot_window || !sample_request);
+    // Two SD slots carry just over six samples per line at 192 kHz.
+    // After a metadata packet let the queue recover for two lines before
+    // using another slot for metadata. Keep requests pending until accepted.
+    logic [1:0] sd_recovery;
+    wire sd_high_rate = USE_PACKET_PHASE_CREDIT && AUDIO_SAMPLE_RATE_HZ == 192_000 &&
+                        (video_vic == 2 || video_vic == 3 || video_vic == 17 || video_vic == 18);
+    always_ff @(posedge pixel_clk or negedge pixel_aresetn) begin
+      if (!pixel_aresetn)
+        sd_recovery <= 0;
+      else if (!hdmi_mode_active || !sd_high_rate || !audio_packets_enabled)
+        sd_recovery <= 0;
+      else if (packet_handshake && !select_sample_q)
+        sd_recovery <= 3;
+      else if (line_prepare && sd_recovery != 0)
+        sd_recovery <= sd_recovery - 1'b1;
+    end
+    wire metadata_slot = (second_slot_window || !sample_request) && sd_recovery == 0;
+    assign select_acr = acr_request && metadata_slot;
     assign select_avi = avi_request && !select_acr &&
-                        (second_slot_window || !sample_request);
+                        metadata_slot;
     assign select_infoframe = infoframe_request && !select_acr && !select_avi &&
-                              (second_slot_window || !sample_request);
+                              metadata_slot;
     assign select_sample = sample_request && !select_acr && !select_avi &&
                            !select_infoframe;
 
@@ -925,7 +951,18 @@ module hdmi_pcm_packet_source #(
                                    ({56{select_infoframe_q}} & info_sub[3]) |
                                    ({56{select_avi_q}} & avi_sub[3]);
 
-    assign packet_prepare_window = line_prepare ||
+    // A gain result arriving on the single primary token blocks the
+    // snapshot. Retry one pixel later, still before the first preamble.
+    // Keep ACR/InfoFrame line accounting on the original token only.
+    logic retry_primary;
+    always_ff @(posedge pixel_clk or negedge pixel_aresetn) begin
+      if (!pixel_aresetn)
+        retry_primary <= 1'b0;
+      else
+        retry_primary <= ((USE_PACKET_PHASE_CREDIT && AUDIO_SAMPLE_RATE_HZ == 96_000) || sd_high_rate) &&
+                         line_prepare && gain_output_valid && pixel_audio_enable;
+    end
+    assign packet_prepare_window = line_prepare || retry_primary ||
                                    (second_slot_window && !second_slot_used);
     assign packet_launch = !packet_offer_q && packet_prepare_window && hdmi_mode_active &&
                            packet_ready &&

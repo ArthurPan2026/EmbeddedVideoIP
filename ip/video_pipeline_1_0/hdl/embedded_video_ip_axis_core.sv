@@ -7,7 +7,7 @@ module embedded_video_ip_axis_core #(
   parameter int unsigned AXI_ADDR_WIDTH = 6,
   parameter int unsigned MAX_INPUT_WIDTH = 640,
   parameter int unsigned MAX_INPUT_HEIGHT = 480,
-  parameter logic [3:0] OUTPUT_MODE_MASK = 4'b0001,
+  parameter logic [8:0] OUTPUT_MODE_MASK = 9'h1ff,
   parameter bit DVI_ONLY = 1'b0,
   parameter bit ENABLE_HDMI_AUDIO = 1'b0,
   parameter int unsigned AUDIO_SAMPLE_RATE_HZ = 48000
@@ -53,10 +53,10 @@ module embedded_video_ip_axis_core #(
   input  logic audio_overflow,
   input  logic [5:0] hdmi_diag_status,
   input  logic [1:0] phy_errors,
-  output logic [1:0] video_mode_request,
+  output logic [3:0] video_mode_request,
   output logic video_mode_commit,
   output logic video_mode_error_clear,
-  input  logic [1:0] video_mode_active,
+  input  logic [3:0] video_mode_active,
   input  logic video_mode_busy,
   input  logic video_mode_error,
   input  logic [2:0] video_mode_debug_state,
@@ -96,43 +96,21 @@ module embedded_video_ip_axis_core #(
   logic stream_fire;
   logic [31:0] status_value;
 
-  function automatic logic [10:0] mode_width(input logic [1:0] mode_value);
-    case (mode_value)
-      2'd0: mode_width = 11'd640;
-      2'd1: mode_width = 11'd1280;
-      2'd2, 2'd3: mode_width = 11'd1920;
-      default: mode_width = 11'd0;
-    endcase
-  endfunction
-
-  function automatic logic [10:0] mode_height(input logic [1:0] mode_value);
-    case (mode_value)
-      2'd0: mode_height = 11'd480;
-      2'd1: mode_height = 11'd720;
-      2'd2, 2'd3: mode_height = 11'd1080;
-      default: mode_height = 11'd0;
-    endcase
-  endfunction
-
-  function automatic logic mode_enabled(input logic [1:0] mode_value);
-    mode_enabled = OUTPUT_MODE_MASK[mode_value] &&
-                   (mode_width(mode_value) <= MAX_INPUT_WIDTH) &&
-                   (mode_height(mode_value) <= MAX_INPUT_HEIGHT);
-  endfunction
-
   function automatic logic candidate_valid(
     input logic [31:0] candidate_control,
     input logic [31:0] candidate_size
   );
-    logic [1:0] mode_value;
+    logic [3:0] mode_value;
     logic [15:0] width_value, height_value;
+    evip_modes::raster_t r;
     begin
-      mode_value = candidate_control[2:1];
+      mode_value = candidate_control[12:9];
+      r = evip_modes::timing(mode_value);
       width_value = candidate_size[15:0];
       height_value = candidate_size[31:16];
-      candidate_valid = mode_enabled(mode_value) &&
-                        (width_value == {5'd0, mode_width(mode_value)}) &&
-                        (height_value == {5'd0, mode_height(mode_value)}) &&
+      candidate_valid = (mode_value < 9) && OUTPUT_MODE_MASK[mode_value] &&
+                        (width_value == {4'd0, r.width}) &&
+                        (height_value == {4'd0, r.height}) &&
                         (width_value <= MAX_INPUT_WIDTH) &&
                         (height_value <= MAX_INPUT_HEIGHT) &&
                         !(DVI_ONLY && (candidate_control[3] ||
@@ -182,7 +160,7 @@ module embedded_video_ip_axis_core #(
     s_axi_rresp = 2'b00;
     s_axi_bresp = bresp_reg;
 
-    video_mode_request = control_reg[2:1];
+    video_mode_request = control_reg[12:9];
     video_mode_config_ready = current_config_valid;
     hdmi_link_mode = !DVI_ONLY && control_reg[3];
     output_color_ycbcr = !DVI_ONLY && control_reg[3] && control_reg[4];
@@ -204,9 +182,8 @@ module embedded_video_ip_axis_core #(
     status_value[0] = control_reg[0];
     status_value[1] = video_mode_busy;
     status_value[2] = video_mode_error;
-    status_value[4:3] = video_mode_active;
+    status_value[28:25] = video_mode_active;
     status_value[5] = current_config_valid;
-    status_value[9:6] = OUTPUT_MODE_MASK;
     status_value[10] = DVI_ONLY;
     status_value[11] = hdmi_link_mode;
     status_value[12] = |frame_error_flags;
@@ -223,6 +200,7 @@ module embedded_video_ip_axis_core #(
     endcase
 
     case (s_axi_araddr)
+      'h1c: read_value = {23'd0, OUTPUT_MODE_MASK};
       REG_CONTROL: read_value = control_reg;
       REG_INPUT_SIZE: read_value = input_size_reg;
       REG_STATUS: read_value = status_value;
@@ -279,17 +257,18 @@ module embedded_video_ip_axis_core #(
           REG_CONTROL: begin
             logic config_fields_changed;
             logic candidate_ok;
-            config_fields_changed = (candidate_control[4:1] != control_reg[4:1]);
+            config_fields_changed = (candidate_control[12:9] != control_reg[12:9]) ||
+                                    (candidate_control[4:3] != control_reg[4:3]);
             candidate_ok = candidate_valid(candidate_control, input_size_reg);
-            if ((config_fields_changed && !candidate_control[7]) ||
+            if ((config_fields_changed && (video_mode_busy || !candidate_control[7])) ||
                 (candidate_control[7] && !candidate_ok) ||
                 (candidate_control[5] &&
                  (!ENABLE_HDMI_AUDIO || !candidate_control[3] || DVI_ONLY))) begin
               bresp_reg <= 2'b10;
             end else begin
-              control_reg <= {24'd0, candidate_control[6:0]};
+              control_reg <= candidate_control & 32'h00001e79;
               if (candidate_control[7] &&
-                  ((candidate_control[2:1] != control_reg[2:1]) ||
+                  ((candidate_control[12:9] != control_reg[12:9]) ||
                    video_mode_error))
                 video_mode_commit <= 1'b1;
               if (write_strb[1] && write_data[8])

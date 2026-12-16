@@ -267,11 +267,12 @@ module tb_hdmi_audio_packets;
     check_acr(acr_round_low_sub[0], 20'd6144, 20'd25178, "below half-integer CTS");
     check_acr(acr_round_high_sub[0], 20'd6144, 20'd25179, "at half-integer CTS");
     check_acr(acr_max_sub[0], 20'd6144, 20'd1048575, "maximum 20-bit CTS");
-    check_acr(acr_profile32_sub[0], 20'd4096, 20'd25179, "static VGA 32 kHz ACR");
-    check_acr(acr_profile441_sub[0], 20'd6272, 20'd27976, "static VGA 44.1 kHz ACR");
-    check_acr(acr_profile48_sub[0], 20'd6144, 20'd25179, "static VGA 48 kHz ACR");
-    check_acr(acr_profile96_sub[0], 20'd12288, 20'd25179, "static VGA 96 kHz ACR");
-    check_acr(acr_profile192_sub[0], 20'd24576, 20'd25179, "static VGA 192 kHz ACR");
+    // Static profile uses round(25169492*N/(128*Fs)), independent of the input port.
+    check_acr(acr_profile32_sub[0], 20'd4096, 20'd25169, "static VGA 32 kHz ACR");
+    check_acr(acr_profile441_sub[0], 20'd6272, 20'd27966, "static VGA 44.1 kHz ACR");
+    check_acr(acr_profile48_sub[0], 20'd6144, 20'd25169, "static VGA 48 kHz ACR");
+    check_acr(acr_profile96_sub[0], 20'd12288, 20'd25169, "static VGA 96 kHz ACR");
+    check_acr(acr_profile192_sub[0], 20'd24576, 20'd25169, "static VGA 192 kHz ACR");
     profile_vic=8'd34; profile_pixel_clock=32'd25_178_571; #1;
     check_acr(acr_profile32_sub[0], 20'd4096, 20'd74250, "VIC34 32 kHz ACR ignores dynamic clock bus");
     check_acr(acr_profile441_sub[0], 20'd6272, 20'd82500, "VIC34 44.1 kHz ACR ignores dynamic clock bus");

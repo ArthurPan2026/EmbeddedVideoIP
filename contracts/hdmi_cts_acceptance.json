@@ -1,0 +1,161 @@
+{
+  "edition": "HDMI CTS 1.4b",
+  "scope": "EmbeddedVideoIP 2.1.0 digital source and sink, Zybo Z7-20",
+  "vectors": {
+    "7-1": [
+      "Pulse HPD low >100 ms with 2 and 4 blocks including extension map, HDMI VSDB >=6 bytes",
+      "Read 0+1 and 0+2 respectively at <=100 kHz",
+      "DDC emulator, 750 pF and I2C capture. Cable ROM has a five-byte VSDB. Four-block reads are host tests only."
+    ],
+    "7-16": [
+      "Capture video, control, guards and TERC4",
+      "All 10-bit codes legal",
+      "Independent encoding analyzer"
+    ],
+    "7-17": [
+      "Switch HDMI and DVI, decode control, guard and island boundaries",
+      "Valid preambles, control intervals, packet alignment and no spurious encryption enable",
+      "External CTL capture through transitions"
+    ],
+    "7-18": [
+      "Scan each 50 ms interval",
+      "At least one control period >=32 characters",
+      "External capture, additional formats beyond long RTL windows"
+    ],
+    "7-19": [
+      "Exercise HDMI basic audio EDID and packet cases",
+      "Legal types, cadence, header, ECC and payload",
+      "Analyzer EDID permutations and packet capture"
+    ],
+    "7-21": [
+      "Compare declared formats to VIC 1, 2, 3, 17, 18",
+      "At least one declared",
+      "Product CDF sign-off"
+    ],
+    "7-23": [
+      "Present RGB-only EDID per timing",
+      "Correct RGB picture, range and AVI",
+      "EDID emulator and picture analyzer"
+    ],
+    "7-24": [
+      "Enable both YCbCr flags per timing",
+      "Picture and AVI match encoding and colorimetry",
+      "EDID emulator and picture analyzer"
+    ],
+    "7-25": [
+      "Measure nine timings at 24 bpp",
+      "Active, total and sync polarities match VIC",
+      "Calibrated timing analyzer"
+    ],
+    "7-26": [
+      "Compare pixel repetition with measured timing and AVI",
+      "No repetition on these VICs",
+      "Timing analyzer"
+    ],
+    "7-27": [
+      "Use known aspect content and decode AVI",
+      "Check cadence, checksum, VIC, aspect, color and quantization",
+      "Analyzer with selectable EDID and known content"
+    ],
+    "7-28": [
+      "480p stereo LPCM 32/44.1/48 kHz",
+      "IEC block, sample flags, channel status and parity valid",
+      "Independent audio stream capture"
+    ],
+    "7-29": [
+      "480p stereo 32/44.1/48 kHz >=2 s, N in [128Fs/1500,128Fs/300]",
+      "Mean CTS per clock accuracy class, mean interval within 2000 ppm of N/(128Fs)",
+      "1 ppm TMDS measurement and external ACR capture"
+    ],
+    "7-30": [
+      "VIC 1 192 kHz and VIC 2 48 kHz >=2 s. Also VIC 2 192 kHz",
+      "Half residual span <= line + sample period, project requires <2/3 of limit",
+      "Independent packet timestamps and measured Fs"
+    ],
+    "7-31": [
+      "480p stereo PCM, inspect 0x84",
+      "At least once per two fields, header 01/0A, checksum and payload valid",
+      "External Audio InfoFrame capture"
+    ],
+    "7-32": [
+      "Stereo PCM, decode layout and sample presence",
+      "Legal SP and B sequence, layout 0",
+      "External sample capture"
+    ],
+    "7-33": [
+      "No VSDB, HDMI VSDB length 5 and >5",
+      "DVI has no guards or islands, HDMI restores both",
+      "Controlled EDID switching and analyzer"
+    ],
+    "8-1": [
+      "Read complete EDID with +5 V applied and verify power states",
+      "All blocks readable without unexpected NACK",
+      "Independent reader and product power states"
+    ],
+    "8-2": [
+      "Parse captured base block and DTD",
+      "Header, version, digital input, ranges, preferred timing and checksums consistent",
+      "Complete VESA descriptor review"
+    ],
+    "8-3": [
+      "Inspect CTA v3 extension and data block bounds",
+      "SVD, SAD, HDMI VSDB and speaker allocation agree with capabilities",
+      "External EDID analysis and CDF comparison"
+    ],
+    "8-15": [
+      "No clock to VGA, 12/13 control characters, 730 islands/frame",
+      "Lock and decode 2920 packets/frame without data errors",
+      "Observe initial acquisition and actual displayed image"
+    ],
+    "8-16": [
+      "480p48k, Null/GCP/VSIF/AVI/SPD/Audio/MPEG in blanking",
+      "No interruption, correct video and PCM",
+      "Independent generator and output observation"
+    ],
+    "8-17": [
+      "Compare preferred DTD with SVD list and image dimensions",
+      "1920x1080p60 16:9 matches VIC 16, all advertised formats present",
+      "Product capability declaration"
+    ],
+    "8-18": [
+      "Inspect 50 and 60 Hz HDTV format sets",
+      "SVD includes 2 or 3, 4 or 5, 17 or 18 and 19 or 20",
+      "Product capability declaration"
+    ],
+    "8-19": [
+      "Check paired YCC bits and SD RGB/422/444 ramps",
+      "Pixel, line, frame and AVI compare without errors",
+      "Display inspection with external generator"
+    ],
+    "8-20": [
+      "Apply low and high pixel clocks per EDID format",
+      "Stable lock, correct color, placement, aspect, no visible jitter",
+      "Calibrated independent source and display. 30 Hz endpoints derived."
+    ],
+    "8-21": [
+      "480p 48 kHz stereo 1 kHz, N/CTS 4096/18000 and 20480/90000",
+      "Continuous audio with correct regenerated rate",
+      "Physical clock recovery, playback and listening"
+    ],
+    "8-22": [
+      "480p 48 kHz stereo N/CTS 6144/27000, peak jitter 52.6111 us",
+      "No artifacts, silence or dropouts",
+      "Physical playback and listening"
+    ],
+    "8-23": [
+      "Check stereo PCM 32/44.1/48 kHz plus advertised 96/192 kHz",
+      "Receive each rate continuously",
+      "Playback and SAD depth coverage beyond 24-bit loop"
+    ],
+    "8-24": [
+      "480p RGB without guards or data islands, supplemental 576p and recovery",
+      "Uninterrupted DVI picture and no audio packets",
+      "External DVI source and display"
+    ]
+  },
+  "fields": [
+    "stimulus",
+    "expected",
+    "outstanding"
+  ]
+}

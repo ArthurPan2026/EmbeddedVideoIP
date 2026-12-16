@@ -13,7 +13,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 PS_FILES = {
+    "software/video_rx.c": "Video/Lib/Src/video_rx.c",
+    "software/video_rx.h": "Video/Lib/Inc/video_rx.h",
     "software/video_out.c": "Video/Lib/Src/video_out.c",
+    "software/video_modes.inc": "Video/Lib/Src/video_modes.inc",
     "software/video_edid.c": "Video/Lib/Src/video_edid.c",
     "software/video_out.h": "Video/Lib/Inc/video_out.h",
     "software/video_edid.h": "Video/Lib/Inc/video_edid.h",
@@ -48,11 +51,12 @@ def create_ps_archive(root: Path, output: Path, version: str,
     ps_readme = output / "release-ps-readme.md"
     ps_readme.write_text(
         "# EmbeddedVideoIP Zynq-7000 PS 库\n\n"
-        f"版本为 {version}。\n\n"
+        f"V{version.removesuffix('.0')}\n\n"
         "将 Video/Lib 加入 Vitis 应用源码树。"
         "头文件路径加入 Video/Lib/Inc 和 Video/Lib/XilinxZynq7000，"
-        "编译 Video/Lib/Src/video_out.c、Video/Lib/Src/video_edid.c 与 "
-        "Video/Lib/XilinxZynq7000/video_out_xilinx.c。\n",
+        "TX 编译 Video/Lib/Src/video_out.c、Video/Lib/Src/video_edid.c 与 "
+        "Video/Lib/XilinxZynq7000/video_out_xilinx.c，保留同目录的 video_modes.inc。"
+        "RX 编译 Video/Lib/Src/video_rx.c。每个硬件实例只选择一个方向。\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -151,6 +155,11 @@ def main() -> int:
             raise SystemExit(f"Required package document is missing: {source}")
         ip_files.append((source, ip_prefix + "LICENSES/" + license_name))
     ip_files.append((root / "docs/ip-package-quickstart.md", ip_prefix + "README.md"))
+    for name in ("ip-package-quickstart", "composite-ip-api", "register-map", "compatibility", "vpss-integration"):
+        translation = root / "docs" / (name + ".zh-CN.md")
+        if translation.is_file():
+            ip_files.append((translation, ip_prefix + ("" if name == "ip-package-quickstart" else "docs/") + translation.name))
+    ip_files.append((root / "docs/ip-package-quickstart.md", ip_prefix + "ip-package-quickstart.md"))
     for relative in (
         "docs/composite-ip-api.md",
         "docs/compatibility.md",
@@ -166,7 +175,7 @@ def main() -> int:
         "schema_version": 1,
         "product": "EmbeddedVideoIP Vivado IP",
         "version": version,
-        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.0",
+        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.1",
         "core_revision": core_revision,
         "vivado_version": args.vivado_version,
         "source_commit": source_commit,

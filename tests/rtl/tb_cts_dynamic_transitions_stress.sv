@@ -7,9 +7,10 @@ module tb_cts_dynamic_transitions_stress;
   logic ctrl_clk = 0, ref_clk = 0, resetn = 0;
   logic clock_resetn = 0;
   logic commit = 0, error_clear = 0, config_ready = 1;
-  logic [1:0] request = 0;
+  logic [3:0] request = 0;
   logic request_hdmi = 1;
-  wire [1:0] clock_mode, timing_profile, active_mode;
+  wire [1:0] clock_mode;
+  wire [3:0] timing_profile, active_mode;
   wire [2:0] state, failure_stage;
   wire busy, error, reset_hold, force_dvi, audio_allow;
   wire pixel_clk, serial_clk, serdes_pixel_clk, clock_locked;
@@ -33,7 +34,7 @@ module tb_cts_dynamic_transitions_stress;
   always #5 ctrl_clk = ~ctrl_clk;
   always #10 ref_clk = ~ref_clk;
 
-  hdmi_four_mode_clocks clocks (
+  evip_tx_clocks clocks (
     .ctrl_clk(ctrl_clk), .resetn(clock_resetn), .ref_clk(ref_clk), .mode(clock_mode),
     .pixel_clk(pixel_clk), .serial_clk(serial_clk), .serdes_pixel_clk(serdes_pixel_clk),
     .serial_monitor_clk(), .locked(clock_locked)
@@ -71,15 +72,17 @@ module tb_cts_dynamic_transitions_stress;
     else raw_vsync <= vs;
 
   // 水平尺寸、同步极性与四档像素时钟均沿用产品值。缩短垂直帧供切换压力测试。
-  hdmi_video_timing_gen #(
-    .VGA_V_TOTAL(FRAME_LINES), .VGA_V_ACTIVE(ACTIVE_LINES), .VGA_V_FRONT(1), .VGA_V_SYNC(2),
-    .HD720_V_TOTAL(FRAME_LINES), .HD720_V_ACTIVE(ACTIVE_LINES), .HD720_V_FRONT(1), .HD720_V_SYNC(2),
-    .HD1080_V_TOTAL(FRAME_LINES), .HD1080_V_ACTIVE(ACTIVE_LINES),
-    .HD1080_V_FRONT(1), .HD1080_V_SYNC(2)
-  ) timing (
-    .pixel_clk(pixel_clk), .resetn(pixel_resetn), .enable(1'b1), .timing_profile(timing_profile),
-    .ACTIVE_VIDEO(de), .HBLANK(), .VBLANK(), .HSYNC(hs), .VSYNC(vs), .FIELD()
-  );
+  evip_modes::raster_t geom;
+  assign geom = evip_modes::timing(timing_profile);
+  int unsigned x=0, y=0;
+  always @(posedge pixel_clk or negedge pixel_resetn) begin
+    if(!pixel_resetn) begin x<=0; y<=0; end
+    else if(x==geom.ht-1) begin x<=0; y<=y==FRAME_LINES-1?0:y+1; end
+    else x<=x+1;
+  end
+  assign de = pixel_resetn && x<geom.width && y<ACTIVE_LINES;
+  assign hs = (x>=geom.hs && x<geom.he) == geom.positive;
+  assign vs = (y>=ACTIVE_LINES+1 && y<ACTIVE_LINES+3) == geom.positive;
   // 100 MHz PCM 域约每 2083/2084 拍发一个 48 kHz 样本，遵守 FIFO 背压。
   always @(posedge ctrl_clk) begin
     if (!resetn || !tx_audio) begin
@@ -145,7 +148,11 @@ module tb_cts_dynamic_transitions_stress;
                               input logic [1:0] profile);
     realtime t0, period, expected;
     begin
-      wait (pixel_resetn && !tx.phy_output_reset && tx.hdmi_mode_active == hdmi);
+      $display("ENTER %s %t",label,$time);
+      for(int i=0;i<10000 && !(pixel_resetn && !tx.phy_output_reset && tx.hdmi_mode_active === hdmi);i++)
+        @(negedge pixel_clk);
+      if({pixel_resetn,tx.phy_output_reset,tx.hdmi_mode_active} !== {2'b10,hdmi})
+        $fatal(1,"%s resetn=%b phy_reset=%b request=%b active=%b xy=%d,%d",label,pixel_resetn,tx.phy_output_reset,tx_hdmi,tx.hdmi_mode_active,x,y);
       @(negedge pixel_clk);
       t0 = $realtime;
       @(negedge pixel_clk);
@@ -190,11 +197,11 @@ module tb_cts_dynamic_transitions_stress;
     config_ready = 0;
     send_commit(new_profile, 0);
     if (state !== ST_WAIT_FRAME || active_mode !== old_profile || timing_profile !== old_profile ||
-        clock_mode !== old_profile || reset_hold || !busy)
+        clock_mode !== evip_modes::clock_for(old_profile) || reset_hold || !busy)
       $fatal(1, "模式切换未等待原档位帧边界 %0d -> %0d", old_profile, new_profile);
     wait (state == ST_WAIT_LOCK);
     @(negedge ctrl_clk);
-    if (clock_mode !== new_profile || timing_profile !== old_profile || active_mode !== old_profile ||
+    if (clock_mode !== evip_modes::clock_for(new_profile) || timing_profile !== old_profile || active_mode !== old_profile ||
         !reset_hold || !force_dvi || audio_allow)
       $fatal(1, "切换时钟期间未保持安全态 %0d -> %0d", old_profile, new_profile);
     wait (state == ST_WAIT_CONFIG);
@@ -268,7 +275,8 @@ module tb_cts_dynamic_transitions_stress;
   end
 
   initial begin
-    #40ms;
+    // Accelerated geometry bounds all eight measurement windows to < 20 ms.
+    #20ms;
     $fatal(1, "动态切换看门狗超时 state=%0d failure=%0d profile=%0d lock=%b error=%b rx_errors=%0d",
            state, failure_stage, active_mode, clock_locked, error, rx_errors);
   end

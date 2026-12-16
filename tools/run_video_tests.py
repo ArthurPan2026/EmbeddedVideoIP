@@ -12,6 +12,10 @@ import os
 from pathlib import Path
 import re
 import signal
+import threading
+import time
+
+_stop = threading.Event()
 import subprocess
 import sys
 import tempfile
@@ -52,11 +56,21 @@ def _fingerprint(bench: RTLBench, vivado_bin: Path, tool_version: str,
 
 
 def run_checked(command: list[str], cwd: Path, log, timeout_seconds: int | None) -> None:
+    if _stop.is_set():
+        raise RuntimeError("RTL run cancelled")
     print("[VIDEO-RUN] " + " ".join(command), flush=True)
     proc = subprocess.Popen(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
                             start_new_session=(os.name == "posix"))
     try:
-        code = proc.wait(timeout=timeout_seconds)
+        deadline = time.monotonic() + timeout_seconds if timeout_seconds else None
+        while True:
+            if _stop.is_set() or (deadline and time.monotonic() >= deadline):
+                raise subprocess.TimeoutExpired(command, timeout_seconds)
+            try:
+                code = proc.wait(timeout=0.25)
+                break
+            except subprocess.TimeoutExpired:
+                continue
     except subprocess.TimeoutExpired as exc:
         if os.name == "posix":
             try:
@@ -77,6 +91,13 @@ def run_checked(command: list[str], cwd: Path, log, timeout_seconds: int | None)
             else:
                 proc.kill()
             proc.wait()
+        if os.name == "posix":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        if _stop.is_set():
+            raise RuntimeError("RTL run cancelled") from exc
         raise RuntimeError(f"command timed out after {timeout_seconds}s: {' '.join(command)}") from exc
     if code:
         raise RuntimeError(f"command failed ({code}): {' '.join(command)}")
@@ -206,9 +227,12 @@ def _run_benches(benches: Iterable[RTLBench], vivado_bin: Path, out_root: Path, 
         return
     active: dict[object, tuple[RTLBench, set[str]]] = {}
     completed: set[str] = set()
+    failures = []
     resources: set[str] = set()
     with ThreadPoolExecutor(max_workers=jobs, thread_name_prefix="video-rtl") as pool:
         while pending or active:
+            if _stop.is_set():
+                raise RuntimeError("RTL run cancelled")
             launched = False
             for bench in list(pending):
                 if not bench.parallel:
@@ -232,10 +256,16 @@ def _run_benches(benches: Iterable[RTLBench], vivado_bin: Path, out_root: Path, 
                 for future in done:
                     bench, bench_resources = active.pop(future)
                     resources.difference_update(bench_resources)
-                    future.result()
-                    completed.add(bench.name)
+                    try:
+                        future.result()
+                        completed.add(bench.name)
+                    except Exception as exc:
+                        failures.append(bench.name)
+                        print(f"[VIDEO-FAIL] {bench.name}: {exc}",flush=True)
             elif pending and not launched:
                 raise RuntimeError("RTL manifest benches cannot be scheduled due to resource constraints")
+    if failures:
+        raise RuntimeError("Failed benches: " + ", ".join(failures))
 
 
 def main() -> int:
@@ -304,4 +334,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: _stop.set())
     raise SystemExit(main())

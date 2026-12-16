@@ -100,7 +100,7 @@ module tb_hdmi_source_protocol_monitor;
     .ENABLE_AUDIO(1'b1), .COLOR_MODE(0), .COLORIMETRY(1), .YCC_RANGE(0)
   ) rgb_case (
     .pixel_clk(pixel_clk), .serial_clk(serial_clk), .aresetn(aresetn),
-    .mode_timing_profile(mode_timing_profile), .hdmi_mode_request(hdmi_mode_request),
+    .mode_timing_profile({2'b0,mode_timing_profile}), .hdmi_mode_request(hdmi_mode_request),
     .hdmi_audio_enable(hdmi_audio_enable), .audio_pcm_tdata(audio_pcm_tdata),
     .audio_pcm_tvalid(audio_pcm_tvalid), .audio_pcm_tready(audio_pcm_tready),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
@@ -130,7 +130,7 @@ module tb_hdmi_source_protocol_monitor;
 
   function automatic integer expected_profile_pclk(input integer profile_id);
     case (profile_id)
-      0: expected_profile_pclk=25_178_571;
+      0: expected_profile_pclk=25_169_492;
       1,2: expected_profile_pclk=74_250_000;
       default: expected_profile_pclk=148_500_000;
     endcase
@@ -357,7 +357,7 @@ module hdmi_source_protocol_case #(
   parameter integer YCC_RANGE=0
 ) (
   input logic pixel_clk, serial_clk, aresetn,
-  input logic [1:0] mode_timing_profile,
+  input logic [3:0] mode_timing_profile,
   input logic hdmi_mode_request, hdmi_audio_enable,
   input logic [47:0] audio_pcm_tdata,
   input logic audio_pcm_tvalid,
@@ -426,7 +426,7 @@ module hdmi_source_protocol_case #(
   embedded_video_ip_7series_tx #(
     .ENABLE_HDMI_AUDIO(ENABLE_AUDIO), .PIXEL_CLOCK_HZ(1_000_000),
     .AUDIO_SAMPLE_RATE_HZ(48_000), .USE_RUNTIME_VIDEO_PROFILE(1),
-    .VGA_PROFILE_CLOCK_HZ(25_178_571), .HD_PROFILE_CLOCK_HZ(74_250_000),
+    .VGA_PROFILE_CLOCK_HZ(25_169_492), .HD_PROFILE_CLOCK_HZ(74_250_000),
     .OUTPUT_COLOR_MODE(COLOR_MODE), .COLORIMETRY(COLORIMETRY),
     .YCC_RANGE(YCC_RANGE), .OUTPUT_COLOR_DEPTH(8)
   ) dut (
@@ -581,7 +581,7 @@ module hdmi_source_protocol_case #(
 
   function automatic integer profile_pclk(input logic [1:0] profile);
     case (profile)
-      2'd0: profile_pclk=25_178_571;
+      2'd0: profile_pclk=25_169_492;
       2'd1,2'd2: profile_pclk=74_250_000;
       default: profile_pclk=148_500_000;
     endcase

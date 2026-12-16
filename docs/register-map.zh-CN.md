@@ -1,4 +1,4 @@
-# AXI-Lite 寄存器
+# V2.1 TX AXI-Lite 寄存器
 
 [English](register-map.md) · **简体中文**
 
@@ -15,13 +15,14 @@
 | 0x10 | FRAME_ERRORS | R | SOF/EOL 尺寸监测的锁存错误 |
 | 0x14 | AUDIO_GAIN_Q15 | R/W | 无符号 Q1.15 HDMI PCM 增益，范围 0～32768 |
 | 0x18 | AUDIO_STATUS | R | 音频使能、FIFO 欠载或溢出、PHY 错误 |
+| 0x1C | SUPPORTED_VICS | R | [8:0] |
 
 ### CONTROL (0x00)
 
 | Bits | 名称 | 含义 |
 |---:|---|---|
 | 0 | STREAM_ENABLE | 允许接收 AXI 视频输入 |
-| 2:1 | MODE | 0 为 VIC 1 640×480p60，1 为 VIC 4 1280×720p60，2 为 VIC 34 1920×1080p30，3 为 VIC 16 1920×1080p60 |
+| 12:9 | MODE | ID 0–8 → VIC 1, 4, 34, 16, 2, 3, 17, 18, 19 |
 | 3 | HDMI_LINK | 0 选 DVI，1 选 HDMI，DVI-only 不支持 1 |
 | 4 | YCBCR | 0 选 RGB，1 选 YCbCr 4:4:4。DVI 安全模式和 DVI-only 忽略此位 |
 | 5 | HDMI_AUDIO_ENABLE | 请求 HDMI 音频，需要硬件能力及 HDMI 链路 |
@@ -29,7 +30,7 @@
 | 7 | MODE_COMMIT | 写 1 原子提交暂存尺寸及链路、模式和色彩 |
 | 8 | CLEAR_ERRORS | 写 1 清除模式、帧和音频锁存错误 |
 
-修改位 4:1 必须在同一次写入中置 MODE_COMMIT。拒绝写入时保留原配置。VIC 变化或重试失败模式时才重启时钟切换。相同 VIC 下可原子更新链路、色彩和音频。位 7、8 为脉冲，读回为零。
+修改位 12:9, 4:3 必须在同一次写入中置 MODE_COMMIT。拒绝写入时保留原配置。时钟档位改变或失败重试时重新切换时钟。位 7、8 为脉冲，读回为零。
 
 ### STATUS (0x08)
 
@@ -38,9 +39,8 @@
 | 0 | 输入流已启用 |
 | 1 | 模式切换忙 |
 | 2 | 模式切换错误 |
-| 4:3 | 当前模式编号 |
+| 28:25 | 当前模式编号 |
 | 5 | 暂存尺寸与已编入的模式匹配 |
-| 9:6 | 编译模式掩码，最低位 VIC 1 恒为 1，其余依次为 VIC 4、34、16 |
 | 10 | 仅支持 DVI |
 | 11 | 软件请求的 HDMI 链路位 |
 | 12 | 存在锁存的帧尺寸错误 |
@@ -71,3 +71,18 @@
 ## 提交顺序
 
 先配置视频源或 VPSS，再将目标宽高写入 INPUT_SIZE。将 VIC、链路、色彩、音频与 MODE_COMMIT 一并写入 CONTROL，等待 STATUS[1] 清零并检查错误。输入宽高必须与目标模式一致。
+
+## V2.1 RX
+
+偏移以字节为单位，完整枚举见 video_rx.h。
+
+| Offset | Register |
+|---|---|
+| 0x00 | ID 0x45560210 |
+| 0x04 / 08 / 0C / 10 / 14 | CONTROL / LINK / EVENTS / MASK / DDC_READS |
+| 0x40 / 44 | CLOCK_KHZ / TAPS |
+| 0x80 / 84 / 88 / 8C | SIZE / TOTAL / FRAMES / DROPS |
+| 0x90 / 94 / 98 / 9C | AVI / N / CTS / PACKETS |
+| 0xA0 / A4 / A8 / AC | ERRORS / CORRECTIONS / BAD_FRAMES / INFO |
+| 0x100–0x1FF | EDID active |
+| 0x200–0x2FF | EDID shadow |

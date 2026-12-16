@@ -24,7 +24,9 @@ class InstallPsLibraryTests(unittest.TestCase):
 
     def test_install_is_versioned_and_idempotent(self) -> None:
         outputs = install(ROOT, self.app_src)
-        self.assertEqual(len(outputs), 7)
+        self.assertEqual(len(outputs), 8)
+        self.assertEqual((self.app_src/"Video/Lib/Src/video_modes.inc").read_bytes(),
+                         (ROOT/"software/video_modes.inc").read_bytes())
         once = self.config.read_text(encoding="utf-8")
         self.assertEqual(once.count(BEGIN), 1)
         self.assertEqual(once.count(END), 1)

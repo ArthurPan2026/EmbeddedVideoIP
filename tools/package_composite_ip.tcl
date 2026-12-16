@@ -22,15 +22,17 @@ foreach source [lsort [concat [glob -nocomplain -directory $hdl_dir *.sv] [glob 
   if {[file tail $source] in $retired_rtl} { continue }
   add_files -norecurse $source
 }
-set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints embedded_video_ip_clocks.xdc]
+foreach {filename scope} {embedded_video_ip_clocks.xdc evip_tx evip_rx_clocks.xdc evip_rx} {
+set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints $filename]
 if {![file isfile $cdc_xdc]} { error "缺少 EmbeddedVideoIP CDC XDC： $cdc_xdc" }
 add_files -norecurse $cdc_xdc
 set cdc_xdc_file [get_files -quiet $cdc_xdc]
 if {[llength $cdc_xdc_file] != 1} { error "CDC XDC 未加入打包工程" }
-set_property SCOPED_TO_REF embedded_video_ip_top $cdc_xdc_file
+set_property SCOPED_TO_REF $scope $cdc_xdc_file
 set_property PROCESSING_ORDER LATE $cdc_xdc_file
 set_property USED_IN_SYNTHESIS true $cdc_xdc_file
 set_property USED_IN_IMPLEMENTATION true $cdc_xdc_file
+}
 create_bd_design embedded_video_ip_video_out
 set resetn [create_bd_port -dir I -type rst aresetn]
 set_property CONFIG.POLARITY ACTIVE_LOW $resetn
@@ -102,14 +104,14 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 5 $core
+set_property core_revision 6 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
 set_property name embedded_video_ip $core
 set_property display_name "EmbeddedVideoIP $product_version" $core
-set_property description "EmbeddedVideoIP $product_version: single 24-bit AMD AXI4-Stream Video display core, DVI/HDMI output, no scaler." $core
-set_property version 2.0 $core
+set_property description "EmbeddedVideoIP $product_version: Static HDMI/DVI TX or RX with AXI4-Stream video and optional PCM." $core
+set_property version 2.1 $core
 set_property vendor_display_name {ArthurPanFPGA} $core
 set supported {}
 foreach family {zynq} {
@@ -120,6 +122,19 @@ ipx::infer_bus_interfaces {{xilinx.com:interface:axis:1.0} {xilinx.com:interface
 ipx::remove_bus_interface tmds_tx_clk_p $core
 ipx::remove_bus_interface tmds_tx_clk_n $core
 
+foreach name {tmds_rx_clk_p tmds_rx_clk_n rx_ddc_scl} {
+  if {[llength [ipx::get_bus_interfaces -quiet $name -of_objects $core]]} {
+    ipx::remove_bus_interface $name $core
+  }
+}
+set rx_if [ipx::add_bus_interface tmds_rx $core]
+set_property bus_type_vlnv {ArthurPanFPGA:interface:tmds:1.0} $rx_if
+set_property abstraction_type_vlnv {ArthurPanFPGA:interface:tmds_rtl:1.0} $rx_if
+set_property interface_mode slave $rx_if
+foreach {logical physical} {CLK_P tmds_rx_clk_p CLK_N tmds_rx_clk_n DATA_P tmds_rx_data_p DATA_N tmds_rx_data_n} {
+  set p [ipx::add_port_map $logical $rx_if]
+  set_property physical_name $physical $p
+}
 # Group the differential clock and data lanes as the EmbeddedVideoIP TMDS I/O interface.
 # The RTL ports stay unchanged so board XDC pin names and lane order are stable.
 set tmds_if [ipx::add_bus_interface tmds_tx $core]
@@ -138,6 +153,8 @@ foreach {logical physical} {
 }
 foreach {clock_name frequency bus_list} {
   aclk 100000000 {S_AXI S_AXIS_VIDEO}
+  rx_ref_clk 200000000 {}
+  rx_axis_clk 200000000 {M_AXIS_VIDEO M_AXIS_AUDIO_PCM}
   audio_pcm_clk 100000000 {S_AXIS_AUDIO_PCM}
   hdmi_ref_clk 50000000 {}
 } {
@@ -159,6 +176,13 @@ foreach {clock_name frequency bus_list} {
     set_property value aresetn $assoc_reset
   }
 }
+# The RX data path has an independent stream clock in the experimental profile.
+foreach {bus bytes} {m_axis_video 3 m_axis_audio_pcm 6} {
+  set axis [ipx::get_bus_interfaces $bus -of_objects $core]
+  set width [ipx::get_bus_parameters TDATA_NUM_BYTES -of_objects $axis]
+  if {![llength $width]} {set width [ipx::add_bus_parameter TDATA_NUM_BYTES $axis]}
+  set_property value $bytes $width
+}
 set reset_if [ipx::get_bus_interfaces aresetn -of_objects $core]
 if {[llength $reset_if] > 0} {
   set polarity [ipx::get_bus_parameters POLARITY -of_objects $reset_if]
@@ -170,13 +194,11 @@ foreach {param value} {
   AUDIO_SAMPLE_RATE_HZ 48000
   COLORIMETRY 0
   YCC_RANGE 0
-  MAX_INPUT_WIDTH 640
-  MAX_INPUT_HEIGHT 480
-  ENABLE_720P60 0
-  ENABLE_1080P30 0
-  ENABLE_1080P60 0
+  MAX_INPUT_WIDTH 1920
+  MAX_INPUT_HEIGHT 1080
+  SUPPORTED_VICS 511
   DVI_ONLY 0
-  AXI_ADDR_WIDTH 6
+  AXI_ADDR_WIDTH 12
 } {
   set iparam [ipx::get_user_parameters $param -of_objects $core]
   if {[llength $iparam] > 0} { set_property value $value $iparam }
@@ -203,7 +225,8 @@ proc evip_set_enablement {object expression {presence optional}} {
   set_property ENABLEMENT_DEPENDENCY $expression $object
 }
 
-foreach name {ENABLE_720P60 ENABLE_1080P30 ENABLE_1080P60 DVI_ONLY ENABLE_HDMI_AUDIO} {
+evip_set_pairs $core DIRECTION [list {Transmitter (TX)} 0 {Receiver (RX)} 1]
+foreach name {RX_ENABLE_YCC DVI_ONLY ENABLE_HDMI_AUDIO} {
   evip_set_pairs $core $name [list {Off} 0 {On} 1]
 }
 evip_set_pairs $core AUDIO_SAMPLE_RATE_HZ [list \
@@ -211,14 +234,15 @@ evip_set_pairs $core AUDIO_SAMPLE_RATE_HZ [list \
   {96 kHz} 96000 {192 kHz} 192000]
 evip_set_pairs $core COLORIMETRY [list {BT.601} 0 {BT.709} 1]
 evip_set_pairs $core YCC_RANGE [list {Limited} 0 {Full} 1]
+evip_set_range $core SUPPORTED_VICS 1 511
 evip_set_range $core MAX_INPUT_WIDTH 640 1920
 evip_set_range $core MAX_INPUT_HEIGHT 480 1080
-evip_set_range $core AXI_ADDR_WIDTH 6 32
+evip_set_range $core AXI_ADDR_WIDTH 12 32
 
 # Keep the XGUI and Block Design state consistent when HDMI-only features are
 # omitted. Audio is in the HDMI-capable default; DVI-only or audio-off hides the
 # audio stream/clock interfaces and disables their dependent parameters.
-set audio_enable_expression {($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0)}
+set audio_enable_expression {($DIRECTION == 0) and ($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0)}
 foreach {name expression} [list \
   s_axis_audio_pcm $audio_enable_expression \
   audio_pcm_clk $audio_enable_expression] {
@@ -233,6 +257,19 @@ foreach port [ipx::get_ports -of_objects $core] {
   }
 }
 
+set rx_pcm_expr {($DIRECTION == 1) and ($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0)}
+foreach name {tmds_rx m_axis_video rx_ref_clk rx_axis_clk m_axis_audio_pcm tmds_tx s_axis_video hdmi_ref_clk} {
+  set condition {($DIRECTION == 1)}
+  if {$name in {tmds_tx s_axis_video hdmi_ref_clk}} {set condition {($DIRECTION == 0)}}
+  if {$name eq "m_axis_audio_pcm"} {set condition $rx_pcm_expr}
+  evip_set_enablement [ipx::get_bus_interfaces $name -of_objects $core] $condition
+}
+foreach port [ipx::get_ports -of_objects $core] {
+  set name [get_property name $port]
+  if {[regexp {^(rx_|tmds_rx_|m_axis_video_)} $name]} {evip_set_enablement $port {($DIRECTION == 1)}}
+  if {[regexp {^(hdmi_ref_clk|tmds_tx_|s_axis_video_)} $name]} {evip_set_enablement $port {($DIRECTION == 0)}}
+  if {[string match m_axis_audio_pcm_* $name]} {evip_set_enablement $port $rx_pcm_expr}
+}
 ipx::save_core $core
 
 # Append the source-controlled XGUI layout after IPX generates the RTL model
@@ -270,16 +307,19 @@ set component_text [string replace $component_text $xgui_checksum_start [expr {$
 if {[regexp {<spirit:name>[^<]+\.vhd</spirit:name>} $component_text]} {
   error "Composite HDMI TX package must contain only SystemVerilog/Verilog sources"
 }
-set xdc_marker {<spirit:name>src/embedded_video_ip_clocks.xdc</spirit:name>
+foreach {filename scope} {embedded_video_ip_clocks.xdc evip_tx evip_rx_clocks.xdc evip_rx} {
+set xdc_marker [format {<spirit:name>src/%s</spirit:name>
         <spirit:userFileType>xdc</spirit:userFileType>
-        <spirit:userFileType>IMPORTED_FILE</spirit:userFileType>}
+        <spirit:userFileType>IMPORTED_FILE</spirit:userFileType>} $filename]
 if {[string first $xdc_marker $component_text] < 0} {
   error "Composite IP component.xml is missing its CDC XDC file entry"
 }
 set xdc_replacement "$xdc_marker
+        <spirit:userFileType>SCOPED_TO_REF_$scope</spirit:userFileType>
         <spirit:userFileType>USED_IN_synthesis</spirit:userFileType>
         <spirit:userFileType>USED_IN_implementation</spirit:userFileType>"
 set component_text [string map [list $xdc_marker $xdc_replacement] $component_text]
+}
 
 # Make Vivado's Documentation action open the project-owned public GitHub page.
 if {[string first {<spirit:name>xilinx_documentation</spirit:name>} $component_text] < 0} {

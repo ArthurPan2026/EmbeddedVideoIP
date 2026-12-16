@@ -18,29 +18,23 @@ module tb_hdmi_boot_timing_path;
   integer slave_vsync_edges = 0;
 
   // Master mode drives the raster with the always-high native pixel CE.
-  hdmi_video_timing_gen #(
-    .VGA_H_TOTAL(12), .VGA_H_ACTIVE(8), .VGA_H_FRONT(1), .VGA_H_SYNC(2),
-    .VGA_V_TOTAL(8), .VGA_V_ACTIVE(4), .VGA_V_FRONT(1), .VGA_V_SYNC(2)
-  ) master_timing (
-    .pixel_clk(clk), .resetn(resetn), .enable(1'b1), .timing_profile(2'd0),
+  hdmi_video_timing_gen master_timing (
+    .pixel_clk(clk), .resetn(resetn), .enable(1'b1), .timing_profile(4'd0),
     .ACTIVE_VIDEO(), .HBLANK(), .VBLANK(), .HSYNC(), .VSYNC(master_vsync), .FIELD()
   );
 
   // Before an accepted AXI SOF, slave-mode VTG enable may remain low.
-  hdmi_video_timing_gen #(
-    .VGA_H_TOTAL(12), .VGA_H_ACTIVE(8), .VGA_H_FRONT(1), .VGA_H_SYNC(2),
-    .VGA_V_TOTAL(8), .VGA_V_ACTIVE(4), .VGA_V_FRONT(1), .VGA_V_SYNC(2)
-  ) legacy_slave_timing (
-    .pixel_clk(clk), .resetn(resetn), .enable(1'b0), .timing_profile(2'd0),
+  hdmi_video_timing_gen legacy_slave_timing (
+    .pixel_clk(clk), .resetn(resetn), .enable(1'b0), .timing_profile(4'd0),
     .ACTIVE_VIDEO(), .HBLANK(), .VBLANK(), .HSYNC(),
     .VSYNC(legacy_slave_vsync), .FIELD()
   );
 
   hdmi_mode_transition_ctrl #(
     .LOCK_STABLE_CYCLES(2), .LOCK_TIMEOUT_CYCLES(1000),
-    .VSYNC_TIMEOUT_CYCLES(1000), .CONFIG_TIMEOUT_CYCLES(1000)
+    .VSYNC_TIMEOUT_CYCLES(1000000), .CONFIG_TIMEOUT_CYCLES(1000)
   ) master_ctrl (
-    .clk(clk), .aresetn(resetn), .mode_commit(1'b0), .mode_req(2'd0),
+    .clk(clk), .aresetn(resetn), .mode_commit(1'b0), .mode_req(4'd0),
     .mode_error_clear(1'b0), .mode_config_ready(1'b1),
     .pixel_vsync_async(master_vsync), .clock_locked(2'b01),
     .clock_profile_sel(), .timing_profile(), .mode_busy(master_busy),
@@ -50,9 +44,9 @@ module tb_hdmi_boot_timing_path;
 
   hdmi_mode_transition_ctrl #(
     .LOCK_STABLE_CYCLES(2), .LOCK_TIMEOUT_CYCLES(1000),
-    .VSYNC_TIMEOUT_CYCLES(1000), .CONFIG_TIMEOUT_CYCLES(1000)
+    .VSYNC_TIMEOUT_CYCLES(1000000), .CONFIG_TIMEOUT_CYCLES(1000)
   ) legacy_slave_ctrl (
-    .clk(clk), .aresetn(resetn), .mode_commit(1'b0), .mode_req(2'd0),
+    .clk(clk), .aresetn(resetn), .mode_commit(1'b0), .mode_req(4'd0),
     .mode_error_clear(1'b0), .mode_config_ready(1'b1),
     .pixel_vsync_async(legacy_slave_vsync), .clock_locked(2'b01),
     .clock_profile_sel(), .timing_profile(), .mode_busy(slave_busy),
@@ -79,7 +73,7 @@ module tb_hdmi_boot_timing_path;
   initial begin
     repeat (4) @(negedge clk);
     resetn = 1'b1;
-    repeat (200) @(negedge clk);
+    repeat (850000) @(negedge clk);
     if (master_vsync_edges == 0 || master_busy || master_error || !master_audio_allow)
       $fatal(1, "TEST_FAIL: free-running raw VSYNC did not release boot controller");
     // One initial 0->inactive-high transition can occur before lock acquisition;
@@ -91,7 +85,7 @@ module tb_hdmi_boot_timing_path;
   end
 
   initial begin
-    #100us;
+    #10ms;
     $fatal(1, "TEST_FAIL: boot timing path watchdog");
   end
 endmodule

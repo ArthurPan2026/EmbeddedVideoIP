@@ -20,7 +20,7 @@ module tb_hdmi_four_mode_clocks;
   always #5.0 ctrl_clk = ~ctrl_clk;
   always #10.0 ref_clk = ~ref_clk;
 
-  hdmi_four_mode_clocks dut (
+  evip_tx_clocks dut (
     .ctrl_clk(ctrl_clk), .resetn(resetn), .ref_clk(ref_clk), .mode(mode),
     .pixel_clk(pixel_clk), .serial_clk(serial_clk),
     .serdes_pixel_clk(serdes_pixel_clk), .serial_monitor_clk(serial_monitor_clk),
@@ -63,13 +63,15 @@ module tb_hdmi_four_mode_clocks;
     begin
       for (sample = 0; sample < 3; sample = sample + 1) begin
         case (clock_id)
-          0: begin @(posedge serial_clk); t0 = $realtime; @(posedge serial_clk); end
-          1: begin @(posedge serdes_pixel_clk); t0 = $realtime; @(posedge serdes_pixel_clk); end
-          2: begin @(posedge pixel_clk); t0 = $realtime; @(posedge pixel_clk); end
-          3: begin @(posedge serial_monitor_clk); t0 = $realtime; @(posedge serial_monitor_clk); end
+          0: begin @(posedge serial_clk); t0 = $realtime; repeat (128) @(posedge serial_clk); end
+          1: begin @(posedge serdes_pixel_clk); t0 = $realtime; repeat (128) @(posedge serdes_pixel_clk); end
+          2: begin @(posedge pixel_clk); t0 = $realtime; repeat (128) @(posedge pixel_clk); end
+          3: begin @(posedge serial_monitor_clk); t0 = $realtime; repeat (128) @(posedge serial_monitor_clk); end
           default: $fatal(1, "invalid clock id %0d", clock_id);
         endcase
-        measured = $realtime - t0;
+        // UNISIM distributes rounding error across individual output edges.
+        measured = ($realtime - t0) / 128;
+        $display("CLOCK %s 128-cycle mean %.6f ns",clock_name,measured);
         checks = checks + 1;
         if ((measured < expected_period - tolerance) ||
             (measured > expected_period + tolerance))
@@ -128,18 +130,18 @@ module tb_hdmi_four_mode_clocks;
   end
 
   initial begin
-    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd0) == 5,
-          "VGA serial divider is five");
-    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd0) == 25,
-          "VGA pixel divider is twenty-five");
+    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd0) == 8,
+          "VGA serial divider is eight");
+    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd0) == 40,
+          "VGA pixel divider is forty");
     check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd1) == 2,
           "720p serial divider is two");
     check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd1) == 10,
           "720p pixel divider is ten");
-    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd2) == 2,
-          "1080p30 serial divider is two");
-    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd2) == 10,
-          "1080p30 pixel divider is ten");
+    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd2) == 8,
+          "480p60 serial divider is eight");
+    check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd2) == 40,
+          "480p60 pixel divider is forty");
     check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd0, 2'd3) == 1,
           "1080p60 serial divider uses no-count mode");
     check(hdmi_clock_profile_drp_pkg::divider_for_output(2'd1, 2'd3) == 5,
@@ -158,12 +160,12 @@ module tb_hdmi_four_mode_clocks;
           "divide-by-one sets NO_COUNT and clears EDGE");
 
     #1.0 resetn = 1'b1;
-    wait_for_lock("480p60");
+    wait_for_lock("VGA");
     check_programmed_profile(2'd0);
-    check_period(0, 7.9433, 0.02, "480p60 serial");
-    check_period(1, 39.7163, 0.02, "480p60 BUFR CLKDIV");
-    check_period(2, 39.7163, 0.02, "480p60 pixel");
-    check_period(3, 7.9433, 0.02, "480p60 monitor");
+    check_period(0, 7.9461, 0.02, "VGA serial");
+    check_period(1, 39.7306, 0.02, "VGA BUFR CLKDIV");
+    check_period(2, 39.7306, 0.02, "VGA pixel");
+    check_period(3, 4.9663, 0.02, "VGA monitor");
 
     mode = 2'd1;
     wait_for_lock("720p60");
@@ -174,11 +176,11 @@ module tb_hdmi_four_mode_clocks;
     check_period(3, 6.7340, 0.01, "720p60 monitor");
 
     mode = 2'd2;
-    wait_for_lock("1080p30");
+    wait_for_lock("480p60");
     check_programmed_profile(2'd2);
-    check_period(0, 2.6936, 0.01, "1080p30 serial");
-    check_period(1, 13.4680, 0.02, "1080p30 BUFR CLKDIV");
-    check_period(2, 13.4680, 0.02, "1080p30 pixel");
+    check_period(0, 7.4074, 0.02, "480p60 serial");
+    check_period(1, 37.0370, 0.04, "480p60 BUFR CLKDIV");
+    check_period(2, 37.0370, 0.04, "480p60 pixel");
 
     mode = 2'd3;
     wait_for_lock("1080p60");

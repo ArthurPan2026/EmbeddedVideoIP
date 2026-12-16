@@ -19,12 +19,12 @@ create_project -force embedded_video_ip_catalog_validation $validation_dir -part
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
-set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.0]
+set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.1]
 if {[llength $definitions] != 1} {
-  error "Catalog must contain exactly one EmbeddedVideoIP 2.0 definition"
+  error "Catalog must contain exactly one EmbeddedVideoIP 2.1 definition"
 }
 create_bd_design embedded_video_ip_catalog_validation
-create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.1 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 
 if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
@@ -35,12 +35,12 @@ if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
 
 foreach name {s_axi s_axis_video tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
-  if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 2.0 interface: $name" }
+  if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 2.1 interface: $name" }
   make_bd_intf_pins_external $intf
 }
 foreach name {aclk aresetn hdmi_ref_clk} {
   set pin [get_bd_pins -quiet $cell/$name]
-  if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 2.0 port: $name" }
+  if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 2.1 port: $name" }
   make_bd_pins_external $pin
 }
 foreach forbidden {s_axis_vdma s_axis_hls bram_en bram_addr bram_dout bram_busy bram_frame_done ENABLE_SCALER SOURCE_SELECT_MODE FIXED_SOURCE FIXED_FORMAT MAX_SCALER_INPUT_WIDTH} {
@@ -52,21 +52,21 @@ foreach forbidden {s_axis_vdma s_axis_hls bram_en bram_addr bram_dout bram_busy 
 
 set masks {}
 set primary_states 0
-for {set state 0} {$state < 8} {incr state} {
-  set enable_720 [expr {($state & 1) ? 1 : 0}]
-  set enable_1080p30 [expr {($state & 2) ? 1 : 0}]
-  set enable_1080p60 [expr {($state & 4) ? 1 : 0}]
-  set expected_mask [expr {1 | ($enable_720 << 1) |
-                           ($enable_1080p30 << 2) | ($enable_1080p60 << 3)}]
-  set expected_width [expr {($expected_mask & 12) ? 1920 : (($expected_mask & 2) ? 1280 : 640)}]
-  set expected_height [expr {($expected_mask & 12) ? 1080 : (($expected_mask & 2) ? 720 : 480)}]
+for {set state 0} {$state < 256} {incr state} {
+  set expected_mask [expr {1 | ($state << 1)}]
+  set expected_width 640
+  set expected_height 480
+  foreach bit {2 4 8 16 32 64 128 256} w {1280 1920 1920 720 720 720 720 1280} h {720 1080 1080 480 480 576 576 720} {
+    if {$expected_mask & $bit} {
+      set expected_width [expr {max($expected_width,$w)}]
+      set expected_height [expr {max($expected_height,$h)}]
+    }
+  }
   lappend masks $expected_mask
   foreach dvi {0 1} {
     incr primary_states
     set_property -dict [list \
-      CONFIG.ENABLE_720P60 $enable_720 \
-      CONFIG.ENABLE_1080P30 $enable_1080p30 \
-      CONFIG.ENABLE_1080P60 $enable_1080p60 \
+      CONFIG.SUPPORTED_VICS $expected_mask \
       CONFIG.DVI_ONLY $dvi] $cell
 
     if {[get_property CONFIG.MAX_INPUT_WIDTH $cell] ne "$expected_width" ||
@@ -89,8 +89,8 @@ for {set state 0} {$state < 8} {incr state} {
     }
   }
 }
-if {[llength [lsort -unique $masks]] != 8 || $primary_states != 16} {
-  error "The eight optional mode combinations did not produce distinct masks"
+if {[llength [lsort -unique $masks]] != 256 || $primary_states != 512} {
+  error "Incomplete mask coverage"
 }
 
 # Restore the HDMI-capable default, then expose audio as an optional consumer
@@ -103,8 +103,17 @@ validate_bd_design
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
 if {[llength $bd_file] != 1} { error "Catalog validation Block Design was not saved" }
-if {[get_property VLNV $cell] ne "ArthurPanFPGA:video:embedded_video_ip:2.0"} {
-  error "Composite IP VLNV does not match version 2.0"
+if {[get_property VLNV $cell] ne "ArthurPanFPGA:video:embedded_video_ip:2.1"} {
+  error "Composite IP VLNV does not match version 2.1"
 }
-puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: ArthurPanFPGA:video:embedded_video_ip:2.0 mode_masks=8 mode_dvi_audio_states=$primary_states"
+set_property -dict [list CONFIG.DIRECTION 1 CONFIG.DVI_ONLY 0 CONFIG.ENABLE_HDMI_AUDIO 1] $cell
+foreach name {m_axis_video m_axis_audio_pcm tmds_rx} {
+  set intf [get_bd_intf_pins -quiet embedded_video_ip_0/$name]
+  if {[llength $intf] != 1} {error "Missing RX interface $name"}
+}
+foreach name {rx_ref_clk rx_axis_clk rx_hpd rx_ddc_sda rx_ddc_scl rx_irq} {
+  if {![llength [get_bd_pins -quiet embedded_video_ip_0/$name]]} {error "Missing RX pin $name"}
+}
+puts "EVIP_RX_CATALOG_PASS"
+puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: ArthurPanFPGA:video:embedded_video_ip:2.1 mode_masks=256 mode_dvi_audio_states=$primary_states"
 close_project

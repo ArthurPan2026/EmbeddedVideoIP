@@ -249,7 +249,7 @@ module tb_embedded_video_ip_7series_tx;
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
     .output_color_ycbcr(1'b0),
     .video_rgb(video_rgb), .video_de(video_de),
-    .hsync(hsync), .vsync(vsync), .mode_timing_profile(2'd0), .audio_pcm_tdata(audio_pcm_tdata),
+    .hsync(hsync), .vsync(vsync), .mode_timing_profile(4'd0), .audio_pcm_tdata(audio_pcm_tdata),
     .audio_pcm_tvalid(audio_pcm_tvalid), .audio_pcm_tready(audio_pcm_tready),
     .hdmi_audio_enable(hdmi_audio_enable), .audio_mute(audio_mute),
     .audio_gain_q15(audio_gain_q15), .tmds_tx_clk_p(tmds_tx_clk_p),
@@ -275,7 +275,7 @@ module tb_embedded_video_ip_7series_tx;
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
     .output_color_ycbcr(runtime_color_ycbcr),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
-    .mode_timing_profile(2'd0), .audio_pcm_tdata(48'd0), .audio_pcm_tvalid(1'b0), .audio_pcm_tready(ycc_audio_tready),
+    .mode_timing_profile(4'd0), .audio_pcm_tdata(48'd0), .audio_pcm_tvalid(1'b0), .audio_pcm_tready(ycc_audio_tready),
     .hdmi_audio_enable(1'b0), .audio_mute(1'b0), .audio_gain_q15(17'd32768),
     .tmds_tx_clk_p(tmds_tx_clk_ycc_p), .tmds_tx_clk_n(tmds_tx_clk_ycc_n),
     .tmds_tx_data_p(tmds_tx_data_ycc_p), .tmds_tx_data_n(tmds_tx_data_ycc_n),
@@ -297,7 +297,7 @@ module tb_embedded_video_ip_7series_tx;
     .aresetn(aresetn), .hdmi_mode_request(hdmi_mode_request),
     .output_color_ycbcr(1'b0),
     .video_rgb(video_rgb), .video_de(video_de), .hsync(hsync), .vsync(vsync),
-    .mode_timing_profile(runtime_timing_profile), .audio_pcm_tdata(48'd0),
+    .mode_timing_profile({2'b0,runtime_timing_profile}), .audio_pcm_tdata(48'd0),
     .audio_pcm_tvalid(1'b0), .audio_pcm_tready(runtime_audio_tready),
     .hdmi_audio_enable(1'b0), .audio_mute(1'b0), .audio_gain_q15(17'd32768),
     .tmds_tx_clk_p(runtime_tmds_clk_p), .tmds_tx_clk_n(runtime_tmds_clk_n),
@@ -620,11 +620,11 @@ module tb_embedded_video_ip_7series_tx;
       $fatal(1,"TX symbol-mode coverage incomplete: %0.2f%%",
              tx_symbol_mode_cov.get_inst_coverage());
 
-    check_runtime_profile(2'd0,32'd25_178_571,32'd800,32'd640,32'd656,8'd1,8'h18);
+    check_runtime_profile(2'd0,32'd25_169_492,32'd800,32'd640,32'd656,8'd1,8'h18);
     check_runtime_profile(2'd1,32'd74_250_000,32'd1650,32'd1280,32'd1390,8'd4,8'h28);
     check_runtime_profile(2'd2,32'd74_250_000,32'd2200,32'd1920,32'd2008,8'd34,8'h28);
     check_runtime_profile(2'd3,32'd148_500_000,32'd2200,32'd1920,32'd2008,8'd16,8'h28);
-    check_runtime_profile(2'd0,32'd25_178_571,32'd800,32'd640,32'd656,8'd1,8'h18);
+    check_runtime_profile(2'd0,32'd25_169_492,32'd800,32'd640,32'd656,8'd1,8'h18);
     $display("FUNCTIONAL_COVERAGE_PASS: all seven HDMI TMDS symbol modes");
     $display("TEST_PASS: embedded_video_ip_7series_tx, input=%0d output=%0d vblank_packets=%0d video_boundaries=%0d first_pixels=%0d bmp_pixels=%0d",
              frame_samples_in,frame_samples_out,vblank_packet_starts,video_boundaries_checked,

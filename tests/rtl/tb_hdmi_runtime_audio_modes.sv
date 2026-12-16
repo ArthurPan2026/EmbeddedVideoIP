@@ -69,7 +69,7 @@ module tb_hdmi_runtime_audio_modes;
 
   function automatic logic [31:0] profile_pclk(input logic [1:0] profile);
     case (profile)
-      2'd0: profile_pclk = 32'd25_178_571;
+      2'd0: profile_pclk = 32'd25_169_492;
       2'd1: profile_pclk = 32'd74_250_000;
       2'd2: profile_pclk = 32'd74_250_000;
       default: profile_pclk = 32'd148_500_000;

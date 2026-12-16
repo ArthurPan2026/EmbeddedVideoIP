@@ -1,4 +1,4 @@
-# AXI4-Lite registers
+# V2.1 TX AXI4-Lite registers
 
 **English** · [简体中文](register-map.zh-CN.md)
 
@@ -13,13 +13,14 @@ Offsets are bytes. Writes use WSTRB on a 32-bit bus. Unsupported modes, mismatch
 | 0x10 | FRAME_ERRORS | R | Sticky dimension errors |
 | 0x14 | AUDIO_GAIN_Q15 | R/W | Unsigned HDMI gain from 0 to 32768 |
 | 0x18 | AUDIO_STATUS | R | Audio enable, FIFO and PHY faults |
+| 0x1C | SUPPORTED_VICS | R | [8:0] |
 
 ### CONTROL (0x00)
 
 | Bits | Name | Meaning |
 |---|---|---|
 | 0 | STREAM_ENABLE | Accept AXI video |
-| 2:1 | MODE | IDs 0, 1, 2, 3 select VIC 1, 4, 34, 16 respectively (480p60, 720p60, 1080p30, 1080p60) |
+| 12:9 | MODE | ID 0–8 → VIC 1, 4, 34, 16, 2, 3, 17, 18, 19 |
 | 3 | HDMI_LINK | 0 DVI, 1 HDMI if supported |
 | 4 | YCBCR | 0 RGB, 1 YCbCr 4:4:4. Ignored in DVI-safe and DVI-only modes |
 | 5 | HDMI_AUDIO_ENABLE | Request audio on a capable HDMI link |
@@ -27,7 +28,7 @@ Offsets are bytes. Writes use WSTRB on a 32-bit bus. Unsupported modes, mismatch
 | 7 | MODE_COMMIT | Write 1 to commit staged dimensions, link, mode and color atomically |
 | 8 | CLEAR_ERRORS | Write 1 to clear latched mode, frame and audio errors |
 
-Set MODE_COMMIT in the same write as changes to bits 4:1. Rejected writes preserve the previous configuration. Only a VIC change or retry of a failed mode restarts clocks. Same-VIC link, color and audio updates are atomic. Bits 7 and 8 read zero.
+Commit mode, link and color together. A clock profile change or retry restarts clocks.
 
 ### STATUS (0x08)
 
@@ -36,9 +37,8 @@ Set MODE_COMMIT in the same write as changes to bits 4:1. Rejected writes preser
 | 0 | Input enabled |
 | 1 | Transition busy |
 | 2 | Transition error |
-| 4:3 | Current mode ID |
+| 28:25 | Current mode ID |
 | 5 | Staged dimensions match a compiled mode |
-| 9:6 | Mode mask from low to high, VIC 1 (always set), 4, 34, 16 |
 | 10 | DVI-only build |
 | 11 | Requested HDMI link |
 | 12 | Latched dimension fault |
@@ -58,3 +58,18 @@ Bit 0 enables audio packets. Bits 1 and 2 latch FIFO underflow and overflow. Bit
 ## Commit
 
 Configure the source or VPSS, write matching active dimensions to INPUT_SIZE, then write mode, link, color, audio and MODE_COMMIT together. Wait for STATUS[1] to clear and check errors.
+
+## V2.1 RX
+
+Offsets are in bytes. See video_rx.h for the complete enumeration.
+
+| Offset | Register |
+|---|---|
+| 0x00 | ID 0x45560210 |
+| 0x04 / 08 / 0C / 10 / 14 | CONTROL / LINK / EVENTS / MASK / DDC_READS |
+| 0x40 / 44 | CLOCK_KHZ / TAPS |
+| 0x80 / 84 / 88 / 8C | SIZE / TOTAL / FRAMES / DROPS |
+| 0x90 / 94 / 98 / 9C | AVI / N / CTS / PACKETS |
+| 0xA0 / A4 / A8 / AC | ERRORS / CORRECTIONS / BAD_FRAMES / INFO |
+| 0x100–0x1FF | EDID active |
+| 0x200–0x2FF | EDID shadow |

@@ -1,6 +1,7 @@
 {
   "schema_version": 2,
-  "scope": "EmbeddedVideoIP 2.0.0 / VLNV 2.0",
+  "scope": "EmbeddedVideoIP 2.1.0 / VLNV 2.1",
+  "receiver": {"direction": 1, "preferred_vic": 16, "vic": [1,2,3,4,16,17,18,19,34], "output": "m_axis_video", "order": "RBG", "pcm": "m_axis_audio_pcm"},
   "input": {
     "interface": "AMD AXI4-Stream Video",
     "data_width_bits": 24,
@@ -15,12 +16,8 @@
     },
     "backpressure": "TREADY"
   },
-  "output_modes": [
-    {"vic": 1, "width": 640, "height": 480, "refresh_hz": 60, "required": true},
-    {"vic": 4, "width": 1280, "height": 720, "refresh_hz": 60, "required": false},
-    {"vic": 34, "width": 1920, "height": 1080, "refresh_hz": 30, "required": false},
-    {"vic": 16, "width": 1920, "height": 1080, "refresh_hz": 60, "required": false}
-  ],
+  "format_catalog": "video_modes.json",
+  "format_id": {"control": [12,9], "status": [28,25], "capability_register": 28},
   "input_size_policy": "Must exactly equal the selected output mode; maximum width and height are derived from the enabled output mode mask.",
   "scaling_in_evip": false,
   "external_scaler": "Consumer project owns optional VPSS Scaler Only configuration and reset.",

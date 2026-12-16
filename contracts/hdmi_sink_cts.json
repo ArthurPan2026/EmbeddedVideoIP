@@ -1,0 +1,89 @@
+{
+  "edition": "HDMI CTS 1.4b",
+  "direction": "RX",
+  "scope": "Non-electrical sink checks. Automated subsets are not conformance approvals.",
+  "tests": {
+    "8-1": {
+      "name": "DDC read, checksum and update",
+      "required": true
+    },
+    "8-2": {
+      "name": "EDID 1.3 base and DTD",
+      "required": true
+    },
+    "8-3": {
+      "name": "CEA extension, SVD and SAD",
+      "required": true
+    },
+    "8-15": {
+      "name": "Minimum control intervals",
+      "required": true
+    },
+    "8-16": {
+      "name": "Packet acceptance",
+      "required": true
+    },
+    "8-17": {
+      "name": "SVD/DTD agreement",
+      "required": true
+    },
+    "8-18": {
+      "name": "Mandatory 50/60 Hz formats",
+      "required": true
+    },
+    "8-19": {
+      "name": "Paired YCbCr flags and decoders",
+      "required": true
+    },
+    "8-20": {
+      "name": "Input timing limits, position, color",
+      "required": true
+    },
+    "8-21": {
+      "name": "Audio recovery at min/max N",
+      "required": true
+    },
+    "8-22": {
+      "name": "Audio packet jitter",
+      "required": true
+    },
+    "8-23": {
+      "name": "Advertised LPCM formats",
+      "required": true
+    },
+    "8-24": {
+      "name": "DVI compatibility",
+      "required": true
+    }
+  },
+  "excluded": {
+    "8-4..8-14": "Electrical tests excluded by scope",
+    "8-26": "Reserved"
+  },
+  "conditional": {
+    "8-25": "Deep Color",
+    "8-27": "HBR",
+    "8-28": "One Bit Audio",
+    "8-29": "3D",
+    "8-30": "4K",
+    "8-31": "Extended colorimetry, content type and selectable YCC quantization per EDID"
+  },
+  "required_vics": [
+    1,
+    2,
+    3,
+    4,
+    16,
+    17,
+    18,
+    19,
+    34
+  ],
+  "required_audio_rates": [
+    32000,
+    44100,
+    48000,
+    96000,
+    192000
+  ]
+}

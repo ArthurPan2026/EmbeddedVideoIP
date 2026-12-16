@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Standalone fail-safe mode transition controller for a VGA and a shared HD clock profile.
+// Frame-boundary format transition controller.
 // Timing/clock IP programming is performed by the surrounding top-level controller.
 module hdmi_mode_transition_ctrl #(
   parameter bit ENABLE_1080P60 = 1'b0,
@@ -11,7 +11,7 @@ module hdmi_mode_transition_ctrl #(
   input  logic       clk,
   input  logic       aresetn,
   input  logic       mode_commit,
-  input  logic [1:0] mode_req,
+  input  logic [3:0] mode_req,
   input  logic       mode_error_clear,
   input  logic       mode_config_ready,
   input  logic       pixel_vsync_async,
@@ -19,9 +19,9 @@ module hdmi_mode_transition_ctrl #(
 
   output logic [1:0] clock_mode,
   output logic       clock_profile_sel, // 0 = VGA clock, 1 = shared HD clock
-  output logic [1:0] timing_profile,    // 0 = VIC1, 1 = VIC4, 2 = VIC34
+  output logic [3:0] timing_profile,    // Format ID, independent of the clock ID.
   output logic       mode_busy,
-  output logic [1:0] mode_active,       // Updated only after the new profile emits VSYNC
+  output logic [3:0] mode_active,       // Updated only after the new profile emits VSYNC
   output logic       mode_error,        // Sticky until mode_error_clear
   output logic       pixel_reset_hold,
   output logic       force_dvi_safe,
@@ -51,7 +51,7 @@ module hdmi_mode_transition_ctrl #(
   } state_t;
 
   state_t state;
-  logic [1:0] pending_mode;
+  logic [3:0] pending_mode;
 
   (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) logic pixel_vsync_meta;
   (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) logic pixel_vsync_sync;
@@ -66,11 +66,11 @@ module hdmi_mode_transition_ctrl #(
   logic [VSYNC_TIMER_WIDTH-1:0] vsync_timer;
   logic [CONFIG_TIMER_WIDTH-1:0] config_timer;
 
-  function automatic logic mode_is_valid(input logic [1:0] mode_value);
-    mode_is_valid = ENABLE_1080P60 || (mode_value != 2'd3);
+  function automatic logic mode_is_valid(input logic [3:0] mode_value);
+    mode_is_valid = (mode_value <= 8) && (ENABLE_1080P60 || mode_value != 3);
   endfunction
 
-  function automatic logic mode_clock_profile(input logic [1:0] mode_value);
+  function automatic logic mode_clock_profile(input logic [3:0] mode_value);
     mode_clock_profile = (mode_value == 2'd0) ? 1'b0 : 1'b1;
   endfunction
 
@@ -220,7 +220,7 @@ module hdmi_mode_transition_ctrl #(
           end else if (pixel_vsync_rise) begin
             // The current frame has ended: mask HDMI packets and hold pixel-domain logic.
             clock_profile_sel <= mode_clock_profile(pending_mode);
-            clock_mode <= pending_mode;
+            clock_mode <= evip_modes::clock_for(pending_mode);
             lock_stable_count <= '0;
             lock_timer <= '0;
             state <= ST_WAIT_LOCK;
@@ -333,7 +333,7 @@ module hdmi_mode_transition_ctrl #(
             if (mode_is_valid(mode_req)) begin
               pending_mode <= mode_req;
               clock_profile_sel <= mode_clock_profile(mode_req);
-              clock_mode <= mode_req;
+              clock_mode <= evip_modes::clock_for(mode_req);
               lock_stable_count <= '0;
               lock_timer <= '0;
               vsync_timer <= '0;

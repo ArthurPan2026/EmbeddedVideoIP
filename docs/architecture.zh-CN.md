@@ -1,4 +1,4 @@
-# 视频输出架构
+# EmbeddedVideoIP V2.1 收发架构
 
 [English](architecture.md) · **简体中文**
 
@@ -6,7 +6,11 @@
 
 *图 1. 上游完成缩放，IP 每次握手接收一个像素并产生 TMDS。* [Draw.io 图源](figures/video-overview.zh-CN.drawio)
 
-## 视频输入与时序
+## RX 接收路径
+
+TMDS 输入经采样、通道对齐和符号解码后，视频与 PCM 分别进入异步 FIFO。接收逻辑检查包头和子包的 BCH，解析 AVI、音频信息帧与 ACR。视频 FIFO 深 2048 拍，PCM FIFO 深 512 拍。两路输出共用 rx_axis_clk。状态快照跨入控制域。详见[集成手册](integration.zh-CN.md)。
+
+## TX 视频输入与时序
 
 接入工程从帧缓冲或其他源取得视频，完成格式转换与缩放。IP 在 TVALID 和 TREADY 同时有效时接收像素，按 SOF 和 EOL 检查每帧的宽高。帧首锁存输入尺寸，下一次模式提交不会改变上一帧的检查基准。错误标志用于诊断，不裁剪或修复输入。
 

@@ -47,6 +47,7 @@ class ReleasePackageTests(unittest.TestCase):
                 (project / "docs" / name).write_text("Install guide\n", encoding="utf-8")
             for source in (
                 "software/video_out.c",
+                "software/video_modes.inc",
                 "software/video_edid.c",
                 "software/video_out.h",
                 "software/video_edid.h",
@@ -62,6 +63,8 @@ class ReleasePackageTests(unittest.TestCase):
                 "--root", str(project), "--output", str(output),
                 "--vivado-version", "2025.2.1",
             ]
+            for rx_file in ("video_rx.c", "video_rx.h"):
+                (project / "software" / rx_file).write_text("/* RX fixture */", encoding="utf-8")
             subprocess.run(command, check=True, capture_output=True, text=True)
             sums_first = (output / "SHA256SUMS").read_bytes()
             archives = sorted(output.glob("*.zip"))
@@ -77,11 +80,14 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertIn("embedded-video-ip/docs/vpss-integration.md", names)
                 release_meta = json.loads(archive.read("embedded-video-ip/RELEASE-METADATA.json"))
                 self.assertEqual(release_meta["core_revision"], 5)
-                self.assertEqual(release_meta["vlnv"], "ArthurPanFPGA:video:embedded_video_ip:2.0")
+                self.assertEqual(release_meta["vlnv"], "ArthurPanFPGA:video:embedded_video_ip:2.1")
                 self.assertNotIn("embedded-video-ip/tests/testbench.sv", names)
             with zipfile.ZipFile(ps_archive) as archive:
+                self.assertTrue(any(name.endswith("/Src/video_rx.c") for name in archive.namelist()))
+                self.assertTrue(any(name.endswith("/Inc/video_rx.h") for name in archive.namelist()))
                 names = set(archive.namelist())
                 self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_out.c", names)
+                self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_modes.inc", names)
                 self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Src/video_edid.c", names)
                 self.assertIn("embedded-video-ip-ps-zynq7000/Video/Lib/Inc/video_edid.h", names)
                 self.assertIn("embedded-video-ip-ps-zynq7000/LICENSES/Apache-2.0.txt", names)

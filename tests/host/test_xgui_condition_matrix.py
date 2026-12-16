@@ -49,6 +49,20 @@ proc check {condition label} {
 }
 
 set supported_rates {32000 44100 48000 96000 192000}
+for {set m 0} {$m < 512} {incr m} {
+  set mock(mask,value) $m
+  check {[validate_PARAM_VALUE.SUPPORTED_VICS mask] eq [expr {$m & 1 ? "true" : "false"}]} "validity $m"
+  if {!($m & 1)} {continue}
+  set w 0
+  set h 0
+  set i 0
+  foreach x {640 1280 1920 1920 720 720 720 720 1280} y {480 720 1080 1080 480 480 576 576 720} {
+    if {$m & (1 << $i)} {set w [expr {max($x,$w)}]
+                         set h [expr {max($y,$h)}]}
+    incr i
+  }
+  check {[_evip_derived_width mask] == $w && [_evip_derived_height mask] == $h} "geometry $m"
+}
 set mode_masks {}
 set primary_states 0
 set full_combinations 0
@@ -60,14 +74,15 @@ for {set state 0} {$state < 8} {incr state} {
   set mock(enable1080p30,value) $e1080p30
   set mock(enable1080p60,value) $e1080p60
 
-  update_PARAM_VALUE.MAX_INPUT_WIDTH width enable720 enable1080p30 enable1080p60
-  update_PARAM_VALUE.MAX_INPUT_HEIGHT height enable720 enable1080p30 enable1080p60
+  update_PARAM_VALUE.MAX_INPUT_WIDTH width mask
+  update_PARAM_VALUE.MAX_INPUT_HEIGHT height mask
 
   set expected_width [expr {(($state & 6) != 0) ? 1920 : (($state & 1) ? 1280 : 640)}]
   set expected_height [expr {(($state & 6) != 0) ? 1080 : (($state & 1) ? 720 : 480)}]
   set expected_mask [expr {1 | (($state & 1) ? 2 : 0) |
                            (($state & 2) ? 4 : 0) |
                            (($state & 4) ? 8 : 0)}]
+  set mock(mask,value) $expected_mask
   lappend mode_masks $expected_mask
 
   foreach dvi {0 1} {
@@ -86,8 +101,8 @@ for {set state 0} {$state < 8} {incr state} {
             set mock(colorimetry,value) $color
             set mock(ycc_range,value) $ycc_range
 
-            update_PARAM_VALUE.MAX_INPUT_WIDTH width enable720 enable1080p30 enable1080p60
-            update_PARAM_VALUE.MAX_INPUT_HEIGHT height enable720 enable1080p30 enable1080p60
+            update_PARAM_VALUE.MAX_INPUT_WIDTH width mask
+            update_PARAM_VALUE.MAX_INPUT_HEIGHT height mask
             update_PARAM_VALUE.ENABLE_HDMI_AUDIO audio dvi
             update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ sample_rate audio dvi
             update_PARAM_VALUE.COLORIMETRY colorimetry dvi
@@ -95,7 +110,7 @@ for {set state 0} {$state < 8} {incr state} {
 
             check {[get_property value width] == $expected_width} "derived input width state=$state dvi=$dvi audio=$audio"
             check {[get_property value height] == $expected_height} "derived input height state=$state dvi=$dvi audio=$audio"
-            check {[_evip_derived_mode_mask enable720 enable1080p30 enable1080p60] == $expected_mask} "derived mode mask state=$state"
+            check {[validate_PARAM_VALUE.SUPPORTED_VICS mask]} "derived mode mask state=$state"
             check {![get_property enabled width] && ![get_property enabled height]} "read-only input limits state=$state"
 
             set mock(model_width,value) 0
@@ -183,13 +198,13 @@ if {$ipgui::static_count != 3} {
 }
 set mock(MAX_INPUT_WIDTH,value) 640
 set mock(MAX_INPUT_HEIGHT,value) 480
-set mock(ENABLE_720P60,value) 0
+set mock(SUPPORTED_VICS,value) 1
 set mock(ENABLE_1080P30,value) 0
 set mock(ENABLE_1080P60,value) 0
 set mock(model_MAX_INPUT_WIDTH,value) 0
 set mock(model_MAX_INPUT_HEIGHT,value) 0
 set mock(model_DVI_ONLY,value) 0
-init_params test_ip MAX_INPUT_WIDTH MAX_INPUT_HEIGHT ENABLE_720P60 ENABLE_1080P30 ENABLE_1080P60 ENABLE_HDMI_AUDIO DVI_ONLY AUDIO_SAMPLE_RATE_HZ COLORIMETRY YCC_RANGE
+init_params test_ip MAX_INPUT_WIDTH MAX_INPUT_HEIGHT SUPPORTED_VICS ENABLE_HDMI_AUDIO DVI_ONLY AUDIO_SAMPLE_RATE_HZ COLORIMETRY YCC_RANGE
 if {![get_property enabled AUDIO_SAMPLE_RATE_HZ] ||
     ![get_property enabled COLORIMETRY] ||
     ![get_property enabled YCC_RANGE]} {
@@ -361,6 +376,9 @@ class XguiConditionMatrixTests(unittest.TestCase):
 
             script_path = temporary / "example_init_gui.tcl"
             script = TCL_INIT_GUI.replace("@XGUI_TCL@", EXAMPLE_XGUI_TCL.as_posix())
+            if "PARAM_VALUE.SUPPORTED_VICS" not in EXAMPLE_XGUI_TCL.read_text():
+                script = script.replace("set mock(SUPPORTED_VICS,value) 1", "set mock(ENABLE_720P60,value) 0")
+                script = script.replace("MAX_INPUT_HEIGHT SUPPORTED_VICS", "MAX_INPUT_HEIGHT ENABLE_720P60 ENABLE_1080P30 ENABLE_1080P60")
             script_path.write_text(script, encoding="utf-8")
             result = subprocess.run(
                 [tclsh, str(script_path)],

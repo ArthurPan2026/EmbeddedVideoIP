@@ -49,9 +49,7 @@ def write_synth_fixture(output_dir: Path, name: str = "fixture",
 class VideoFlowProfileTests(unittest.TestCase):
     def test_profile_parameter_maps(self) -> None:
         all_modes = video_flow.synth_profile_generics("generic")
-        self.assertEqual(all_modes["ENABLE_720P60"], 1)
-        self.assertEqual(all_modes["ENABLE_1080P30"], 1)
-        self.assertEqual(all_modes["ENABLE_1080P60"], 1)
+        self.assertEqual(all_modes["SUPPORTED_VICS"], 511)
         self.assertEqual(all_modes["ENABLE_HDMI_AUDIO"], 0)
         self.assertEqual(all_modes["DVI_ONLY"], 0)
 
@@ -62,9 +60,7 @@ class VideoFlowProfileTests(unittest.TestCase):
         self.assertEqual(dvi["DVI_ONLY"], 1)
         self.assertEqual(dvi["ENABLE_HDMI_AUDIO"], 0)
         vga = video_flow.synth_profile_generics("composite_hdmi_480p")
-        self.assertEqual(vga["ENABLE_720P60"], 0)
-        self.assertEqual(vga["ENABLE_1080P30"], 0)
-        self.assertEqual(vga["ENABLE_1080P60"], 0)
+        self.assertEqual(vga["SUPPORTED_VICS"], 1)
 
         self.assertEqual(video_flow.synth_checkpoint_name("generic"), "embedded_video_ip.dcp")
         self.assertEqual(video_flow.synth_checkpoint_name("composite_dvi_all_modes"), "embedded_video_ip.dcp")
@@ -90,8 +86,8 @@ class VideoFlowProfileTests(unittest.TestCase):
 
     def test_composite_synth_tcl_validates_mode_and_dvi_capabilities(self) -> None:
         synth_tcl = (REPO_ROOT / "tools/synth_composite.tcl").read_text(encoding="utf-8")
-        self.assertIn("ArthurPanFPGA:video:embedded_video_ip:2.0", synth_tcl)
-        self.assertIn("CONFIG.ENABLE_720P60", synth_tcl)
+        self.assertIn("ArthurPanFPGA:video:embedded_video_ip:2.1", synth_tcl)
+        self.assertIn("CONFIG.SUPPORTED_VICS", synth_tcl)
         self.assertIn("CONFIG.MAX_INPUT_WIDTH", synth_tcl)
         self.assertIn("CONFIG.DVI_ONLY", synth_tcl)
         self.assertIn("s_axis_video", synth_tcl)
@@ -123,9 +119,7 @@ class VideoFlowProfileTests(unittest.TestCase):
         self.assertEqual(run_stage.call_args.args[0], "synth")
         self.assertIn("profiles/composite_hdmi_all_modes", Path(command[command.index("-tclargs") + 4]).as_posix())
         forwarded = set(command[command.index("-tclargs") + 4:])
-        self.assertIn("ENABLE_720P60=1", forwarded)
-        self.assertIn("ENABLE_1080P30=1", forwarded)
-        self.assertIn("ENABLE_1080P60=1", forwarded)
+        self.assertIn("SUPPORTED_VICS=511", forwarded)
         self.assertIn("DVI_ONLY=0", forwarded)
         self.assertEqual(run_stage.call_args.kwargs["profile"], "composite_hdmi_all_modes")
 
@@ -317,17 +311,18 @@ class CompositeResetPolarityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         xdc = (root / "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc").read_text(encoding="utf-8")
         generated = [line for line in xdc.splitlines() if line.startswith("create_generated_clock -name evip_")]
-        self.assertEqual(len(generated), 16)
-        self.assertEqual(sum(" -add " in line for line in generated), 16)
+        self.assertEqual(len(generated), 20)
+        self.assertEqual(sum(" -add " in line for line in generated), 20)
         self.assertIn("-group [get_clocks evip_480_*]", xdc)
+        self.assertIn("-group [get_clocks evip_sd_*]", xdc)
         self.assertIn("-group [get_clocks evip_1080p60_*]", xdc)
         self.assertIn("serializer_mmcm/CLKIN1", xdc)
         self.assertIn("-multiply_by 1 -divide_by 1", xdc)
-        self.assertIn("-multiply_by 5 -divide_by 2", xdc)
+        self.assertIn("-multiply_by 4 -divide_by 1", xdc)
         self.assertIn("-source $evip_tmds_bufio_i", xdc)
         self.assertIn("-source $evip_serdes_bufr_i", xdc)
         self.assertIn("set evip_hd_root [get_clocks -quiet -of_objects $evip_hd_in]", xdc)
-        self.assertIn("set evip_vga_root [get_clocks -quiet -of_objects $evip_vga_in]", xdc)
+        self.assertIn("*video_output/clocks/hd_reference/CLKOUT1", xdc)
         self.assertIn("-group $evip_hd_auto_clocks", xdc)
         self.assertIn("-group $evip_vga_auto_clocks", xdc)
         self.assertIn("NAME =~ *video_output/clocks/serializer_mmcm/CLKOUT0", xdc)
@@ -340,7 +335,7 @@ class CompositeResetPolarityTests(unittest.TestCase):
     def test_serializer_uses_mmcm_and_fixed_feedback_divider_profiles(self):
         root = Path(__file__).resolve().parents[2]
         clocks = (root / "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv").read_text(encoding="utf-8")
-        self.assertIn("MMCME2_ADV #(.CLKIN1_PERIOD(7.943), .CLKIN2_PERIOD(6.7340067)", clocks)
+        self.assertIn("MMCME2_ADV #(.CLKIN1_PERIOD(53.63636), .CLKIN2_PERIOD(72.72727)", clocks)
         self.assertIn(") serializer_mmcm (", clocks)
         self.assertIn("encode_divider_reg2", clocks)
         self.assertNotIn("PLLE2_ADV", clocks)
@@ -349,10 +344,11 @@ class CompositeResetPolarityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         clocks = (root / "ip/video_pipeline_1_0/hdl/hdmi_clock_profile_mux.sv").read_text(encoding="utf-8")
         package = (root / "tools/package_composite_ip.tcl").read_text(encoding="utf-8")
-        self.assertIn("module embedded_video_ip_video_out_clk_wiz_vga_0_clk_wiz", clocks)
-        self.assertIn(".CLKFBOUT_MULT_F(17.625)", clocks)
-        self.assertIn(".CLKOUT0_DIVIDE_F(35.0)", clocks)
-        self.assertIn(".CLKOUT1_DIVIDE(7)", clocks)
+        self.assertEqual(clocks.count("MMCME2_ADV #"), 1)
+        self.assertEqual(clocks.count("PLLE2_BASE #"), 1)
+        self.assertIn(".CLKFBOUT_MULT_F(54.0)", clocks)
+        self.assertIn(".CLKOUT0_DIVIDE(80)", clocks)
+        self.assertIn(".CLKOUT1_DIVIDE(59)", clocks)
         self.assertNotIn("create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz", package)
 
     def test_pixel_reset_polarity_is_explicit_at_rtl_boundaries(self):
@@ -387,7 +383,7 @@ class CompositeResetPolarityTests(unittest.TestCase):
         self.assertIn(".I0(phy_release_pipe[15]), .O(phy_reset_release_delay[0])", tx)
         self.assertIn("wire phy_output_reset = phy_reset_release_delay[2];", tx)
         self.assertIn("set evip_hd_root [get_clocks -quiet -of_objects $evip_hd_in]", constraints)
-        self.assertIn("set evip_vga_root [get_clocks -quiet -of_objects $evip_vga_in]", constraints)
+        self.assertIn("*video_output/clocks/hd_reference/CLKOUT1", constraints)
         self.assertIn("set evip_audio_gray_bus_skew_ns 5.500", constraints)
         self.assertEqual(constraints.count("set_bus_skew -quiet $evip_audio_gray_bus_skew_ns"), 2)
         self.assertIn("get_cells -quiet -hier -filter {NAME =~ *u_audio_fifo/rd_gray_reg*}", constraints)
@@ -420,6 +416,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             "ip/video_pipeline_1_0/hdl/embedded_video_ip_axis_core.sv",
             "ip/video_pipeline_1_0/hdl/embedded_video_ip_timing_gen_wrapper.v",
             "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc",
+            "ip/video_pipeline_1_0/constraints/evip_rx_clocks.xdc",
             "ip/video_pipeline_1_0/hdl/audio_event_pulse_sync.sv",
             "ip/video_pipeline_1_0/hdl/hdmi_gain_bus_cdc.sv",
             "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv",
@@ -450,6 +447,7 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             "contracts/video_contract.json",
             "contracts/pcm_contract.json",
             "software/video_out.c",
+            "software/video_modes.inc",
             "software/video_out.h",
             "software/platforms/xilinx_zynq7000/video_out_xilinx.c",
             "software/platforms/xilinx_zynq7000/video_out_xilinx.h",
@@ -476,6 +474,18 @@ class VideoFlowInputPartitionTests(unittest.TestCase):
             (video_flow.ROOT / "fpga-project.toml").read_text(encoding="utf-8"),
             encoding="utf-8",
         )
+
+    def test_rx_constraints_invalidate_package_and_synthesis(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.make_source_tree(root)
+            stages = ("package", "synth")
+            before = {s: video_flow.input_manifest(s, root) for s in stages}
+            path = "ip/video_pipeline_1_0/constraints/evip_rx_clocks.xdc"
+            (root / path).write_text("# RX constraint change\n", encoding="utf-8")
+            for stage in stages:
+                self.assertIn(path, before[stage])
+                self.assertNotEqual(before[stage], video_flow.input_manifest(stage, root))
 
     def test_synth_inputs_ignore_docs_tests_and_ps_but_track_rtl(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -215,18 +215,19 @@ module hdmi_rgb_to_ycbcr444_pipeline #(
 ) (
   input  logic        pixel_clk,
   input  logic        resetn,
+  input  logic use_709,
   input  logic [23:0] rgb_rbg,
   output logic [23:0] ycbcr_rbg
 );
-  localparam integer Y_R  = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? 66  : 77)  : ((YCC_RANGE == 0) ? 47  : 54);
-  localparam integer Y_G  = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? 129 : 150) : ((YCC_RANGE == 0) ? 157 : 183);
-  localparam integer Y_B  = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? 25  : 29)  : ((YCC_RANGE == 0) ? 16  : 19);
-  localparam integer CB_R = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? -38 : -43) : ((YCC_RANGE == 0) ? -26 : -29);
-  localparam integer CB_G = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? -74 : -85) : ((YCC_RANGE == 0) ? -86 : -99);
-  localparam integer CB_B = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? 112 : 128) : ((YCC_RANGE == 0) ? 112 : 128);
-  localparam integer CR_R = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? 112 : 128) : ((YCC_RANGE == 0) ? 112 : 128);
-  localparam integer CR_G = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? -94 : -107) : ((YCC_RANGE == 0) ? -102 : -116);
-  localparam integer CR_B = (COLORIMETRY == 0) ? ((YCC_RANGE == 0) ? -18 : -21) : ((YCC_RANGE == 0) ? -10 : -12);
+  wire signed [17:0] Y_R  = !use_709 ? ((YCC_RANGE == 0) ? 66  : 77)  : ((YCC_RANGE == 0) ? 47  : 54);
+  wire signed [17:0] Y_G  = !use_709 ? ((YCC_RANGE == 0) ? 129 : 150) : ((YCC_RANGE == 0) ? 157 : 183);
+  wire signed [17:0] Y_B  = !use_709 ? ((YCC_RANGE == 0) ? 25  : 29)  : ((YCC_RANGE == 0) ? 16  : 19);
+  wire signed [17:0] CB_R = !use_709 ? ((YCC_RANGE == 0) ? -38 : -43) : ((YCC_RANGE == 0) ? -26 : -29);
+  wire signed [17:0] CB_G = !use_709 ? ((YCC_RANGE == 0) ? -74 : -85) : ((YCC_RANGE == 0) ? -86 : -99);
+  wire signed [17:0] CB_B = !use_709 ? ((YCC_RANGE == 0) ? 112 : 128) : ((YCC_RANGE == 0) ? 112 : 128);
+  wire signed [17:0] CR_R = !use_709 ? ((YCC_RANGE == 0) ? 112 : 128) : ((YCC_RANGE == 0) ? 112 : 128);
+  wire signed [17:0] CR_G = !use_709 ? ((YCC_RANGE == 0) ? -94 : -107) : ((YCC_RANGE == 0) ? -102 : -116);
+  wire signed [17:0] CR_B = !use_709 ? ((YCC_RANGE == 0) ? -18 : -21) : ((YCC_RANGE == 0) ? -10 : -12);
 
   logic [23:0] rgb_stage0;
   logic signed [17:0] y_r_product, y_g_product, y_b_product;

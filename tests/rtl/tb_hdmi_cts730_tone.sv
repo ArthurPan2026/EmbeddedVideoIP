@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 module tb_hdmi_cts730_tone_480p60;
-  localparam integer PIXEL_CLOCK_HZ = 25_178_571;
+  localparam integer PIXEL_CLOCK_HZ = 25_169_492;
   localparam integer AUDIO_RATE_HZ = 48_000;
   localparam integer H_TOTAL = 800;
   localparam integer H_ACTIVE = 640;

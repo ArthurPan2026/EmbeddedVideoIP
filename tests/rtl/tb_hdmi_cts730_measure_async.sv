@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 module tb_hdmi_cts730_measure_async #(parameter integer PROFILE=0);
-  localparam integer PCLK = (PROFILE==0) ? 25_178_571 :
+  localparam integer PCLK = (PROFILE==0) ? 25_169_492 :
                             ((PROFILE==1 || PROFILE==2) ? 74_250_000 : 148_500_000);
   localparam integer H_TOTAL = (PROFILE==0) ? 800 : (PROFILE==1) ? 1650 : 2200;
   localparam integer H_ACTIVE = (PROFILE==0) ? 640 : (PROFILE==1) ? 1280 : 1920;
@@ -122,13 +122,14 @@ module tb_hdmi_cts730_measure_async #(parameter integer PROFILE=0);
 
   hdmi_pcm_packet_source #(
     .AUDIO_SAMPLE_RATE_HZ(AUDIO_RATE), .FIFO_ADDR_WIDTH(4), .ACR_N(ACR_N),
-    .USE_VIDEO_PROFILE_CLOCKS(1'b1), .VGA_PROFILE_CLOCK_HZ(25_178_571)
+    .USE_VIDEO_PROFILE_CLOCKS(1'b1), .VGA_PROFILE_CLOCK_HZ(25_169_492)
   ) audio_source (
     .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
     .pixel_clock_hz(32'(PCLK)), .h_total(32'(H_TOTAL)), .video_vic(VIDEO_VIC),
     .pixel_aresetn(resetn), .audio_pcm_aresetn(resetn),
     .hdmi_mode_active(hdmi_mode_active), .vsync(vs_pipe[10]),
     .line_prepare(line_prepare), .second_slot_window(second_slot_window),
+    .output_color_ycbcr(1'b0), .packet_island_committed(packet_island_committed),
     .packet_active(packet_active),
     .audio_pcm_tdata(pcm), .audio_pcm_tvalid(pcm_valid), .audio_pcm_tready(audio_pcm_tready),
     .hdmi_audio_enable(hdmi_audio_enable), .audio_mute(1'b0), .audio_gain_q15(17'd32768),
@@ -233,6 +234,7 @@ module tb_hdmi_cts730_measure_async #(parameter integer PROFILE=0);
             transmit_read = transmit_read + 1;
             total_tx_count = total_tx_count + 1;
             if (measurement_active) begin
+              if (tx_count>=MAX_SAMPLES) $fatal(1,"sample trace overflow");
               tx_time_ns[tx_count] = $realtime;
               tx_sample_id[tx_count] = sample_value;
               tx_count = tx_count + 1;

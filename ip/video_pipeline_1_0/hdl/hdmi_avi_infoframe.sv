@@ -18,16 +18,16 @@ module hdmi_avi_infoframe #(
   logic active_color_ycbcr;
   integer i;
 
+  evip_modes::format_t format_info;
+  evip_modes::raster_t raster;
   always_comb begin
     // Header bytes are transmitted low byte first: HB0, HB1, HB2.
     header = {8'h0D, 8'h02, 8'h82};
     for (i = 0; i < 28; i = i + 1)
       payload[i] = 8'h00;
-    case (video_vic)
-      8'd1: picture_aspect_code = 2'b01; // 4:3
-      8'd4, 8'd16, 8'd34: picture_aspect_code = 2'b10; // 16:9
-      default: picture_aspect_code = 2'b00;
-    endcase
+    format_info = evip_modes::decode(evip_modes::from_vic(video_vic));
+    raster = evip_modes::timing(evip_modes::from_vic(video_vic));
+    picture_aspect_code = format_info.aspect;
     active_color_ycbcr = DYNAMIC_COLOR_MODE ? output_color_ycbcr :
                                                (COLOR_MODE != 0);
     if (!active_color_ycbcr) begin
@@ -35,7 +35,7 @@ module hdmi_avi_infoframe #(
       payload[1] = 8'h10; // RGB, A0=1, no bar/scan flags.
       payload[3] = 8'h00; // Use the VIC default: full for VGA, limited for CEA.
     end else begin
-      colorimetry_code = (COLORIMETRY == 0) ? 2'b01 : 2'b10;
+      colorimetry_code = (COLORIMETRY == 2 ? raster.width < 1280 : COLORIMETRY == 0) ? 2'b01 : 2'b10;
       payload[1] = 8'h50; // YCbCr 4:4:4, A0=1, no bar/scan flags.
       payload[5] = (YCC_RANGE == 0) ? 8'h00 : 8'h40;
     end
@@ -56,8 +56,8 @@ module hdmi_avi_infoframe #(
   initial begin
     if ((COLOR_MODE != 0) && (COLOR_MODE != 1))
       $fatal(1, "COLOR_MODE must be 0 (RGB) or 1 (YCbCr 4:4:4)");
-    if ((COLORIMETRY != 0) && (COLORIMETRY != 1))
-      $fatal(1, "COLORIMETRY must be 0 (BT.601) or 1 (BT.709)");
+    if ((COLORIMETRY != 0) && (COLORIMETRY != 1) && (COLORIMETRY != 2))
+      $fatal(1, "COLORIMETRY must be 0 (BT.601) 1 (BT.709) or 2 (auto)");
     if ((YCC_RANGE != 0) && (YCC_RANGE != 1))
       $fatal(1, "YCC_RANGE must be 0 (limited) or 1 (full)");
   end

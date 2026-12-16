@@ -301,7 +301,7 @@ module tb_hdmi_pcm_profile_rates;
     repeat(6) @(posedge pixel_clk);
     @(negedge pixel_clk); resetn=1; hdmi_audio_enable=1;
     repeat(12) @(posedge pixel_clk);
-    run_mode(0,32'd25_178_571,32'd800,8'd1,"VGA 480p VIC1");
+    run_mode(0,32'd25_169_492,32'd800,8'd1,"VGA 480p VIC1");
     run_mode(1,32'd74_250_000,32'd1650,8'd4,"720p60 VIC4");
     run_mode(2,32'd74_250_000,32'd2200,8'd34,"1080p30 VIC34");
     run_mode(3,32'd148_500_000,32'd2200,8'd16,"1080p60 VIC16");

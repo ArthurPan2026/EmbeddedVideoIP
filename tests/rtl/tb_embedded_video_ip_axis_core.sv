@@ -24,7 +24,7 @@ module tb_embedded_video_ip_axis_core;
   logic s_axi_rvalid, s_axi_rready;
   logic hdmi_audio_enable, hdmi_link_mode, output_color_ycbcr, audio_mute;
   logic [16:0] audio_gain_q15;
-  logic [1:0] video_mode_request;
+  logic [3:0] video_mode_request;
   logic video_mode_commit, video_mode_error_clear;
   logic video_mode_config_ready;
   logic [31:0] frame_count, frame_error_flags;
@@ -35,7 +35,7 @@ module tb_embedded_video_ip_axis_core;
     .AXI_ADDR_WIDTH(6),
     .MAX_INPUT_WIDTH(1920),
     .MAX_INPUT_HEIGHT(1080),
-    .OUTPUT_MODE_MASK(4'b1111),
+    .OUTPUT_MODE_MASK(9'h1ff),
     .DVI_ONLY(1'b0),
     .ENABLE_HDMI_AUDIO(1'b1)
   ) dut (
@@ -67,7 +67,7 @@ module tb_embedded_video_ip_axis_core;
     .video_mode_request(video_mode_request),
     .video_mode_commit(video_mode_commit),
     .video_mode_error_clear(video_mode_error_clear),
-    .video_mode_active(2'd0), .video_mode_busy(1'b0),
+    .video_mode_active(4'd0), .video_mode_busy(1'b0),
     .video_mode_error(1'b0), .video_mode_debug_state(3'd0),
     .video_mode_failure_stage(3'd0),
     .video_mode_config_ready(video_mode_config_ready),
@@ -166,7 +166,7 @@ module tb_embedded_video_ip_axis_core;
   endtask
 
   task automatic configure_mode(
-    input logic [1:0] mode,
+    input logic [3:0] mode,
     input logic [15:0] width,
     input logic [15:0] height,
     input logic link_hdmi,
@@ -175,7 +175,7 @@ module tb_embedded_video_ip_axis_core;
     logic [31:0] control;
     begin
       axi_write(6'h04, {height, width}, 2'b00);
-      control = 32'h00000081 | ({30'd0, mode} << 1);
+      control = 32'h00000081 | ({28'd0, mode} << 9);
       if (link_hdmi) control |= 32'h08;
       if (ycbcr) control |= 32'h10;
       axi_write(6'h00, control, 2'b00);
@@ -222,7 +222,7 @@ module tb_embedded_video_ip_axis_core;
     axi_write(6'h04, {16'd640, 16'd480}, 2'b00);
     if (video_mode_config_ready)
       $fatal(1, "Mismatched input dimensions were reported ready");
-    axi_write(6'h00, 32'h00000083, 2'b10);
+    axi_write(6'h00, 32'h00000281, 2'b10);
     if (video_mode_request !== 2'd3)
       $fatal(1, "Rejected mode transaction changed the active request");
 
@@ -253,10 +253,12 @@ module tb_embedded_video_ip_axis_core;
     if (readback != 0)
       $fatal(1, "Correct 640x480 frame raised size errors: %h", readback);
     axi_read(6'h08, readback);
-    if (readback[9:6] != 4'hf || readback[5] != 1'b1 ||
+    if (readback[28:25] != 0 || readback[5] != 1'b1 ||
         readback[10] != 1'b0 || readback[11] != 1'b0 ||
         readback[21] != 1'b1 || readback[24:22] != 3'd2)
       $fatal(1, "Status capability/link fields are incorrect: %h", readback);
+    axi_read(6'h1c, readback);
+    if (readback !== 32'h1ff) $fatal(1,"Mode mask mismatch");
     if (output_beats != (640*480 + 1))
       $fatal(1, "Expected %0d accepted output pixels, observed %0d",
              (640*480 + 1), output_beats);

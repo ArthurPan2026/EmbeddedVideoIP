@@ -21,7 +21,7 @@ from fractions import Fraction
 from pathlib import Path
 
 
-PCLK_HZ = 25_178_571
+PCLK_HZ = 25_169_492
 H_TOTAL = 800
 
 

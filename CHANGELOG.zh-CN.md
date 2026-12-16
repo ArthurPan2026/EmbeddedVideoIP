@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
+## 2.1.0
+
+新增 RX 接收方向和 Zynq-7000 驱动。每个实例独立选择方向。TX 增至九种逐行时序，修正标清数据岛、长消隐计数和 PCM 调度。请用 coreRevision 6 重新实例化。详见[集成手册](docs/integration.zh-CN.md)和[验证记录](docs/validation.zh-CN.md)。
+
 ## 2.0.0
 
 Vivado 标识改为 `ArthurPanFPGA:video:embedded_video_ip:2.0`，TMDS 接口也使用新厂商标识。请替换旧实例并核对接口绑定。输入仍为单路 24 位 R、B、G 排列的视频流，缩放由上游完成。新增集成清单和 Vivado XSim 检查。XC7Z020-1 上的 1080p60 仍限实验使用。

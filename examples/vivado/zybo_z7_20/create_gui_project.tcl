@@ -53,19 +53,18 @@ set_property ip_repo_paths [list $project_ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
 
-set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.0]
+set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.1]
 if {[llength $definitions] != 1} {
-  error "Expected exactly one EmbeddedVideoIP 2.0 definition in the IP catalog"
+  error "Expected exactly one EmbeddedVideoIP 2.1 definition in the IP catalog"
 }
 
 set design_name embedded_video_ip_gui_example
 create_bd_design $design_name
-create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.0 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.1 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 set_property -dict [list \
-  CONFIG.ENABLE_720P60 {1} \
-  CONFIG.ENABLE_1080P30 {1} \
-  CONFIG.ENABLE_1080P60 {1} \
+  CONFIG.DIRECTION {0} \
+  CONFIG.SUPPORTED_VICS {511} \
   CONFIG.DVI_ONLY {0} \
   CONFIG.ENABLE_HDMI_AUDIO {1} \
   CONFIG.AUDIO_SAMPLE_RATE_HZ {48000}] $cell

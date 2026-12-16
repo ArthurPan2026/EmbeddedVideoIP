@@ -1,11 +1,11 @@
 `timescale 1ns/1ps
 module tb_cts_protocol_full_compliance;
-  localparam int PROFILE_COUNT = 4;
+  localparam int PROFILE_COUNT = 9;
   localparam int LINK_CASES = 16;
   localparam int CASE_COUNT = PROFILE_COUNT * LINK_CASES;
   bit pixel_clk, serial_clk, sample_clk;
   bit [LINK_CASES-1:0] enabled, running;
-  logic [1:0] profile;
+  logic [3:0] profile;
   wire [LINK_CASES-1:0] done, passed;
   bit [CASE_COUNT-1:0] selected, covered;
   int requested_case = -1;
@@ -41,7 +41,7 @@ module tb_cts_protocol_full_compliance;
         if (requested_case < 0 || requested_case == case_id) begin
           selected[case_id] = 1;
           @(negedge pixel_clk);
-          profile = 2'(p);
+          profile = 4'(p);
           #5 enabled[link] = 1;
           repeat (5) @(negedge pixel_clk);
           #5 running[link] = 1;
@@ -60,7 +60,7 @@ module tb_cts_protocol_full_compliance;
     if (covered !== selected)
       $fatal(1, "CTS steady matrix has failing cases: fail_mask=%016h", selected & ~covered);
     if (requested_case == -1) begin
-      $display("FUNCTIONAL_COVERAGE_PASS: 4 VIC x (DVI + 3 HDMI formats x 5 LPCM rates) = 64/64");
+      $display("FUNCTIONAL_COVERAGE_PASS: 9 VIC x (DVI + 3 HDMI formats x 5 LPCM rates) = 144/144");
       $display("TEST_PASS: tb_cts_protocol_full_compliance");
     end else
       $display("CTS_MATRIX_SUBSET_PASS id=%0d", requested_case);
@@ -73,7 +73,7 @@ module cts_protocol_steady_case #(
   parameter int RATE_HZ = 48_000
 ) (
   input logic pixel_clk, serial_clk, sample_clk, resetn,
-  input logic [1:0] profile,
+  input logic [3:0] profile,
   output bit done, passed
 );
   localparam bit HDMI = MODE != 0;
@@ -105,21 +105,25 @@ module cts_protocol_steady_case #(
 
   always_comb begin
     case (profile)
-      0: begin vic=1; h_total=800; h_active=640; h_sync_start=656; h_sync_width=96; pclk_hz=25_178_571; end
+      0: begin vic=1; h_total=800; h_active=640; h_sync_start=656; h_sync_width=96; pclk_hz=(64'd50000000*22*54+1180)/(59*40); end
       1: begin vic=4; h_total=1650; h_active=1280; h_sync_start=1390; h_sync_width=40; pclk_hz=74_250_000; end
       2: begin vic=34; h_total=2200; h_active=1920; h_sync_start=2008; h_sync_width=44; pclk_hz=74_250_000; end
+      4,5: begin vic=profile==4?2:3; h_total=858; h_active=720; h_sync_start=736; h_sync_width=62; pclk_hz=27_000_000; end
+      6,7: begin vic=profile==6?17:18; h_total=864; h_active=720; h_sync_start=732; h_sync_width=64; pclk_hz=27_000_000; end
+      8: begin vic=19; h_total=1980; h_active=1280; h_sync_start=1720; h_sync_width=40; pclk_hz=74_250_000; end
       default: begin vic=16; h_total=2200; h_active=1920; h_sync_start=2008; h_sync_width=44; pclk_hz=148_500_000; end
     endcase
     case_id = int'(profile)*16 + (HDMI ? 1+(MODE-1)*5+RATE_INDEX : 0);
     video_de = x < h_active;
-    hsync = (x >= h_sync_start && x < h_sync_start+h_sync_width) ^ (profile == 0);
-    vsync = profile == 0;  // 稳态窗口在各模式的前若干有效行内。
+    hsync = (x >= h_sync_start && x < h_sync_start+h_sync_width) ^ (h_active < 1280);
+    vsync = h_active < 1280;  // 稳态窗口在各模式的前若干有效行内。
     video_rbg = x < h_active/3 ? 24'h000000 : x < 2*h_active/3 ? 24'hFFFFFF : 24'hFF0000;
     if (YCBCR) begin
-      // 按 BT.709 的 8 位限幅向量验证 Y、Cb、Cr 及三通道的位置。
+      // 按 SD BT.601 和 HD BT.709 的 8 位限幅向量验证 Y、Cb、Cr 及三通道的位置。
       expected_black = FULL_YCC ? 24'h808000 : 24'h808010;
       expected_white = FULL_YCC ? 24'h8080FF : 24'h8080EB;
-      expected_red = FULL_YCC ? 24'hFF6336 : 24'hF0663F;
+      expected_red = h_active<1280 ? (FULL_YCC ? 24'hFF554D : 24'hF05A52) :
+                     (FULL_YCC ? 24'hFF6336 : 24'hF0663F);
     end else if (HDMI && profile != 0) begin
       expected_black = 24'h101010;
       expected_white = 24'hEBEBEB;
@@ -225,12 +229,12 @@ module cts_protocol_steady_case #(
     if (rx_resetn && HDMI && packets != 0) begin
       case (rx.header[7:0])
         8'h82: begin
-          // HDMI 1.4b 6.7.1/8.2.1: RGB 使用格式默认色度(C=00)，YCbCr 按实际 BT.709 矩阵显式标注(C=10)。
-          expected_colorimetry = YCBCR ? 2'b10 : 2'b00;
+          // HDMI 1.4b 6.7.1/8.2.1: RGB 使用格式默认色度(C=00)，YCbCr 按实际矩阵显式标注。
+          expected_colorimetry = YCBCR ? (h_active<1280 ? 2'b01 : 2'b10) : 2'b00;
           if (rx.body[0][39:32] !== vic ||
               rx.body[0][14:13] !== (YCBCR ? 2'b10 : 2'b00) ||
               rx.body[0][23:22] !== expected_colorimetry ||
-              rx.body[0][21:20] !== (profile == 0 ? 2'b01 : 2'b10) ||
+              rx.body[0][21:20] !== ((vic==1 || vic==2 || vic==17) ? 2'b01 : 2'b10) ||
               rx.body[0][27:26] !== 2'b00 ||
               rx.body[0][47:46] !== (FULL_YCC ? 2'b01 : 2'b00))
             bad_packet("AVI VIC/Y/C/M/Q/YQ");

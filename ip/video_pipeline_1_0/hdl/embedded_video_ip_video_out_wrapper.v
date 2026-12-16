@@ -2,7 +2,7 @@
 module embedded_video_ip_video_out_wrapper (
  input wire aclk,aresetn,hdmi_ref_clk,
  input wire [1:0] clock_mode, input wire pixel_reset_hold,
- input wire [1:0] timing_profile,
+ input wire [3:0] timing_profile,
  input wire [23:0] s_axis_video_tdata, input wire s_axis_video_tvalid,
  input wire s_axis_video_tuser,s_axis_video_tlast, output wire s_axis_video_tready,
  output wire [23:0] video_rgb, output wire video_de,video_hsync,video_vsync,video_vsync_raw,
@@ -72,7 +72,7 @@ module embedded_video_ip_video_out_wrapper (
    end
   end
  end
- hdmi_four_mode_clocks clocks(.ctrl_clk(aclk),.resetn(aresetn),.ref_clk(hdmi_ref_clk),
+ evip_tx_clocks clocks(.ctrl_clk(aclk),.resetn(aresetn),.ref_clk(hdmi_ref_clk),
   .mode(clock_mode),.pixel_clk(pixel_clk),.serial_clk(serial_clk),
   .serdes_pixel_clk(serdes_pixel_clk),.serial_monitor_clk(serial_monitor_clk),.locked(hdmi_mmcm_locked));
  assign locked_profiles={2{hdmi_mmcm_locked}};

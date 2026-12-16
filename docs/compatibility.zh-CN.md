@@ -1,17 +1,7 @@
-# 版本兼容与迁移
+# EmbeddedVideoIP V2.1 集成要求
 
 [English](compatibility.md) · **简体中文**
 
-产品 2.0.0 的 Vivado 标识为 `ArthurPanFPGA:video:embedded_video_ip:2.0`，coreRevision 为 5。产品版本和接口标识各自独立。硬件包与 PS 库应取自同一次发布。
+Vivado 2025.2.1 使用 ArthurPanFPGA:video:embedded_video_ip:2.1，coreRevision 6。硬件和驱动必须来自同一套 SHA256SUMS。每实例选择一个方向，寄存器定义按方向区分。TX 模式掩码为 1 至 511 的奇数，位 0 必选。DVI_ONLY=1 时关闭 ENABLE_HDMI_AUDIO。
 
-## 从 1.0.4 迁移
-
-先保存原工程。记录旧模式、时钟和连接，替换旧 XCI 并重新连接接口。旧工程不能自动升级。移除源选择、像素格式、步长、帧起始地址和缩放几何寄存器的写入，改用配套 VideoOut API。帧缓冲管理和缩放由接入工程负责。旧 GUI 工程仅供追溯，避免同时载入过时的 Catalog 条目。
-
-## 显示设备策略
-
-- DVI-only 只提供 RGB 和 DVI 帧格式，保留已编入的输出模式。有效 EDID 缺少 HDMI VSDB 时按正常 DVI 设备处理。
-- HPD 低表示设备断开，关闭输入并等待。有效 EDID 与编译能力没有交集时返回 NO_COMMON_MODE。
-- HPD 高且读取或校验连续三次失败时，VideoOut_UpdateConnection 返回 DVI_FALLBACK。先将上游改为 640×480，再提交 VIC 1 和 DVI 安全设置。
-
-[组合接口](composite-ip-api.zh-CN.md) · [缩放器接入](vpss-integration.zh-CN.md)
+在带 V2.1 目录的 FPGAFlow 中，运行 `fpga-flow ip add EmbeddedVideoIP --local /path/to/packages --offline --set EmbeddedVideoIP.DIRECTION=1` 安装 RX。TX 改用 0。执行 `fpga-flow ip validate`、`fpga-flow ip sync --offline` 和 `fpga-flow ip generate`。在空白 BD 中加载 .fpga-flow-ip/integrate.tcl，按 drivers.json 接线。TX 与 EmbeddedAudioIP 的监视输出必须同采样率。RX 和监视端均为源，需由应用提供速率适配和播放路径。无需 FPGAFlow 时按接入指南手动实例化。

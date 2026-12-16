@@ -14,7 +14,7 @@
 #define REG_INPUT_SIZE 0x04U
 
 typedef struct {
-    uint32_t regs[7];
+    uint32_t regs[8];
     uint32_t writes;
     uint32_t commits;
 } FakeIo;
@@ -57,7 +57,7 @@ static VideoOutBuildCapabilities all_modes(void)
 {
     VideoOutBuildCapabilities caps;
     memset(&caps, 0, sizeof(caps));
-    caps.output_mode_mask = 0x0fU;
+    caps.output_mode_mask = VIDEO_OUT_SUPPORTED_MODE_MASK;
     caps.max_tmds_clock_khz = 165000U;
     caps.hdmi_audio_enabled = 1U;
     caps.lpcm_max_channels = 2U;
@@ -101,30 +101,54 @@ static void make_sink(VideoEdidSinkCaps *sink, uint8_t hdmi)
     }
 }
 
+static int test_mode_matrix(VideoEdidSinkCaps *sink)
+{
+    static const uint8_t vic[] = {1, 4, 34, 16, 2, 3, 17, 18, 19};
+    static const uint8_t priority[] = {3, 2, 1, 8, 7, 6, 5, 4, 0};
+    static const uint16_t width[] = {640,1280,1920,1920,720,720,720,720,1280};
+    static const uint16_t height[] = {480,720,1080,1080,480,480,576,576,720};
+    VideoOutBuildCapabilities caps = all_modes();
+    VideoEdidTxCaps tx = tx_caps();
+    uint32_t seen = 0U;
+    for (unsigned mask = 1U; mask <= VIDEO_OUT_SUPPORTED_MODE_MASK; mask += 2U) {
+        VideoEdidSelection selection;
+        FakeIo fake = {0};
+        VideoOutIo io = io_for(&fake);
+        VideoOutStatus status;
+        unsigned pos = 0U;
+        unsigned mode;
+        while (!(mask & (1U << priority[pos])))
+            ++pos;
+        mode = priority[pos];
+        fake.regs[0x1cU / 4U] = mask;
+        caps.output_mode_mask = (uint16_t)mask;
+        CHECK(VideoOut_SelectEdidMode(sink, &tx, &caps, &selection) == VIDEO_EDID_STATUS_OK);
+        CHECK(selection.vic == vic[mode]);
+        CHECK(selection.profile_index == mode);
+        CHECK(selection.link_protocol == VIDEO_EDID_LINK_HDMI);
+        CHECK(VideoOut_ConfigureMode(&io, &selection, &caps, width[mode], height[mode],
+                                     VIDEO_OUT_COLOR_RGB, 1U, 0U, 1U) == 0);
+        CHECK(fake.commits == 1U && fake.writes == 2U);
+        CHECK(fake.regs[0] == ((mode << 9) | 0xa9U));
+        CHECK(fake.regs[1] == (((uint32_t)height[mode] << 16) | width[mode]));
+        fake.regs[2] = mode << 25;
+        CHECK(VideoOut_GetStatus(&io, &status) == 0);
+        CHECK(status.active_mode == mode && status.output_mode_mask == mask);
+        seen |= 1U << mode;
+    }
+    CHECK(seen == VIDEO_OUT_SUPPORTED_MODE_MASK);
+    return 0;
+}
+
 static int test_mode_mask_intersection(void)
 {
     VideoEdidSinkCaps sink;
     VideoEdidTxCaps tx = tx_caps();
     VideoOutBuildCapabilities caps = all_modes();
-    uint32_t state;
-
     make_sink(&sink, 1U);
-    for (state = 0U; state < 8U; ++state) {
-        VideoEdidSelection selection;
-        uint8_t expected_mask = (uint8_t)(1U |
-            ((state & 1U) ? VIDEO_OUT_MODE_VIC_4_MASK : 0U) |
-            ((state & 2U) ? VIDEO_OUT_MODE_VIC_34_MASK : 0U) |
-            ((state & 4U) ? VIDEO_OUT_MODE_VIC_16_MASK : 0U));
-        uint8_t expected_vic = (state & 4U) ? 16U :
-                               (state & 2U) ? 34U :
-                               (state & 1U) ? 4U : 1U;
-        caps.output_mode_mask = expected_mask;
-        CHECK(VideoOut_SelectEdidMode(&sink, &tx, &caps, &selection) ==
-              VIDEO_EDID_STATUS_OK);
-        CHECK(selection.vic == expected_vic);
-        CHECK(selection.link_protocol == VIDEO_EDID_LINK_HDMI);
-        CHECK(selection.profile_index < 4U);
-    }
+    sink.supported_vic[2] = sink.supported_vic[3] = 1U;
+    sink.supported_vic[17] = sink.supported_vic[18] = sink.supported_vic[19] = 1U;
+    CHECK(test_mode_matrix(&sink) == 0);
 
     /* A valid EDID without HDMI VSDB is a normal DVI sink. */
     make_sink(&sink, 0U);
@@ -160,15 +184,17 @@ static int test_build_capability_readback(void)
     VideoOutBuildCapabilities caps;
     memset(&fake, 0, sizeof(fake));
     io = io_for(&fake);
-    fake.regs[0x08U / 4U] = (0x0fU << 6) | (1U << 21) | (3U << 22);
+    fake.regs[0x1cU / 4U] = 0x1ffU;
+    fake.regs[0x08U / 4U] = (1U << 21) | (3U << 22);
     CHECK(VideoOut_GetBuildCapabilities(&io, &caps) == 0);
-    CHECK(caps.output_mode_mask == 0x0fU);
+    CHECK(caps.output_mode_mask == 0x1ffU);
     CHECK(caps.dvi_only == 0U);
     CHECK(caps.hdmi_audio_enabled == 1U);
     CHECK(caps.lpcm_sample_rates == 0x10U);
     CHECK(caps.lpcm_sample_sizes == 0x04U);
 
-    fake.regs[0x08U / 4U] = (0x03U << 6) | (1U << 10);
+    fake.regs[0x1cU / 4U] = 0x03U;
+    fake.regs[0x08U / 4U] = (1U << 10);
     CHECK(VideoOut_GetBuildCapabilities(&io, &caps) == 0);
     CHECK(caps.output_mode_mask == 0x03U);
     CHECK(caps.dvi_only == 1U);
@@ -231,12 +257,12 @@ static int test_force_dvi_safe_from_all_modes(void)
     const uint32_t hdmi_control = (1U << 0) | (1U << 3) | (1U << 4) | (1U << 5);
     const uint32_t dvi_safe_control = (1U << 0) | (1U << 6) | (1U << 7);
 
-    for (uint32_t mode = 0U; mode < 4U; ++mode) {
+    for (uint32_t mode = 0U; mode < 9U; ++mode) {
         FakeIo fake;
         VideoOutIo io;
         memset(&fake, 0, sizeof(fake));
         io = io_for(&fake);
-        fake.regs[REG_CONTROL / 4U] = hdmi_control | (mode << 1);
+        fake.regs[REG_CONTROL / 4U] = hdmi_control | (mode << 9);
         fake.regs[REG_INPUT_SIZE / 4U] = (1080U << 16) | 1920U;
         CHECK(VideoOut_ForceDviSafe(&io) == 0);
         CHECK(fake.regs[REG_CONTROL / 4U] == dvi_safe_control);
@@ -244,6 +270,14 @@ static int test_force_dvi_safe_from_all_modes(void)
         CHECK(fake.writes == 2U && fake.commits == 1U);
     }
     return 0;
+}
+
+static int read_reconnected(void *context, uint8_t index, uint8_t *data)
+{
+    (void)context;
+    (void)index;
+    (void)data;
+    return VIDEO_EDID_STATUS_HPD_CHANGED;
 }
 
 static int test_hpd_and_three_retry_fallback(void)
@@ -285,6 +319,15 @@ static int test_hpd_and_three_retry_fallback(void)
                                  VIDEO_OUT_COLOR_RGB, 0U, 1U, 1U) == 0);
     CHECK(fake.commits == 3U);
 
+    reader.read_block = read_reconnected;
+    CHECK(VideoOut_UpdateConnection(&io, 1U, &reader, &tx, &caps,
+                                    &connection, &selection) ==
+          VIDEO_OUT_POLICY_DISCONNECTED);
+    CHECK(connection.last_edid_status == VIDEO_EDID_STATUS_HPD_CHANGED);
+    CHECK(!connection.hpd_was_high && !connection.retry_count);
+    CHECK(!connection.fallback_active && selection.vic == 0U);
+    CHECK((fake.regs[REG_CONTROL / 4U] & 1U) == 0U);
+    reader.read_block = read_fail;
     CHECK(VideoOut_UpdateConnection(&io, 0U, &reader, &tx, &caps,
                                     &connection, &selection) ==
           VIDEO_OUT_POLICY_DISCONNECTED);
@@ -308,8 +351,68 @@ static int test_hpd_and_three_retry_fallback(void)
     return 0;
 }
 
-int main(void)
+static int cable_block(void *context, uint8_t index, uint8_t *block)
 {
+    if (index > 1U)
+        return -1;
+    memcpy(block, (uint8_t *)context + index * VIDEO_EDID_BLOCK_SIZE,
+           VIDEO_EDID_BLOCK_SIZE);
+    return 0;
+}
+
+static int test_audio_rates(const VideoEdidSinkCaps *sink, unsigned allowed)
+{
+    static const unsigned masks[] = {1U, 2U, 4U, 16U, 64U};
+    VideoEdidTxCaps tx = tx_caps();
+    for (unsigned code = 0; code < 5; ++code) {
+        FakeIo fake = {0};
+        VideoOutIo io = io_for(&fake);
+        VideoOutBuildCapabilities caps;
+        VideoEdidSelection selection;
+        unsigned common = allowed & masks[code];
+        fake.regs[2] = (1U << 21) | (code << 22);
+        fake.regs[7] = VIDEO_OUT_SUPPORTED_MODE_MASK;
+        CHECK(VideoOut_GetBuildCapabilities(&io, &caps) == 0);
+        CHECK(caps.lpcm_sample_rates == masks[code]);
+        CHECK(VideoOut_SelectEdidMode(sink, &tx, &caps, &selection) == VIDEO_EDID_STATUS_OK);
+        CHECK(selection.vic == 16U && selection.lpcm_sample_rates == common);
+        CHECK(VideoOut_ConfigureMode(&io, &selection, &caps, 1920U, 1080U,
+                                     VIDEO_OUT_COLOR_RGB, 1U, 0U, 1U) == (common ? 0 : -1));
+        if (common) {
+            CHECK(fake.commits == 1U && (fake.regs[0] & (1U << 5)));
+        } else {
+            CHECK(fake.writes == 0U);
+        }
+    }
+    return 0;
+}
+
+static int test_cable(const char *path)
+{
+    uint8_t data[2 * VIDEO_EDID_BLOCK_SIZE];
+    VideoEdidReader reader = {cable_block, data};
+    VideoEdidSinkCaps sink;
+    FILE *file = fopen(path, "rb");
+    CHECK(file != NULL);
+    CHECK(fread(data, 1, sizeof(data), file) == sizeof(data));
+    CHECK(fgetc(file) == EOF && !ferror(file));
+    CHECK(fclose(file) == 0);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(sink.required_cea_valid && sink.native_vic[16] && sink.preferred_timing_valid);
+    CHECK(test_mode_matrix(&sink) == 0);
+    CHECK(sink.audio_sad_count == 1U && sink.audio_sads[0].sample_rates == 0x57U);
+    CHECK(test_audio_rates(&sink, 0x57U) == 0);
+    /* Recreate a Basic Audio sink from the captured capabilities. */
+    sink.audio_sads[0].sample_rates = 0x07U;
+    CHECK(test_audio_rates(&sink, 0x07U) == 0);
+    puts("CABLE_EDID_PASS modes=9 masks=256 rates=5 basic_rejections=2");
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2)
+        return test_cable(argv[1]);
     if (test_mode_mask_intersection() != 0)
         return 1;
     if (test_build_capability_readback() != 0)

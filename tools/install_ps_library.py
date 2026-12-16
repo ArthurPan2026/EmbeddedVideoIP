@@ -17,6 +17,7 @@ def _mapping(platform: str) -> dict[Path, Path]:
         raise ValueError(f"Unsupported PS platform {platform!r}; V1 provides zynq7000 only.")
     return {
         Path("software/video_out.c"): Path("Video/Lib/Src/video_out.c"),
+        Path("software/video_modes.inc"): Path("Video/Lib/Src/video_modes.inc"),
         Path("software/video_edid.c"): Path("Video/Lib/Src/video_edid.c"),
         Path("software/video_out.h"): Path("Video/Lib/Inc/video_out.h"),
         Path("software/video_edid.h"): Path("Video/Lib/Inc/video_edid.h"),

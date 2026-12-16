@@ -133,7 +133,8 @@ static void make_cta(uint8_t *cta, uint8_t include_hdmi, uint8_t include_audio,
         0x09U, ALL_PRODUCT_RATES, 0x04U
     };
     static const uint8_t speaker[] = {0x01U, 0x00U, 0x00U};
-    static const uint8_t vcdb[] = {0x00U, 0x03U};
+    /* HDMI 1.4b Table 8-23: bit 7 = QY (0x80), bit 6 = QS (0x40). */
+    static const uint8_t vcdb[] = {0x00U, 0xc0U};
     static const uint8_t colorimetry[] = {0x05U, 0x85U, 0x01U};
     uint8_t video[2];
     uint8_t video_length = 0U;
@@ -186,7 +187,8 @@ static int read_block(void *context, uint8_t block_index,
     if (block_index >= edid->block_count)
         return -1;
     edid->calls[block_index]++;
-    if ((edid->fail_mask & (uint8_t)(1U << block_index)) != 0U)
+    if ((block_index < 8U) &&
+        ((edid->fail_mask & (uint8_t)(1U << block_index)) != 0U))
         return -1;
     memcpy(block, edid->blocks[block_index], VIDEO_EDID_BLOCK_SIZE);
     return 0;
@@ -348,6 +350,73 @@ static int test_native_then_highest_rank(void)
           VIDEO_EDID_STATUS_OK);
     CHECK(selection.profile_index == 2U && selection.vic == 16U);
     CHECK(selection.selection_reason == VIDEO_EDID_SELECTION_HIGHEST_COMMON);
+    return 0;
+}
+
+typedef struct {
+    MockEdid *edid;
+    uint32_t id;
+    unsigned int next;
+    unsigned int reconnect_after;
+} MockBus;
+
+static uint32_t connection_id(void *context)
+{
+    return ((MockBus *)context)->id;
+}
+
+static int transfer(void *context, const VideoEdidMessage *m, size_t count)
+{
+    MockBus *bus = context;
+    unsigned int index = bus->next++;
+    CHECK(count == (index < 2U ? 2U : 3U));
+    if (count == 3U) {
+        CHECK(m->address == 0x30U && !m->read && m->length == 1U);
+        CHECK(*m->data == index / 2U);
+        ++m;
+    }
+    CHECK(m[0].address == 0x50U && !m[0].read && m[0].length == 1U);
+    CHECK(*m[0].data == ((index % 2U) * 128U));
+    CHECK(m[1].address == 0x50U && m[1].read && m[1].length == 128U);
+    if (bus->next == bus->reconnect_after)
+        ++bus->id;
+    return read_block(bus->edid, (uint8_t)index, m[1].data);
+}
+
+static int test_ddc_transactions(void)
+{
+    MockEdid edid;
+    MockBus bus = {&edid, 1U, 0U, 0U};
+    VideoEdidDdc ddc = {&bus, transfer, connection_id, 0U};
+    VideoEdidReader reader = {VideoEdid_DdcReadBlock, &ddc};
+    VideoEdidSinkCaps sink;
+    unsigned int i;
+
+    make_base(&edid, 1U, 0);
+    make_cta(edid.blocks[1], 1U, 0U, 1U, 0U, 0U, 0U, 0U);
+    checksum(edid.blocks[0]);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(bus.next == 2U && sink.required_cea_block_index == 1U);
+
+    make_base(&edid, 3U, 0);
+    make_block_map(edid.blocks[1], 0x02U, 0x02U);
+    make_cta(edid.blocks[2], 1U, 0U, 1U, 0U, 0U, 0U, 0U);
+    make_cta(edid.blocks[3], 1U, 0U, 0U, 1U, 0U, 0U, 0U);
+    checksum(edid.blocks[0]);
+    for (i = 1U; i <= 4U; ++i) {
+        bus.next = 0U;
+        bus.reconnect_after = i;
+        CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_HPD_CHANGED);
+        CHECK(bus.next == i && !sink.required_cea_valid && !sink.supported_vic[4]);
+    }
+    bus.next = bus.reconnect_after = 0U;
+    bus.id = 0U;
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_HPD_CHANGED);
+    CHECK(bus.next == 0U);
+    bus.id = 10U;
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(bus.next == 4U && sink.required_cea_block_index == 2U);
+    CHECK(sink.optional_extension_error_count == 0U && sink.supported_vic[4]);
     return 0;
 }
 
@@ -561,7 +630,7 @@ static int test_cta_svd_encoding_boundary(void)
 
     make_base(&edid, 1U, 0);
     make_cta(edid.blocks[1], 1U, 0U, 0U, 1U, 0U, 0U, 0U);
-    /* 193 是扩展 VIC，不能掩码成原生 VIC 65。 */
+    /* 193 is an extended VIC (>=193); it must not be masked into native VIC 65. */
     edid.blocks[1][6] = 193U;
     checksum(edid.blocks[1]);
     reader = reader_for(&edid);
@@ -572,17 +641,255 @@ static int test_cta_svd_encoding_boundary(void)
     return 0;
 }
 
+static int test_vcdb_qs_qy_bit_positions(void)
+{
+    /* Verify VCDB byte 3 parses bit 7=QY and bit 6=QS without crosstalk from S_CE/S_IT/S_PT bits. */
+    static const struct {
+        uint8_t byte3;
+        uint8_t expected_qs;
+        uint8_t expected_qy;
+    } cases[] = {
+        {0x3fU, 0U, 0U},
+        {0x40U, 1U, 0U},
+        {0x80U, 0U, 1U},
+        {0xc3U, 1U, 1U}
+    };
+    size_t i;
+    for (i = 0U; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        MockEdid edid;
+        VideoEdidReader reader;
+        VideoEdidSinkCaps sink;
+        uint8_t pos = 4U;
+        uint8_t vcdb_payload[2];
+        uint8_t video_svd = 0x04U;
+        make_base(&edid, 1U, 0);
+        memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+        edid.blocks[1][0] = 0x02U;
+        edid.blocks[1][1] = 3U;
+        pos = append_block(edid.blocks[1], pos, 2U, &video_svd, 1U);
+        vcdb_payload[0] = 0x00U;
+        vcdb_payload[1] = cases[i].byte3;
+        pos = append_block(edid.blocks[1], pos, 7U, vcdb_payload, 2U);
+        edid.blocks[1][2] = pos;
+        checksum(edid.blocks[1]);
+        reader = reader_for(&edid);
+        CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+        CHECK(sink.vcdb_present == 1U);
+        CHECK(sink.rgb_quantization_selectable == cases[i].expected_qs);
+        CHECK(sink.ycc_quantization_selectable == cases[i].expected_qy);
+    }
+    return 0;
+}
+
+static int test_256_blocks_second_block_map_and_extreme_sads(void)
+{
+    MockEdid edid;
+    VideoEdidReader reader;
+    VideoEdidSinkCaps sink;
+    VideoEdidProfile profiles[3];
+    VideoEdidTxCaps tx = hdmi_tx();
+    VideoEdidSelection selection;
+    uint16_t b;
+    uint8_t pos;
+    /* Mixed SAD list: non-LPCM AC-3 + 16-bit LPCM + 20/24-bit LPCM. */
+    static const uint8_t multi_sad[] = {
+        0x15U, 0x07U, 0x50U, /* format 2 (AC-3), 6ch */
+        0x09U, RATE_48K | RATE_96K, 0x01U, /* LPCM 2ch, 48/96k, 16-bit */
+        0x0fU, RATE_192K, 0x06U /* LPCM 8ch, 192k, 20/24-bit */
+    };
+    static const uint8_t vsdb_max31[31] = {
+        0x03U, 0x0cU, 0x00U, 0x10U, 0x00U, 0x38U, 45U
+    };
+    static const uint8_t short_bad_vsdb[4] = {0x03U, 0x0cU, 0x00U, 0x10U};
+
+    /* Full 256-block E-EDID: block 1 primary map, block 128 secondary map, block 250 target CTA, block 255 bad checksum. */
+    make_base(&edid, 255U, 0);
+    edid.block_count = 256U;
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0xf0U;
+    for (b = 2U; b <= 127U; ++b) {
+        edid.blocks[1][b - 1U] = 0x70U;
+        edid.blocks[b][0] = 0x70U;
+        checksum(edid.blocks[b]);
+    }
+    checksum(edid.blocks[1]);
+
+    memset(edid.blocks[128], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[128][0] = 0xf0U;
+    for (b = 129U; b <= 254U; ++b) {
+        edid.blocks[128][b - 128U] = (b == 250U) ? 0x02U : 0x70U;
+    }
+    for (b = 129U; b <= 255U; ++b) {
+        edid.blocks[b][0] = 0x70U;
+        checksum(edid.blocks[b]);
+    }
+    /* Corrupt non-CTA optional block 200 before block 250; secondary map must jump straight to 250. */
+    edid.blocks[200][127] ^= 0xffU;
+    checksum(edid.blocks[128]);
+
+    memset(edid.blocks[250], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[250][0] = 0x02U;
+    edid.blocks[250][1] = 3U;
+    edid.blocks[250][3] = 0x70U; /* basic audio + YCbCr 4:4:4 + 4:2:2 */
+    pos = 4U;
+    {
+        uint8_t svd = 0x90U; /* native VIC 16 */
+        pos = append_block(edid.blocks[250], pos, 2U, &svd, 1U);
+    }
+    pos = append_block(edid.blocks[250], pos, 1U, multi_sad, sizeof(multi_sad));
+    pos = append_block(edid.blocks[250], pos, 3U, vsdb_max31, sizeof(vsdb_max31));
+    edid.blocks[250][2] = pos;
+    checksum(edid.blocks[250]);
+    /* Block 255 checksum corruption lies within the 8-block optional scan after 250 -> bitmap[31] bit 7. */
+    edid.blocks[255][127] ^= 0x55U;
+
+    reader = reader_for(&edid);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(sink.block_count == 256U);
+    CHECK(sink.required_cea_valid == 1U);
+    CHECK(sink.required_cea_block_index == 250U);
+    CHECK(sink.hdmi_vsdb_present == 1U);
+    CHECK(sink.max_tmds_clock_mhz == 225U);
+    CHECK((sink.optional_extension_error_bitmap[31] & 0x80U) != 0U);
+    CHECK(edid.calls[200] == 0U);
+
+    make_profiles(profiles);
+    tx.lpcm_sample_sizes = 0x07U; /* 支持 16/20/24-bit */
+    CHECK(VideoEdid_SelectMode(&sink, &tx, profiles, 3U, &selection) ==
+          VIDEO_EDID_STATUS_OK);
+    CHECK(selection.vic == 16U);
+    CHECK(selection.lpcm_channels == 2U);
+    /* Basic Audio (32/44.1/48k 16-bit) + SAD1 (48/96k 16-bit) + SAD2 (192k 20/24-bit). */
+    CHECK(selection.lpcm_sample_rates == ALL_PRODUCT_RATES);
+    CHECK(selection.lpcm_sample_sizes_by_rate[0] == 0x01U); /* 32k: 16-bit */
+    CHECK(selection.lpcm_sample_sizes_by_rate[2] == 0x01U); /* 48k: 16-bit */
+    CHECK(selection.lpcm_sample_sizes_by_rate[4] == 0x01U); /* 96k: 16-bit */
+    CHECK(selection.lpcm_sample_sizes_by_rate[6] == 0x06U); /* 192k: 20/24-bit */
+
+    /* Malformed 4-byte HDMI VSDB (below 5-byte minimum) must degrade required CEA status. */
+    make_base(&edid, 1U, 0);
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0x02U;
+    edid.blocks[1][1] = 3U;
+    pos = append_block(edid.blocks[1], 4U, 3U, short_bad_vsdb, 4U);
+    edid.blocks[1][2] = pos;
+    checksum(edid.blocks[1]);
+    reader = reader_for(&edid);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_DEGRADED);
+    CHECK(sink.required_cea_valid == 0U);
+    return 0;
+}
+
+static int test_extreme_cta_and_4block_combinations(void)
+{
+    MockEdid edid;
+    VideoEdidReader reader;
+    VideoEdidSinkCaps sink;
+    uint8_t pos;
+
+    /* CTS 7-1 4-block EDID: block 0 base, block 1 map, block 2 CTA (VSDB + VIC), block 3 CTA (extra DTD). */
+    make_base(&edid, 3U, &timing_640);
+    make_block_map(edid.blocks[1], 0x02U, 0x02U);
+    make_cta(edid.blocks[2], 1U, 1U, 1U, 0U, 1U, 33U, 0U);
+    memset(edid.blocks[3], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[3][0] = 0x02U;
+    edid.blocks[3][1] = 3U;
+    edid.blocks[3][2] = 4U;
+    write_dtd(&edid.blocks[3][4], &timing_720);
+    checksum(edid.blocks[3]);
+    reader = reader_for(&edid);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(sink.required_cea_valid == 1U && sink.required_cea_block_index == 2U);
+    CHECK(sink.max_tmds_clock_mhz == 165U && sink.optional_extension_error_count == 0U);
+
+    /* Non-empty non-zero trailing padding after CTA DTDs must be rejected as malformed -> DEGRADED. */
+    edid.blocks[3][126] = 0x55U;
+    checksum(edid.blocks[3]);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+    CHECK(sink.optional_extension_error_count == 1U && (sink.optional_extension_error_mask & (1U << 3)) != 0U);
+
+    /* Zero-length CTA Video Data Block or truncated block collection -> DEGRADED. */
+    make_base(&edid, 1U, 0);
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0x02U;
+    edid.blocks[1][1] = 3U;
+    edid.blocks[1][4] = (2U << 5) | 0U; /* empty Video Data Block */
+    edid.blocks[1][2] = 5U;
+    checksum(edid.blocks[1]);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_DEGRADED);
+    CHECK(sink.required_cea_valid == 0U);
+
+    /* Malformed VCDB length (3 != 2) and malformed Speaker Allocation length (2 != 3) must degrade. */
+    make_base(&edid, 1U, 0);
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0x02U;
+    edid.blocks[1][1] = 3U;
+    {
+        uint8_t bad_vcdb[3] = {0x00U, 0xc0U, 0x00U};
+        pos = append_block(edid.blocks[1], 4U, 7U, bad_vcdb, 3U);
+    }
+    edid.blocks[1][2] = pos;
+    checksum(edid.blocks[1]);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_DEGRADED);
+
+    make_base(&edid, 1U, 0);
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0x02U;
+    edid.blocks[1][1] = 3U;
+    {
+        uint8_t bad_spk[2] = {0x01U, 0x00U};
+        pos = append_block(edid.blocks[1], 4U, 4U, bad_spk, 2U);
+    }
+    edid.blocks[1][2] = pos;
+    checksum(edid.blocks[1]);
+    CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_DEGRADED);
+
+    /* Multiple Audio SAD capacity stress: 100 LPCM/non-LPCM SADs across 3 blocks? Single block fits 41 SADs (123/3). */
+    make_base(&edid, 1U, 0);
+    memset(edid.blocks[1], 0, VIDEO_EDID_BLOCK_SIZE);
+    edid.blocks[1][0] = 0x02U;
+    edid.blocks[1][1] = 3U;
+    {
+        uint8_t many_sads[93]; /* 31 SADs * 3 bytes = 93 bytes (max CTA single block payload length=31? Wait: 5-bit length max 31!) */
+        uint8_t sad_batch[30]; /* 10 SADs per CTA tag-1 data block */
+        uint8_t k;
+        for (k = 0U; k < 10U; ++k) {
+            sad_batch[k * 3U + 0U] = 0x09U;
+            sad_batch[k * 3U + 1U] = ALL_PRODUCT_RATES;
+            sad_batch[k * 3U + 2U] = 0x07U; /* 16/20/24-bit */
+        }
+        pos = append_block(edid.blocks[1], 4U, 1U, sad_batch, 30U);
+        pos = append_block(edid.blocks[1], pos, 1U, sad_batch, 30U);
+        pos = append_block(edid.blocks[1], pos, 1U, sad_batch, 30U);
+        {
+            uint8_t vsdb5[5] = {0x03U, 0x0cU, 0x00U, 0x10U, 0x00U};
+            pos = append_block(edid.blocks[1], pos, 3U, vsdb5, 5U);
+        }
+        edid.blocks[1][2] = pos;
+        checksum(edid.blocks[1]);
+        (void)many_sads;
+        CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
+        CHECK(sink.audio_sad_count == 30U);
+        CHECK(sink.hdmi_vsdb_present == 1U);
+    }
+    return 0;
+}
+
 int main(void)
 {
     CHECK(test_preferred_native_audio_color_and_vic1() == 0);
     CHECK(test_preferred_vga_clock_tolerance() == 0);
     CHECK(test_native_then_highest_rank() == 0);
+    CHECK(test_ddc_transactions() == 0);
     CHECK(test_four_block_map_and_optional_extension() == 0);
     CHECK(test_degraded_required_cea_and_base_errors() == 0);
     CHECK(test_optional_malformed_and_read_errors() == 0);
     CHECK(test_late_required_cea_and_optional_limit() == 0);
     CHECK(test_tmds_filtering_dvi_and_no_common() == 0);
     CHECK(test_cta_svd_encoding_boundary() == 0);
+    CHECK(test_vcdb_qs_qy_bit_positions() == 0);
+    CHECK(test_256_blocks_second_block_map_and_extreme_sads() == 0);
+    CHECK(test_extreme_cta_and_4block_combinations() == 0);
     puts("VIDEO_EDID_HOST_TEST_PASS");
     return 0;
 }

@@ -1,17 +1,7 @@
-# Compatibility and migration
+# EmbeddedVideoIP V2.1 integration requirements
 
 **English** · [简体中文](compatibility.zh-CN.md)
 
-Product 2.0.0 uses `ArthurPanFPGA:video:embedded_video_ip:2.0`, coreRevision 5. Match hardware and PS archives from one release.
+Use Vivado 2025.2.1 and ArthurPanFPGA:video:embedded_video_ip:2.1, coreRevision 6. Match both archives to one SHA256SUMS. Each instance selects one direction and register map. TX masks are odd integers from 1 through 511. Turn off ENABLE_HDMI_AUDIO when selecting DVI_ONLY=1.
 
-## From 1.0.4
-
-Back up the project, modes, clocks and wiring. Replace the old XCI and reconnect manually. Remove writes for source selection, format, stride, frame address and scaling. Use VideoOut and implement frame management and scaling upstream. Keep historical GUI catalogs separate.
-
-## Display policy
-
-- DVI-only retains enabled modes and outputs RGB. Valid EDID without HDMI VSDB identifies a DVI sink.
-- Disable input on low HPD. Valid EDID with no common compiled mode returns NO_COMMON_MODE.
-- After three consecutive read or validation failures with high HPD, VideoOut_UpdateConnection returns DVI_FALLBACK. Set upstream to 640 × 480 before committing VIC 1 and safe DVI settings.
-
-[Ports](composite-ip-api.md) · [Scaler integration](vpss-integration.md)
+With the V2.1 FPGAFlow catalog, run `fpga-flow ip add EmbeddedVideoIP --local /path/to/packages --offline --set EmbeddedVideoIP.DIRECTION=1` for RX. Use 0 for TX. Run `fpga-flow ip validate`, `fpga-flow ip sync --offline` and `fpga-flow ip generate`. Source .fpga-flow-ip/integrate.tcl in an empty BD and follow drivers.json. Match TX and EmbeddedAudioIP monitor rates. RX and the monitor are both sources. Provide rate adaptation and playback in the application. Manual instantiation works independently of FPGAFlow.

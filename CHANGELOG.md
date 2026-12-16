@@ -2,6 +2,10 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 2.1.0
+
+Adds the RX direction and its Zynq-7000 driver. Select one direction per instance. TX supports nine progressive timings and corrects SD data islands, long blanking and PCM scheduling. Reinstantiate at coreRevision 6. See the [integration manual](docs/integration.md) and [validation record](docs/validation.md).
+
 ## 2.0.0
 
 The Vivado identifier is now `ArthurPanFPGA:video:embedded_video_ip:2.0`. The TMDS interface definitions also use the new vendor. Replace old instances and check interface bindings. The input remains a single 24-bit RBG stream with scaling upstream. Added an integration manifest and Vivado XSim checks. 1080p60 remains experimental on XC7Z020-1.

@@ -12,16 +12,16 @@ module tb_hdmi_mode_transition_ctrl;
   logic clk = 1'b0;
   logic aresetn = 1'b0;
   logic mode_commit = 1'b0;
-  logic [1:0] mode_req = 2'd0;
+  logic [3:0] mode_req = 2'd0;
   logic mode_error_clear = 1'b0;
   logic mode_config_ready = 1'b1;
   logic pixel_vsync_async = 1'b0;
   logic [1:0] clock_locked = 2'b00;
 
   logic clock_profile_sel;
-  logic [1:0] timing_profile;
+  logic [3:0] timing_profile;
   logic mode_busy;
-  logic [1:0] mode_active;
+  logic [3:0] mode_active;
   logic mode_error;
   logic pixel_reset_hold;
   logic force_dvi_safe;
@@ -31,7 +31,7 @@ module tb_hdmi_mode_transition_ctrl;
 
   integer checks = 0;
   integer cycle_count;
-  logic [1:0] old_mode;
+  logic [3:0] old_mode;
 
   covergroup transition_coverage_cg @(posedge clk);
     state_cp: coverpoint debug_state {
@@ -97,7 +97,7 @@ module tb_hdmi_mode_transition_ctrl;
     end
   endtask
 
-  task automatic commit_mode(input logic [1:0] requested_mode);
+  task automatic commit_mode(input logic [3:0] requested_mode);
     begin
       @(negedge clk);
       mode_req = requested_mode;
@@ -150,7 +150,7 @@ module tb_hdmi_mode_transition_ctrl;
     end
   endtask
 
-  task automatic short_async_vsync_pulse(input logic [1:0] expected_before);
+  task automatic short_async_vsync_pulse(input logic [3:0] expected_before);
     begin
       @(negedge clk);
       pixel_vsync_async = 1'b1;
@@ -183,7 +183,7 @@ module tb_hdmi_mode_transition_ctrl;
     end
   endtask
 
-  task automatic wait_mode_active(input logic [1:0] expected_mode,
+  task automatic wait_mode_active(input logic [3:0] expected_mode,
                                   input integer max_cycles,
                                   input string label_text);
     integer i;
@@ -249,6 +249,10 @@ module tb_hdmi_mode_transition_ctrl;
     check(force_dvi_safe === 1'b0 && pixel_reset_hold === 1'b0 && audio_allow === 1'b1,
           "boot enables output after first VSYNC");
 
+    commit_mode(4'd9);
+    tick(2);
+    check(mode_error && mode_active==0 && debug_state==ST_IDLE,"out-of-catalog mode");
+    mode_error_clear=1;tick(1);mode_error_clear=0;
     // Invalid profile 3 is rejected without touching the active VGA profile.
     commit_mode(2'd3);
     tick(2);

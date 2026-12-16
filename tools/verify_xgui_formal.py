@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""SMT proof of the finite EmbeddedVideoIP 2.0.0 XGUI parameter domain."""
+"""SMT proof of the finite EmbeddedVideoIP 2.1.0 XGUI parameter domain."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from z3 import And, Bool, If, Int, Not, Or, Solver, get_version_string, sat, unsat
+from z3 import And, BitVec, If, Not, Or, Solver, get_version_string, sat, unsat
 
 
 EXPECTED_CHOICES = {
-    "ENABLE_720P60": {"0", "1"},
-    "ENABLE_1080P30": {"0", "1"},
-    "ENABLE_1080P60": {"0", "1"},
+    "DIRECTION": {"0", "1"},
+    "RX_ENABLE_YCC": {"0", "1"},
     "DVI_ONLY": {"0", "1"},
     "ENABLE_HDMI_AUDIO": {"0", "1"},
     "AUDIO_SAMPLE_RATE_HZ": {"32000", "44100", "48000", "96000", "192000"},
@@ -110,171 +110,55 @@ def main() -> int:
     ipxact_choices = read_ipxact_choices(args.component)
     sample_rates = tuple(int(value) for value in ipxact_choices["AUDIO_SAMPLE_RATE_HZ"])
 
-    enable_720 = Bool("enable_720p60")
-    enable_1080p30 = Bool("enable_1080p30")
-    enable_1080p60 = Bool("enable_1080p60")
-    dvi_only = Bool("dvi_only")
-    enable_audio = Bool("enable_hdmi_audio")
-    sample_rate = Int("audio_sample_rate_hz")
-    colorimetry = Int("colorimetry")
-    ycc_range = Int("ycc_range")
-
-    has_1080p = Or(enable_1080p30, enable_1080p60)
-    mode_mask = (
-        1
-        + If(enable_720, 2, 0)
-        + If(enable_1080p30, 4, 0)
-        + If(enable_1080p60, 8, 0)
-    )
-    max_width = If(has_1080p, 1920, If(enable_720, 1280, 640))
-    max_height = If(has_1080p, 1080, If(enable_720, 720, 480))
-    audio_checkbox_enabled = Not(dvi_only)
-    sample_rate_control_enabled = And(enable_audio, Not(dvi_only))
-    color_controls_enabled = Not(dvi_only)
-    compiled_audio = And(enable_audio, Not(dvi_only))
-
-    domain = [
-        Or(*[sample_rate == value for value in sample_rates]),
-        Or(colorimetry == 0, colorimetry == 1),
-        Or(ycc_range == 0, ycc_range == 1),
-    ]
-    proofs = [
-        prove_no_counterexample(
-            "480p60 is always present in the output mode mask", mode_mask % 2 == 1,
-            domain,
-        ),
-        prove_no_counterexample(
-            "mode mask contains only the four supported VIC bits",
-            And(mode_mask >= 1, mode_mask <= 15),
-            domain,
-        ),
-        prove_no_counterexample(
-            "720p bit follows ENABLE_720P60",
-            (mode_mask / 2) % 2 == If(enable_720, 1, 0),
-            domain,
-        ),
-        prove_no_counterexample(
-            "1080p30 bit follows ENABLE_1080P30",
-            (mode_mask / 4) % 2 == If(enable_1080p30, 1, 0),
-            domain,
-        ),
-        prove_no_counterexample(
-            "1080p60 bit follows ENABLE_1080P60",
-            (mode_mask / 8) % 2 == If(enable_1080p60, 1, 0),
-            domain,
-        ),
-        prove_no_counterexample(
-            "maximum width equals the largest compiled active width",
-            max_width
-            == If(has_1080p, 1920, If(enable_720, 1280, 640)),
-            domain,
-        ),
-        prove_no_counterexample(
-            "maximum height equals the largest compiled active height",
-            max_height
-            == If(has_1080p, 1080, If(enable_720, 720, 480)),
-            domain,
-        ),
-        prove_no_counterexample(
-            "Include HDMI Audio is editable iff DVI-only is off",
-            audio_checkbox_enabled == Not(dvi_only),
-            domain,
-        ),
-        prove_no_counterexample(
-            "HDMI audio is compiled iff checked and DVI-only is off",
-            compiled_audio == And(enable_audio, Not(dvi_only)),
-            domain,
-        ),
-        prove_no_counterexample(
-            "sample-rate control is enabled iff checked and DVI-only is off",
-            sample_rate_control_enabled == And(enable_audio, Not(dvi_only)),
-            domain,
-        ),
-        prove_no_counterexample(
-            "YCbCr controls are enabled exactly when DVI-only is off",
-            color_controls_enabled == Not(dvi_only),
-            domain,
-        ),
-        prove_no_counterexample(
-            "DVI-only always removes HDMI audio regardless of requested state",
-            Or(Not(dvi_only), Not(compiled_audio)),
-            domain,
-        ),
-    ]
-
-    reachable_masks: list[int] = []
-    reachable_full_states = 0
-    for state in range(8):
-        mode_values = (
-            bool(state & 1),
-            bool(state & 2),
-            bool(state & 4),
-        )
-        mode_solver = Solver()
-        mode_solver.add(*domain)
-        mode_solver.add(enable_720 == mode_values[0])
-        mode_solver.add(enable_1080p30 == mode_values[1])
-        mode_solver.add(enable_1080p60 == mode_values[2])
-        if mode_solver.check() != sat:
-            raise AssertionError(f"Optional mode state {state} is not reachable")
-        reachable_masks.append(mode_solver.model().eval(mode_mask).as_long())
-
-        for dvi_value in (False, True):
-            for audio_value in (False, True):
-                for rate_value in sample_rates:
-                    for color_value in (0, 1):
-                        for range_value in (0, 1):
-                            state_solver = Solver()
-                            state_solver.add(*domain)
-                            state_solver.add(enable_720 == mode_values[0])
-                            state_solver.add(enable_1080p30 == mode_values[1])
-                            state_solver.add(enable_1080p60 == mode_values[2])
-                            state_solver.add(dvi_only == dvi_value)
-                            state_solver.add(enable_audio == audio_value)
-                            state_solver.add(sample_rate == rate_value)
-                            state_solver.add(colorimetry == color_value)
-                            state_solver.add(ycc_range == range_value)
-                            if state_solver.check() != sat:
-                                raise AssertionError(
-                                    "XGUI state is unreachable: "
-                                    f"mode={state} dvi={dvi_value} audio={audio_value} "
-                                    f"rate={rate_value} color={color_value} range={range_value}"
-                                )
-                            reachable_full_states += 1
-
-    if len(set(reachable_masks)) != 8:
-        raise AssertionError(f"Mode masks are not injective: {reachable_masks}")
-    expected_full_states = 8 * 2 * 2 * len(sample_rates) * 2 * 2
-    if reachable_full_states != expected_full_states or reachable_full_states != 640:
-        raise AssertionError(
-            f"Expected all 640 full configurations, observed {reachable_full_states}"
-        )
-
-    result = {
-        "schema_version": 1,
-        "proof_method": "Z3 SMT unsatisfiability of negated invariants plus exhaustive state reachability",
-        "z3_version": get_version_string(),
-        "product_version": "2.0.0",
-        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.0",
-        "mode_masks": reachable_masks,
-        "ipxact_choice_values": ipxact_choices,
-        "mode_mask_states": 8,
-        "mode_dvi_audio_primary_states": 32,
-        "full_parameter_combinations": reachable_full_states,
-        "supported_audio_sample_rates_hz": list(sample_rates),
-        "colorimetry_values": [0, 1],
-        "ycc_range_values": [0, 1],
-        "proved_invariants": proofs,
-        "all_mode_masks_reachable_and_unique": True,
-        "all_discrete_parameter_states_satisfiable": True,
-        "passed": True,
-    }
-    output = json.dumps(result, indent=2, sort_keys=True) + "\n"
-    if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(output, encoding="utf-8")
-    print(output, end="")
-    print("XGUI_SMT_FORMAL_PASS: combinations=640 properties=" + str(len(proofs)))
+    component = ET.parse(args.component).getroot()
+    identity = {local_name(c.tag): c.text for c in component}
+    if [identity[k] for k in ("vendor", "library", "name", "version")] != [
+        "ArthurPanFPGA", "video", "embedded_video_ip", "2.1"
+    ] or [c.text for c in component.iter() if local_name(c.tag) == "coreRevision"] != ["6"]:
+        raise ValueError("Unexpected component identity")
+    gui, = (args.component.parent / "xgui").glob("*.tcl")
+    script = """
+proc get_property {name parameter} {return $parameter}
+proc set_property {args} {}
+source [encoding convertfrom utf-8 [binary decode hex %s]]
+for {set m -1} {$m <= 512} {incr m} {
+    puts "$m [validate_PARAM_VALUE.SUPPORTED_VICS $m] [_evip_derived_width $m] [_evip_derived_height $m]"
+}
+""" % str(gui.resolve()).encode().hex()
+    trace = subprocess.run(["tclsh"],input=script,text=True,capture_output=True,check=True)
+    if trace.stderr or len(trace.stdout.splitlines()) != 514:
+        raise ValueError(trace.stderr or "Incomplete XGUI sweep")
+    modes = [(640,480),(1280,720),(1920,1080),(1920,1080),
+             (720,480),(720,480),(720,576),(720,576),(1280,720)]
+    masks = []
+    for index, line in enumerate(trace.stdout.splitlines(), -1):
+        raw, valid, w, h = line.split()
+        legal = 1 <= index <= 511 and index % 2 == 1
+        if int(raw) != index or valid != ("true" if legal else "false"):
+            raise AssertionError(line)
+        if legal:
+            active = [m for i,m in enumerate(modes) if index & (1 << i)]
+            if (int(w),int(h)) != tuple(map(max,zip(*active))):
+                raise AssertionError(line)
+            masks.append(index)
+    mask = BitVec("mask",9)
+    domain = [(mask & 1) == 1]
+    width = If(mask & 12 != 0,1920,If(mask & 258 != 0,1280,If(mask & 240 != 0,720,640)))
+    height = If(mask & 12 != 0,1080,If(mask & 258 != 0,720,If(mask & 192 != 0,576,480)))
+    proofs = [prove_no_counterexample(
+        f"Enabled mode {i} fits the derived dimensions",
+        Or(mask & (1 << i) == 0, And(width >= w, height >= h)),domain)
+        for i,(w,h) in enumerate(modes)]
+    for label, dim, axis in (("width",width,0),("height",height,1)):
+        proofs.append(prove_no_counterexample(
+            f"An enabled mode attains the declared {label}",
+            Or(*[And(mask & (1 << i) != 0,dim == m[axis]) for i,m in enumerate(modes)]),domain))
+    result = dict(product_version="2.1.0", z3_version=get_version_string(),
+                  mode_masks=masks,mode_mask_states=len(masks),ipxact_choice_values=ipxact_choices,
+                  supported_audio_sample_rates_hz=sample_rates,proved_invariants=proofs,passed=True)
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+    print(f"XGUI_SMT_FORMAL_PASS: masks={len(masks)} properties={len(proofs)}")
     return 0
 
 

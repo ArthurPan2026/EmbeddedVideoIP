@@ -1,92 +1,26 @@
-# Validation and reproduction
+# V2.1 validation record · 2026-12-17
 
 **English** · [简体中文](validation.zh-CN.md)
 
-## v1.1.2 scope
+## Acceptance conditions
 
-[v1.1.2](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) fixes a false frame-height error when resolution changes. Release checks, main CI and board measurements have separate scopes.
+Zybo Z7-20, XC7Z020-1, Vivado 2025.2.1. A cable connects HDMI OUT to IN. XSDB acquires snapshots over JTAG. The board suite took **258.638 seconds** against a 300 second limit. Builds, dual-clock measurements and offline review ran separately.
 
-- [CI at f151fbe](https://github.com/ArthurPan2026/EmbeddedVideoIP/actions/runs/48965742461) passed the C driver and 50 Python tests covering EDID, HPD retry, fallback, parameters and packaging. Six selected XSim benches passed. See [workflow](../.github/workflows/ci.yml) and [runner](../tools/run_video_tests.py).
-- [XSim](../tests/rtl/tb_embedded_video_ip_axis_core.sv) reproduced 0x00000002 for a complete 480p frame before the fix. Four modes, stalls and transitions passed afterward. Truncated frames still faulted.
-- On 2026-12-11 three [formal tasks](../tests/formal/run_evip_formal.py) passed. AXI and timing BMC depths were 16 and 24. Transition prove depth was 20. BMC covers only its bound. This run covered a subset of formal tasks. CI omits full implementation and long HDMI tests.
-- [Hardware and PS packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v1.1.2) shipped. Eye diagrams, universal interoperability and ATC certification remain outside the [available evidence](hdmi-1.4b-conformance.md).
+| Check | Evidence | Result |
+|---|---|---|
+| Main loop | 9 timings, 72 directed transitions, 45 RGB audio/video cases and 9 YCbCr 4:4:4 modes | Frame, pixel, packet and PCM checks passed |
+| Reference sources | 12 SD color cases, dense islands, minimum N, maximum N and jitter boundary | Four stress checks passed |
+| Serial protocol | 144 combinations, plus independent Python checks of six TX captures and 707,432 RX input vectors | Model and RTL agree |
+| Frequency limits | 18 digital points, 15,636,480 pixels | 30 Hz endpoints derived from 60 Hz. An adjustable source is still required |
+| False acceptance | 17 dense, 49 clock stress and 193 color mutations | All 259 rejected |
+| Routing | 12 implementations, minimum WNS 0.500 ns and WHS 0.200 ns | Engineering gates passed with known PHY period exceptions |
 
-## Zybo Z7-20
+## Audio and independent clocks
 
-On 2026-12-12 an external integration used EVIP v1.1.2. Each row shows one mode test. The README combines 35 separate ten-second windows. SOF measures accepted input, independent of output refresh or wire rate.
+- **TX scheduling**. All 13 production windows passed. VGA at 192 kHz peaked at 21.795 µs or 58.92% of the limit. Of 56 simulations, 53 passed. Three VGA controls disabled phase scheduling. Two exceeded jitter and one lacked throughput.
+- **RX recovery model**. Eight cases covered five rates, two offsets and one live transition. At 192 kHz each ±1000 ppm test received 6000 pairs. Modeled occupancy ranged from 24 to 37. Direct injection exercised 120 pairs at 16, 20 and 24 bits. Physical DAC playback remains open.
+- **Dual oscillators**. The PS reference is 33.3333 MHz and PL uses 125 MHz. A separate counter window measured +72.141 ppm relative offset and 48003.52 Hz equivalent audio rate. Nine modes with three-second dwell settings showed no counter errors. Relative measurements cannot establish 1 ppm absolute accuracy. Free-running sources without backpressure require long-term rate matching.
 
-| Mode | Input | Switch, load and return |
-|---|---:|---|
-| 480p60 | 59.80 fps | Passed |
-| 720p60 | 59.90 fps | Passed |
-| 1080p30 | 30.00 fps | Passed |
-| 1080p60 | 59.90 fps | Passed with serializer exception |
+## Scope
 
-Routed system `20261212T065936Z-c4653a6a64` had WNS +0.522 ns, WHS +0.204 ns, zero TNS, THS and DRC errors and passing bus skew. CDC-4, CDC-6 and CDC-15 counts were 8, 8 and 2668. Eight OSERDESE2 minimum-period violations remain at 1080p60 despite positive setup and hold.
-
-## Standalone synthesis
-
-On 2026-12-13, use the published hardware ZIP SHA-256 `6877899b96bbc7350c0aa70c3459ef4e6fb789b4dd65728fc6735889d27a51cc`, Vivado 2025.2.1 Build 6403652, xc7z020clg400-1, composite_audio_on, mask 0xF, 48 kHz, COLORIMETRY=0 and YCC_RANGE=0.
-
-3510 logic and 83 memory LUTs, 2923 registers, one RAMB36E1, 11 DSPs, three MMCME2_ADV, seven BUFGCTRL, one BUFIO, one BUFR, eight OSERDESE2 and zero PLLs. See [utilization](../README.md#resource-budget).
-
-| Check | Worst slack | Total negative slack | Failing / total |
-|---|---:|---:|---:|
-| Setup | +0.353 ns | 0 ns | 0 / 6927 |
-| Hold | −0.256 ns | −7.684 ns | 30 / 6868 |
-| Pulse Width | −0.320 ns | −2.562 ns | 8 / 3094 |
-
-At 1080p60 the serializer period is 1.347 ns against a minimum of 1.667 ns. This is pre-placement. Positive system WHS above comes from a separate routed design.
-
-| Rule | Severity | Count | Class |
-|---|---|---:|---|
-| CDC-3 | Info | 65 | Single bit with ASYNC_REG |
-| CDC-4 | Critical | 8 | Unrecognized multibit crossing on audio FIFO Gray pointers |
-| CDC-6 | Warning | 8 | Multibit with ASYNC_REG |
-| CDC-9 | Info | 8 | Async reset with ASYNC_REG |
-| CDC-15 | Warning | 192 | Clock-enable paths |
-
-Review pointer synchronization, max delay and bus skew in the consumer. Extract the release at repository root. Use a new output directory because the script recreates the project.
-
-```sh
-vivado -mode batch -source tools/synth_composite.tcl -tclargs \
-  "$PWD" "$PWD/embedded-video-ip/ip_repo" xc7z020clg400-1 \
-  "$PWD/build/review-v112-ooc" composite_audio_on \
-  ENABLE_720P60=1 ENABLE_1080P30=1 ENABLE_1080P60=1 \
-  ENABLE_HDMI_AUDIO=1 DVI_ONLY=0
-```
-
-Inspect utilization.rpt, timing_summary.rpt and cdc.rpt. Recorded utilization SHA-256 `dde4fbd00055914e0106c9481b11f8a6035fa21082e805c653007ad5afbed3d7` and timing `25acdace2c1b980e640238a528c3f7dfa59abcb0430188cc4862e3d21efdfa4f` include dates. Compare settings and metrics on rerun.
-
-## Parameters and protocol
-
-On 2026-12-13 Z3 5.5.0 passed 12 IP-XACT properties for 8 masks × 2 DVI settings × 2 audio settings × 5 rates × 2 matrices × 2 ranges. This checks masks, sizes, dependencies and reachability across 640 configurations without implementing each one.
-
-[Audio tests](hdmi-1.4b-conformance.md) on 2026-12-05 reached 65.56% at VIC 1, 192 kHz over 2.1 s, 24.244136 µs against 36.981317 µs. Other 192 kHz modes are stress cases. See the [CTS matrix](cts-1.4b-verification-matrix.md) for TMDS, control, InfoFrames, ACR, BCH and DVI models.
-
-## Reproduce
-
-Use GCC, Python 3.15, Vivado XSim at repository root.
-
-```sh
-mkdir -p build/fpga-flow/ci
-gcc -std=c99 -Wall -Wextra -Werror -pedantic -Isoftware \
-  software/video_edid.c software/video_out.c tests/host/test_video_out.c \
-  -o build/fpga-flow/ci/test_video_out
-build/fpga-flow/ci/test_video_out
-python3.15 -m unittest discover -s tests/host
-python3.15 tools/run_video_tests.py --bench tb_hdmi_primitives --bench tb_audio_pcm_async_fifo --bench tb_hdmi_packet_assembler --bench tb_hdmi_line_slot_scheduler --bench tb_hdmi_tmds_mode_mux --bench tb_hdmi_video_encoder
-```
-
-Install SymbiYosys and required solvers. Use the extracted package for XGUI checks.
-
-```sh
-python3.15 tests/formal/run_evip_formal.py --only embedded_video_ip_axis_core \
-  --only hdmi_mode_transition_ctrl --only hdmi_video_timing_gen
-python3.15 -m pip install -r tools/requirements-xgui-formal.txt
-python3.15 tools/verify_xgui_formal.py \
-  --component embedded-video-ip/ip_repo/panfpga/embedded_video_ip/component.xml \
-  --output build/fpga-flow/xgui-formal-proof.json
-```
-
-Archive tool versions, part and speed grade, mask, color, audio, run ID and SHA-256. Review routed timing, CDC, DRC and throughput, then test hot-plug, transitions, picture and sound.
+The [matrix](evip-cts-v2.1-matrix.md) lists frame and PCM totals, timing, estimated power and 71 IDs. Thirty apply and seven are partial. Follow the [guide](evip-cts-v2.1.md) for external EDID, independent sources, display and listening checks. No certification is claimed.

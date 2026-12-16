@@ -3,10 +3,10 @@
 module embedded_video_ip_7series_tx #(
   parameter bit ENABLE_HDMI_AUDIO = 1'b1,
   parameter bit USE_PACKET_PHASE_CREDIT = 1'b1,
-  parameter integer PIXEL_CLOCK_HZ = 25_178_571,
+  parameter integer PIXEL_CLOCK_HZ = 25_169_492,
   parameter integer AUDIO_SAMPLE_RATE_HZ = 48_000,
   parameter integer USE_RUNTIME_VIDEO_PROFILE = 0,
-  parameter integer VGA_PROFILE_CLOCK_HZ = 25_178_571,
+  parameter integer VGA_PROFILE_CLOCK_HZ = 25_169_492,
   parameter integer HD_PROFILE_CLOCK_HZ = 74_250_000,
   parameter integer H_ACTIVE_SIZE = 640,
   parameter integer HBLANK_PIXELS = 160,
@@ -29,13 +29,14 @@ module embedded_video_ip_7series_tx #(
   (* CLOCK_BUFFER_TYPE="NONE" *) input logic serdes_pixel_clk,
   input  logic        audio_pcm_clk,
   input  logic        aresetn,
+  output wire         pixel_resetn_out,
   input  logic        hdmi_mode_request,
   input  logic        output_color_ycbcr,
   input  logic [23:0] video_rgb,
   input  logic        video_de,
   input  logic        hsync,
   input  logic        vsync,
-  input  logic [1:0]  mode_timing_profile,
+  input  logic [3:0] mode_timing_profile,
   input  logic [47:0] audio_pcm_tdata,
   input  logic        audio_pcm_tvalid,
   output logic        audio_pcm_tready,
@@ -56,6 +57,7 @@ module embedded_video_ip_7series_tx #(
   localparam logic [9:0] TMDS_CLOCK_SYMBOL = 10'b1111100000;
 
   logic pixel_aresetn, audio_pcm_aresetn;
+  assign pixel_resetn_out = pixel_aresetn;
   logic [2:0] tmds_release_pipe;
   logic tmds_serializer_aresetn;
   logic de_pipe [0:VIDEO_LOOKAHEAD_CYCLES];
@@ -76,7 +78,7 @@ module embedded_video_ip_7series_tx #(
   logic [23:0] packet_header;
   logic [55:0] packet_sub0, packet_sub1, packet_sub2, packet_sub3;
   logic [31:0] active_pixel_clock_hz;
-  (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) logic [1:0] mode_profile_meta, mode_profile_sync;
+  (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) logic [3:0] mode_profile_meta, mode_profile_sync;
   logic [31:0] active_h_total, active_h_active_size, active_h_sync_start;
   logic active_hsync_active_level;
   logic [7:0] active_video_vic;
@@ -129,6 +131,10 @@ module embedded_video_ip_7series_tx #(
   // decode does not sit on the per-pixel HDMI packet and line-slot paths.
   generate
     if (USE_RUNTIME_VIDEO_PROFILE != 0) begin : g_runtime_profile_registers
+      evip_modes::format_t fmt;
+      evip_modes::raster_t raster;
+      assign fmt = evip_modes::decode(mode_profile_sync);
+      assign raster = evip_modes::timing(mode_profile_sync);
       always_ff @(posedge pixel_clk or negedge pixel_aresetn) begin
         if (!pixel_aresetn) begin
           active_pixel_clock_hz <= 32'(VGA_PROFILE_CLOCK_HZ);
@@ -139,53 +145,13 @@ module embedded_video_ip_7series_tx #(
           active_video_vic <= 8'd1;
           active_profile_valid <= 1'b1;
         end else begin
-          case (mode_profile_sync)
-            2'd0: begin
-              active_pixel_clock_hz <= 32'(VGA_PROFILE_CLOCK_HZ);
-              active_h_total <= 32'd800;
-              active_h_active_size <= 32'd640;
-              active_h_sync_start <= 32'd656;
-              active_hsync_active_level <= 1'b0;
-              active_video_vic <= 8'd1;
-              active_profile_valid <= 1'b1;
-            end
-            2'd1: begin
-              active_pixel_clock_hz <= 32'(HD_PROFILE_CLOCK_HZ);
-              active_h_total <= 32'd1650;
-              active_h_active_size <= 32'd1280;
-              active_h_sync_start <= 32'd1390;
-              active_hsync_active_level <= 1'b1;
-              active_video_vic <= 8'd4;
-              active_profile_valid <= 1'b1;
-            end
-            2'd2: begin
-              active_pixel_clock_hz <= 32'(HD_PROFILE_CLOCK_HZ);
-              active_h_total <= 32'd2200;
-              active_h_active_size <= 32'd1920;
-              active_h_sync_start <= 32'd2008;
-              active_hsync_active_level <= 1'b1;
-              active_video_vic <= 8'd34;
-              active_profile_valid <= 1'b1;
-            end
-            2'd3: begin
-              active_pixel_clock_hz <= 32'd148500000;
-              active_h_total <= 32'd2200;
-              active_h_active_size <= 32'd1920;
-              active_h_sync_start <= 32'd2008;
-              active_hsync_active_level <= 1'b1;
-              active_video_vic <= 8'd16;
-              active_profile_valid <= 1'b1;
-            end
-            default: begin
-              active_pixel_clock_hz <= 32'd0;
-              active_h_total <= 32'd0;
-              active_h_active_size <= 32'd0;
-              active_h_sync_start <= 32'd0;
-              active_hsync_active_level <= 1'b0;
-              active_video_vic <= 8'd0;
-              active_profile_valid <= 1'b0;
-            end
-          endcase
+          active_pixel_clock_hz <= evip_modes::pixel_hz(raster.clock_id);
+          active_h_total <= 32'(raster.ht);
+          active_h_active_size <= 32'(raster.width);
+          active_h_sync_start <= 32'(raster.hs);
+          active_hsync_active_level <= raster.positive;
+          active_video_vic <= fmt.vic;
+          active_profile_valid <= fmt.valid;
         end
       end
     end else begin : g_static_profile_configuration
@@ -214,6 +180,7 @@ module embedded_video_ip_7series_tx #(
         .LATENCY(VIDEO_LOOKAHEAD_CYCLES)
       ) u_ycbcr_pipeline (
         .pixel_clk(pixel_clk), .resetn(pixel_aresetn),
+        .use_709(USE_RUNTIME_VIDEO_PROFILE ? active_h_active_size >= 1280 : COLORIMETRY != 0),
         .rgb_rbg(video_rgb), .ycbcr_rbg(encoder_ycbcr_pixel_rbg)
       );
       always_comb
@@ -236,6 +203,7 @@ module embedded_video_ip_7series_tx #(
         .LATENCY(VIDEO_LOOKAHEAD_CYCLES)
       ) u_color_pipeline (
         .pixel_clk(pixel_clk), .resetn(pixel_aresetn),
+        .use_709(USE_RUNTIME_VIDEO_PROFILE ? active_h_active_size >= 1280 : COLORIMETRY != 0),
         .rgb_rbg(video_rgb), .ycbcr_rbg(encoder_ycbcr_pixel_rbg)
       );
       always_comb
@@ -279,7 +247,7 @@ module embedded_video_ip_7series_tx #(
     .HD_PROFILE_CLOCK_HZ(HD_PROFILE_CLOCK_HZ),
     .DYNAMIC_AVI_COLOR_MODE(DYNAMIC_COLOR_MODE),
     .AVI_COLOR_MODE(OUTPUT_COLOR_MODE),
-    .AVI_COLORIMETRY(COLORIMETRY),
+    .AVI_COLORIMETRY(USE_RUNTIME_VIDEO_PROFILE ? 2 : COLORIMETRY),
     .AVI_YCC_RANGE(YCC_RANGE)
   ) u_audio_packet_source (
     .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),

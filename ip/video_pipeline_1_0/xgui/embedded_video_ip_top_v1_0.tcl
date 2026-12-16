@@ -28,28 +28,30 @@ proc _evip_add_param {IPINST param parent label tooltip widget} {
   return $gui_param
 }
 
-proc _evip_derived_width {enable_720p enable_1080p30 enable_1080p60} {
-  if {[_evip_is_on $enable_1080p30] || [_evip_is_on $enable_1080p60]} { return 1920 }
-  if {[_evip_is_on $enable_720p]} { return 1280 }
-  return 640
+proc _evip_derived_width {param} {
+  set m [get_property value $param]
+  return [expr {$m & 12 ? 1920 : $m & 258 ? 1280 : $m & 240 ? 720 : 640}]
 }
-
-proc _evip_derived_height {enable_720p enable_1080p30 enable_1080p60} {
-  if {[_evip_is_on $enable_1080p30] || [_evip_is_on $enable_1080p60]} { return 1080 }
-  if {[_evip_is_on $enable_720p]} { return 720 }
-  return 480
+proc _evip_derived_height {param} {
+  set m [get_property value $param]
+  return [expr {$m & 12 ? 1080 : $m & 258 ? 720 : $m & 192 ? 576 : 480}]
 }
-
-proc _evip_derived_mode_mask {enable_720p enable_1080p30 enable_1080p60} {
-  set mask 1
-  if {[_evip_is_on $enable_720p]} { set mask [expr {$mask | 2}] }
-  if {[_evip_is_on $enable_1080p30]} { set mask [expr {$mask | 4}] }
-  if {[_evip_is_on $enable_1080p60]} { set mask [expr {$mask | 8}] }
-  return $mask
+proc validate_PARAM_VALUE.SUPPORTED_VICS {PARAM_VALUE.SUPPORTED_VICS} {
+  set m [get_property value [set PARAM_VALUE.SUPPORTED_VICS]]
+  if {[string is integer -strict $m] && $m >= 1 && $m <= 511 && ($m & 1)} {
+    return true
+  }
+  set_property errmsg "Select a mask from 1 to 511 with bit 0 set (VIC 1)." [set PARAM_VALUE.SUPPORTED_VICS]
+  return false
+}
+proc update_MODELPARAM_VALUE.SUPPORTED_VICS {MODELPARAM_VALUE.SUPPORTED_VICS PARAM_VALUE.SUPPORTED_VICS} {
+  set_property value [get_property value [set PARAM_VALUE.SUPPORTED_VICS]] [set MODELPARAM_VALUE.SUPPORTED_VICS]
 }
 
 proc init_gui {IPINST} {
   set Page_Video [ipgui::add_page $IPINST -name "Video"]
+  _evip_add_param $IPINST DIRECTION $Page_Video "Direction" "Build either a transmitter or a receiver." comboBox
+  _evip_add_param $IPINST RX_ENABLE_YCC $Page_Video "RX YCbCr 4:4:4 and 4:2:2" "Convert YCbCr to full-range RGB." checkBox
   set Input_Group [_evip_add_group $IPINST "input_contract" $Page_Video \
     "视频输入 / Video Input" \
     "One AMD AXI4-Stream Video input. TUSER\[0\]=Start of Frame, TLAST=End of Line, one 24-bit pixel per accepted beat."]
@@ -62,18 +64,13 @@ proc init_gui {IPINST} {
   set Static_Input [ipgui::add_static_text $IPINST -name "axis_video_contract" -parent $Input_Group \
     -text "Pixel packing: TDATA\[23:16\]=R, \[15:8\]=B, \[7:0\]=G (AMD UG934 RBG)."]
 
-  set Page_Modes [ipgui::add_page $IPINST -name "Output Modes"]
+  set Page_Modes [ipgui::add_page $IPINST -name "TX Modes"]
   set Modes_Group [_evip_add_group $IPINST "output_mode_capabilities" $Page_Modes \
     "输出模式 / Output Modes" \
     "640x480p60/VIC 1 is always compiled. Enable only the additional modes required by the project."]
   set Static_Base_Mode [ipgui::add_static_text $IPINST -name "required_mode" -parent $Modes_Group \
     -text "Required: 640x480p60 (VIC 1)"]
-  _evip_add_param $IPINST ENABLE_720P60 $Modes_Group \
-    "1280x720p60 (VIC 4)" "Compile support for 1280x720 progressive at 60 Hz." checkBox
-  _evip_add_param $IPINST ENABLE_1080P30 $Modes_Group \
-    "1920x1080p30 (VIC 34)" "Compile support for 1920x1080 progressive at 30 Hz." checkBox
-  _evip_add_param $IPINST ENABLE_1080P60 $Modes_Group \
-    "1920x1080p60 (VIC 16)" "Compile support for 1920x1080 progressive at 60 Hz." checkBox
+  _evip_add_param $IPINST SUPPORTED_VICS $Modes_Group "TX format mask" "Bits 0 to 8 select VIC 1, 4, 34, 16, 2, 3, 17, 18, 19. Bit 0 is mandatory." textEdit
   set Static_Input_Rule [ipgui::add_static_text $IPINST -name "same_size_rule" -parent $Modes_Group \
     -text "The AXI Video input size must match the selected output mode. Scaling is external."]
 
@@ -84,7 +81,7 @@ proc init_gui {IPINST} {
     "DVI-only build" \
     "When enabled, the build is RGB/DVI-only. The HDMI-audio selection is cleared and disabled. Otherwise PS selects DVI or HDMI at runtime; DVI-safe startup and fallback use RGB." checkBox
 
-  set Page_HDMI [ipgui::add_page $IPINST -name "HDMI Output"]
+  set Page_HDMI [ipgui::add_page $IPINST -name "HDMI"]
   set Audio_Group [_evip_add_group $IPINST "hdmi_audio" $Page_HDMI \
     "音频 / Audio" "HDMI PCM audio is optional. DVI-only builds do not include HDMI audio."]
   _evip_add_param $IPINST ENABLE_HDMI_AUDIO $Audio_Group \
@@ -104,19 +101,19 @@ proc init_gui {IPINST} {
   set Advanced_Group [_evip_add_group $IPINST "advanced" $Page_HDMI \
     "高级 / Advanced" "AXI-Lite control register address width."]
   _evip_add_param $IPINST AXI_ADDR_WIDTH $Advanced_Group \
-    "AXI Address Width" "Minimum width is 6 bits for the register map." textEdit
+    "AXI Address Width" "Minimum width is 12 bits for the register map." textEdit
 
 }
 
-proc update_PARAM_VALUE.MAX_INPUT_WIDTH {PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.ENABLE_720P60 PARAM_VALUE.ENABLE_1080P30 PARAM_VALUE.ENABLE_1080P60} {
+proc update_PARAM_VALUE.MAX_INPUT_WIDTH {PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.SUPPORTED_VICS} {
   set value_param [set PARAM_VALUE.MAX_INPUT_WIDTH]
-  set_property value [_evip_derived_width [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]] $value_param
+  set_property value [_evip_derived_width [set PARAM_VALUE.SUPPORTED_VICS]] $value_param
   set_property enabled false $value_param
 }
 
-proc update_PARAM_VALUE.MAX_INPUT_HEIGHT {PARAM_VALUE.MAX_INPUT_HEIGHT PARAM_VALUE.ENABLE_720P60 PARAM_VALUE.ENABLE_1080P30 PARAM_VALUE.ENABLE_1080P60} {
+proc update_PARAM_VALUE.MAX_INPUT_HEIGHT {PARAM_VALUE.MAX_INPUT_HEIGHT PARAM_VALUE.SUPPORTED_VICS} {
   set value_param [set PARAM_VALUE.MAX_INPUT_HEIGHT]
-  set_property value [_evip_derived_height [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]] $value_param
+  set_property value [_evip_derived_height [set PARAM_VALUE.SUPPORTED_VICS]] $value_param
   set_property enabled false $value_param
 }
 
@@ -160,9 +157,9 @@ proc update_MODELPARAM_VALUE.DVI_ONLY {MODELPARAM_VALUE.DVI_ONLY PARAM_VALUE.DVI
   set_property value [get_property value $gui_param] $model_param
 }
 
-proc init_params {IPINST PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.MAX_INPUT_HEIGHT PARAM_VALUE.ENABLE_720P60 PARAM_VALUE.ENABLE_1080P30 PARAM_VALUE.ENABLE_1080P60 PARAM_VALUE.ENABLE_HDMI_AUDIO PARAM_VALUE.DVI_ONLY PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ PARAM_VALUE.COLORIMETRY PARAM_VALUE.YCC_RANGE} {
-  update_PARAM_VALUE.MAX_INPUT_WIDTH [set PARAM_VALUE.MAX_INPUT_WIDTH] [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]
-  update_PARAM_VALUE.MAX_INPUT_HEIGHT [set PARAM_VALUE.MAX_INPUT_HEIGHT] [set PARAM_VALUE.ENABLE_720P60] [set PARAM_VALUE.ENABLE_1080P30] [set PARAM_VALUE.ENABLE_1080P60]
+proc init_params {IPINST PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.MAX_INPUT_HEIGHT PARAM_VALUE.SUPPORTED_VICS PARAM_VALUE.ENABLE_HDMI_AUDIO PARAM_VALUE.DVI_ONLY PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ PARAM_VALUE.COLORIMETRY PARAM_VALUE.YCC_RANGE} {
+  update_PARAM_VALUE.MAX_INPUT_WIDTH [set PARAM_VALUE.MAX_INPUT_WIDTH] [set PARAM_VALUE.SUPPORTED_VICS]
+  update_PARAM_VALUE.MAX_INPUT_HEIGHT [set PARAM_VALUE.MAX_INPUT_HEIGHT] [set PARAM_VALUE.SUPPORTED_VICS]
   update_PARAM_VALUE.ENABLE_HDMI_AUDIO [set PARAM_VALUE.ENABLE_HDMI_AUDIO] [set PARAM_VALUE.DVI_ONLY]
   update_PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ [set PARAM_VALUE.AUDIO_SAMPLE_RATE_HZ] [set PARAM_VALUE.ENABLE_HDMI_AUDIO] [set PARAM_VALUE.DVI_ONLY]
   update_PARAM_VALUE.COLORIMETRY [set PARAM_VALUE.COLORIMETRY] [set PARAM_VALUE.DVI_ONLY]
@@ -170,5 +167,8 @@ proc init_params {IPINST PARAM_VALUE.MAX_INPUT_WIDTH PARAM_VALUE.MAX_INPUT_HEIGH
   update_MODELPARAM_VALUE.MAX_INPUT_WIDTH [ipgui::get_modelparamspec MAX_INPUT_WIDTH -of $IPINST] [set PARAM_VALUE.MAX_INPUT_WIDTH]
   update_MODELPARAM_VALUE.MAX_INPUT_HEIGHT [ipgui::get_modelparamspec MAX_INPUT_HEIGHT -of $IPINST] [set PARAM_VALUE.MAX_INPUT_HEIGHT]
   update_MODELPARAM_VALUE.DVI_ONLY [ipgui::get_modelparamspec DVI_ONLY -of $IPINST] [set PARAM_VALUE.DVI_ONLY]
+}
+proc update_PARAM_VALUE.RX_ENABLE_YCC {PARAM_VALUE.RX_ENABLE_YCC PARAM_VALUE.DIRECTION PARAM_VALUE.DVI_ONLY} {
+  _evip_set_enabled [set PARAM_VALUE.RX_ENABLE_YCC] [expr {[_evip_is_on [set PARAM_VALUE.DIRECTION]] && ![_evip_is_on [set PARAM_VALUE.DVI_ONLY]]}]
 }
 

@@ -9,7 +9,7 @@ module hdmi_acr_packet #(
       (AUDIO_SAMPLE_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_SAMPLE_RATE_HZ == 192_000) ? 24_576 : 6_144,
   parameter bit USE_VIDEO_PROFILE_CLOCKS = 1'b0,
-  parameter integer VGA_PROFILE_CLOCK_HZ = 25_178_571,
+  parameter integer VGA_PROFILE_CLOCK_HZ = 25_169_492,
   parameter integer HD_PROFILE_CLOCK_HZ = 74_250_000
 ) (
   input  logic [31:0] pixel_clock_hz,
@@ -41,10 +41,13 @@ module hdmi_acr_packet #(
 
       always_comb begin
         cts_value = 20'd0;
-        case (video_vic)
-          8'd1: cts_value = VGA_CTS;
-          8'd4, 8'd34: cts_value = HD_CTS;
-          8'd16: cts_value = HD60_CTS;
+        // Invalid format IDs have an all-zero raster, including clock_id.
+        if (evip_modes::from_vic(video_vic) != 4'hf)
+        case (evip_modes::clock_for(evip_modes::from_vic(video_vic)))
+          2'd0: cts_value = VGA_CTS;
+          2'd2: cts_value = calculate_cts(32'd27000000);
+          2'd1: cts_value = HD_CTS;
+          2'd3: cts_value = HD60_CTS;
           default: cts_value = 20'd0;
         endcase
       end
