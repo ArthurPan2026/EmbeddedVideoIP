@@ -2,6 +2,8 @@
 
 **English** · [简体中文](architecture.zh-CN.md)
 
+The [product guide](product-guide.md) uses a compact [HDMI interface diagram](figures/guide-ports.svg) for print. Its [editable source](figures/guide-ports.drawio) shows the two alternative data paths. The views below include control and clock connections.
+
 ## RX path
 
 Sampling, lane alignment and symbol decoding feed separate asynchronous video and PCM FIFOs. RX checks header and subpacket BCH and parses AVI, Audio InfoFrames and ACR. Video holds 2048 beats and PCM holds 512 beats. Both outputs use rx_axis_clk. Status snapshots cross to the control domain. See the [integration manual](integration.md).

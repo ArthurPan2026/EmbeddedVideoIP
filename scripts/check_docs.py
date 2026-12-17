@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIG = ROOT / 'docs/figures'
 PAGES = ["CHANGELOG.md","README.md","examples/vivado/zybo_z7_20/README.md","LICENSES/README.md","platforms/amd_7series/README.md"]
 FIGURES = ["video-overview","scaler-axis-handshake","scaler-bank-ownership","scaler-prefetch","scaler-timing-path","clock-domains","packet-pipeline","packet-staging-boundary"]
+FIGURES.insert(0, "guide-ports")
 
 
 def require(ok, message):

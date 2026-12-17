@@ -18,7 +18,7 @@ RX 控制时钟 aclk 用 100 MHz。流时钟须为视频峰值和背压留余量
 
 ## 2　安装和接线
 
-在空项目中使用 FPGAFlow 1.4.1 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。
+在空的应用工程中使用 FPGAFlow 1.5.0 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。参数选择与诊断步骤详见[产品手册](product-guide.zh-CN.md)。
 
 ```sh
 fpga-flow ip add EmbeddedVideoIP@2.1.0

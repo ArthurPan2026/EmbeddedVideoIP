@@ -1,0 +1,302 @@
+schema_version = 1
+
+# The two directions are elaboration alternatives, never two ends of an
+# internal loop. Frequencies below describe the OOC reference configurations.
+# External timing, clock relationships and bandwidth must be reviewed in the
+# consuming design. A 100 MHz AXI input cannot supply 1080p60 at one pixel/beat.
+[[clocks]]
+name = "aclk"
+frequency_hz = 100000000
+constraint = "external"
+
+[[clocks]]
+name = "hdmi_ref_clk"
+frequency_hz = 50000000
+constraint = "external"
+
+[[clocks]]
+name = "audio_pcm_clk"
+frequency_hz = 100000000
+constraint = "external"
+
+[[clocks]]
+name = "tx_pixel"
+dynamic = true
+may_stop = true
+constraint = "ip/video_pipeline_1_0/constraints/embedded_video_ip_clocks.xdc"
+
+[[clocks]]
+name = "rx_ref_clk"
+frequency_hz = 200000000
+constraint = "external"
+
+[[clocks]]
+name = "rx_pixel"
+dynamic = true
+may_stop = true
+constraint = "ip/video_pipeline_1_0/constraints/evip_rx_clocks.xdc"
+
+[[clocks]]
+name = "rx_axis_clk"
+frequency_hz = 200000000
+constraint = "external"
+
+[[clock_relations]]
+from = "aclk"
+to = "tx_pixel"
+relationship = "asynchronous"
+
+[[clock_relations]]
+from = "hdmi_ref_clk"
+to = "tx_pixel"
+relationship = "synchronous"
+
+[[clock_relations]]
+from = "audio_pcm_clk"
+to = "tx_pixel"
+relationship = "asynchronous"
+
+[[clock_relations]]
+from = "aclk"
+to = "rx_pixel"
+relationship = "asynchronous"
+
+[[clock_relations]]
+from = "rx_axis_clk"
+to = "rx_pixel"
+relationship = "asynchronous"
+
+[[clock_relations]]
+from = "rx_ref_clk"
+to = "rx_pixel"
+relationship = "asynchronous"
+
+[[clock_relations]]
+from = "tx_pixel"
+to = "rx_pixel"
+relationship = "exclusive"
+
+[[resets]]
+name = "aresetn"
+clock = "aclk"
+active = "low"
+release = "sync"
+
+# PLLE2_BASE takes !aresetn directly. There is no fabric state machine in
+# this reference domain. Wait for lock before releasing the pixel pipeline.
+[[resets]]
+name = "PLLE2_BASE.RST"
+clock = "hdmi_ref_clk"
+active = "high"
+release = "async"
+
+[[resets]]
+name = "pixel_aresetn"
+clock = "tx_pixel"
+active = "low"
+release = "sync"
+
+[[resets]]
+name = "audio_pcm_aresetn"
+clock = "audio_pcm_clk"
+active = "low"
+release = "sync"
+
+[[resets]]
+name = "IDELAYCTRL.RST"
+clock = "rx_ref_clk"
+active = "high"
+release = "sync"
+
+[[resets]]
+name = "pixel_rst"
+clock = "rx_pixel"
+active = "high"
+release = "sync"
+
+[[resets]]
+name = "read_reset"
+clock = "rx_axis_clk"
+active = "high"
+release = "sync"
+
+# Nominal beat budgets, not clock frequencies or guaranteed stall bounds.
+# TX assumes a throttleable producer. The stop/restart path must be tested.
+[[buffers]]
+name = "tx_pcm"
+depth = 16
+width_bits = 48
+input_rate_hz = 192000
+output_rate_hz = 192000
+relative_drift_ppm = 0
+rate_matching = "backpressure"
+backpressure = true
+
+# RX models instantaneous active video and a continuously ready consumer.
+# Unbounded output stalls can overflow either queue. The payload is 24 bits
+# plus SOF and EOL for video, or one pair of 24-bit PCM samples.
+[[buffers]]
+name = "rx_video"
+depth = 2048
+width_bits = 26
+input_rate_hz = 148500000
+output_rate_hz = 200000000
+relative_drift_ppm = 0
+rate_matching = "none"
+backpressure = false
+
+[[buffers]]
+name = "rx_pcm"
+depth = 512
+width_bits = 48
+input_rate_hz = 192000
+output_rate_hz = 200000000
+relative_drift_ppm = 0
+rate_matching = "none"
+backpressure = false
+
+[[crossings]]
+id = "TX-VIDEO"
+source_clock = "aclk"
+destination_clock = "tx_pixel"
+kind = "stream"
+implementation = "custom"
+rationale = "Vivado v_axi4s_vid_out runs with C_HAS_ASYNC_CLK=1. Review its generated FIFO and constraints for each tool version."
+loss_allowed = false
+
+[[crossings]]
+id = "TX-PCM"
+source_clock = "audio_pcm_clk"
+destination_clock = "tx_pixel"
+kind = "stream"
+implementation = "async_fifo"
+buffer = "tx_pcm"
+loss_allowed = false
+
+[[crossings]]
+id = "TX-GAIN"
+source_clock = "aclk"
+destination_clock = "tx_pixel"
+kind = "coherent_bus"
+implementation = "handshake"
+
+# Each pointer advances by one per local handshake. Adjacent Gray states
+# change one bit. The opposite clock may skip states. Check both skew paths.
+[[crossings]]
+id = "TX-PCM-WRITE-POINTER"
+source_clock = "audio_pcm_clk"
+destination_clock = "tx_pixel"
+kind = "counter"
+implementation = "gray"
+loss_allowed = true
+
+[[crossings]]
+id = "TX-PCM-READ-POINTER"
+source_clock = "tx_pixel"
+destination_clock = "audio_pcm_clk"
+kind = "counter"
+implementation = "gray"
+loss_allowed = true
+
+[[crossings]]
+id = "TX-MODE"
+source_clock = "aclk"
+destination_clock = "tx_pixel"
+kind = "coherent_bus"
+implementation = "custom"
+rationale = "Hold the mode profile stable during clock switching and pixel reset. Verify settling before the first active line after restart."
+
+[[crossings]]
+id = "RX-STATUS"
+source_clock = "rx_pixel"
+destination_clock = "aclk"
+kind = "coherent_bus"
+implementation = "handshake"
+
+[[crossings]]
+id = "RX-VIDEO"
+source_clock = "rx_pixel"
+destination_clock = "rx_axis_clk"
+kind = "stream"
+implementation = "async_fifo"
+buffer = "rx_video"
+loss_allowed = true
+
+[[crossings]]
+id = "RX-PCM"
+source_clock = "rx_pixel"
+destination_clock = "rx_axis_clk"
+kind = "stream"
+implementation = "async_fifo"
+buffer = "rx_pcm"
+loss_allowed = true
+
+[[transactions]]
+name = "TX-VIDEO"
+accepted_on = "s_axis_video TVALID and TREADY together on aclk"
+completed_on = "One active RBG pixel forwarded to the video output pipeline"
+configuration_bound_on = "MODE_COMMIT applies staged mode, link and color. SOF latches frame dimensions."
+reset_behavior = "Discard pending video during mode restart and resume at a frame boundary."
+allow_duplicate = false
+allow_reorder = false
+
+[[transactions]]
+name = "TX-PCM"
+accepted_on = "s_axis_audio_pcm TVALID and TREADY together on audio_pcm_clk with the audio path enabled"
+completed_on = "Sample packet committed to a data island"
+configuration_bound_on = "Gain crosses by acknowledged update. Finish a committed packet before flushing pending samples."
+reset_behavior = "Flush pending samples on reset. Data acknowledged with audio disabled is discarded."
+allow_duplicate = false
+allow_reorder = false
+
+[[transactions]]
+name = "RX-STREAMS"
+accepted_on = "Decoded sample or video beat admitted while its FIFO is writable"
+completed_on = "Corresponding TVALID and TREADY together on rx_axis_clk"
+configuration_bound_on = "Decode video against the accepted AVI state. Track packet errors and loss counters."
+reset_behavior = "Link reset flushes FIFOs. Retain a stalled output beat until accepted or aresetn asserts."
+loss_allowed = true
+
+[[transactions]]
+name = "RX-EDID"
+accepted_on = "Request a validated shadow bank commit through AXI4-Lite"
+completed_on = "Switch only when DDC is idle and complete the HPD pulse"
+configuration_bound_on = "Finish active DDC read against the old bank before changing ownership."
+reset_behavior = "Restore initial EDID and discard pending commits."
+
+[timing]
+setup_margin_ns = 0.500
+hold_margin_ns = 0.200
+require_zero_tns = true
+require_zero_ths = true
+require_pulse_width_check = true
+
+# Release regression coverage only. Physical RX alignment, loopback,
+# independent timing references and external interoperability remain separate.
+[[requirements]]
+id = "TX-BASELINE"
+tests = ["default"]
+
+[[requirements]]
+id = "TX-DIGITAL-FRAMING"
+tests = ["hdmi-source-digital-cts"]
+
+[[requirements]]
+id = "TX-ACR-JITTER"
+tests = ["audio-cts-long"]
+
+[[requirements]]
+id = "TX-AUDIO-STATUS"
+tests = ["audio-tone", "iec60958"]
+
+[[requirements]]
+id = "TX-SINK-SELECTION"
+tests = ["edid-system-integration"]
+
+[[requirements]]
+id = "RX-DECODE-DDC-EDID"
+tests = ["rx-edid"]
+
+[[requirements]]
+id = "HOST-AND-MANIFEST"
+tests = ["host-tools", "manifest-validation"]

@@ -2,6 +2,8 @@
 
 [English](architecture.md) · **简体中文**
 
+[产品手册](product-guide.zh-CN.md)采用适合打印的 [HDMI 接口简图](figures/guide-ports.zh-CN.svg)，展示两种可选数据通路。[可编辑图源](figures/guide-ports.zh-CN.drawio)随文提供。下文各图进一步标出控制与时钟连接。
+
 ![单个实例选择发送或接收。缩放由上游完成。](figures/video-overview.zh-CN.svg)
 
 *图 1. 单个实例选择发送或接收。缩放由上游完成。* [Draw.io 图源](figures/video-overview.zh-CN.drawio)

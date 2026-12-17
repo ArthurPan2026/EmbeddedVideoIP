@@ -18,7 +18,7 @@ Use a 100 MHz RX control clock. Size the stream clock for peak video and stalls.
 
 ## 2　Install and connect
 
-Run FPGAFlow 1.4.1 in a fresh project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command.
+Use FPGAFlow 1.5.0 in a fresh consumer project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. See the [product guide](product-guide.md) for parameter choices and diagnostic procedures.
 
 ```sh
 fpga-flow ip add EmbeddedVideoIP@2.1.0

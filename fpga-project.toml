@@ -25,6 +25,62 @@ output_dir = "build/fpga-flow"
 
 [delivery]
 format = "local_bundle"
+preset = "ip-standard"
+documents = ["contracts/ip-manifest.toml", "contracts/video_contract.json", "contracts/video_modes.json", "contracts/pcm_contract.json", "contracts/timing_gate_policy.toml"]
+
+[delivery.artifacts]
+vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.0-vivado-2025.2.1.zip"
+zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.0.zip"
+manual_en = "build/fpga-flow/manuals/product-guide.pdf"
+manual_zh = "build/fpga-flow/manuals/product-guide.zh-CN.pdf"
+
+[documentation]
+profile = "professional"
+languages = ["en", "zh-CN"]
+primary_language = "en"
+display_width = 910
+pdf = true
+embed = false
+
+[ip]
+enabled = true
+template = "custom"
+top = "embedded_video_ip_top"
+
+[ip.features]
+axi4_lite = true
+axi4_stream = true
+multiple_clocks = true
+asynchronous_fifo = true
+runtime_configuration = true
+frame = true
+
+[ip.contracts]
+design = "contracts/design.toml"
+
+[[ip.acceptance.metrics]]
+stage = "composite_audio_on_timing"
+report = "build/fpga-flow/timing/xc7z020clg400-1/profiles/composite_audio_on/timing_gate.json"
+key = "worst_wns_ns"
+min = 0.500
+
+[[ip.acceptance.metrics]]
+stage = "composite_audio_on_timing"
+report = "build/fpga-flow/timing/xc7z020clg400-1/profiles/composite_audio_on/timing_gate.json"
+key = "worst_whs_ns"
+min = 0.200
+
+[[ip.acceptance.metrics]]
+stage = "composite_audio_on_ycbcr_timing"
+report = "build/fpga-flow/timing/xc7z020clg400-1/profiles/composite_audio_on_ycbcr/timing_gate.json"
+key = "worst_wns_ns"
+min = 0.500
+
+[[ip.acceptance.metrics]]
+stage = "composite_audio_on_ycbcr_timing"
+report = "build/fpga-flow/timing/xc7z020clg400-1/profiles/composite_audio_on_ycbcr/timing_gate.json"
+key = "worst_whs_ns"
+min = 0.200
 
 [intake]
 package_source_roots = ["ip/video_pipeline_1_0", "ip_repo/if", "software", "contracts", "LICENSES"]
@@ -100,9 +156,19 @@ suites = ["host-tools", "manifest-validation"]
 functional = true
 
 [iteration.rules.docs_only]
-paths = ["README.md", "docs/architecture.md"]
+paths = ["README*.md", "docs/architecture*.md", "docs/product-guide*.md", "docs/figures/**"]
 suites = []
 functional = false
+
+[iteration.rules.design_contract]
+paths = ["contracts/design.toml", "contracts/timing_gate_policy.toml", "tools/flow_checks.py"]
+suites = ["host-tools", "manifest-validation"]
+functional = true
+
+[iteration.rules.receiver]
+paths = ["ip/video_pipeline_1_0/hdl/evip_rx*.sv", "tools/tb_evip_rx.sv", "tools/tb_evip_edid_rom.sv", "tools/check_rx_edid.py", "contracts/hdmi_sink_cts.json"]
+suites = ["rx-edid"]
+functional = true
 
 [iteration.rules.package_tooling]
 paths = ["tools/package_composite_ip.tcl"]
@@ -115,13 +181,14 @@ source_roots = ["ip/video_pipeline_1_0", "ip_repo/if", "software", "contracts", 
 version_file = "VERSION"
 
 [project]
-description = "Migrated FPGA project"
+description = "Selectable HDMI transmitter or receiver for 7-series devices with AXI4-Stream video and stereo PCM"
 id = "embedded-video-ip"
 name = "EmbeddedVideoIP"
 profile = "custom"
 version = "2.1.0"
 
 [release]
+required_stages = ["rx_protocol_regression"]
 optional_suites = []
 required_suites = ["default", "hdmi-source-digital-cts", "audio-cts-long", "edid-system-integration", "audio-tone", "host-tools", "manifest-validation", "iec60958"]
 
@@ -533,10 +600,30 @@ max_parallel_stages = 1
 output_dir = "build/fpga-flow"
 
 [workflow.project]
-description = "Built-in vivado-ip-package profile"
+description = "EmbeddedVideoIP validation, Vivado packaging and Zynq software delivery"
 name = "EmbeddedVideoIP"
 
 [workflow.stages]
+
+[workflow.stages.product_guides]
+kind = "build"
+description = "Check both product guides and render independent PDF files"
+command = ["python3.15", "tools/flow_checks.py", "manuals"]
+inputs = ["fpga-project.toml", "tools/flow_checks.py", "README*.md", "docs/**", "VERSION"]
+outputs = ["build/fpga-flow/manuals/product-guide.pdf", "build/fpga-flow/manuals/product-guide.zh-CN.pdf"]
+success_markers = ["PRODUCT_GUIDES_PASS"]
+timeout_seconds = 300
+toolchains = ["python"]
+
+[workflow.stages.rx_protocol_regression]
+kind = "test"
+description = "Decode RX packets, exercise EDID commits on DDC and inspect all four initial EDIDs"
+command = ["python3.15", "tools/flow_checks.py", "rx"]
+inputs = ["tools/flow_checks.py", "tools/tb_evip_rx.sv", "tools/tb_evip_edid_rom.sv", "tools/check_rx_edid.py", "contracts/hdmi_sink_cts.json", "contracts/video_modes.json", "ip/video_pipeline_1_0/hdl/evip_modes.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/evip_rx_decode.sv", "ip/video_pipeline_1_0/hdl/evip_rx_edid.sv"]
+outputs = ["build/fpga-flow/tests/rx/protocol.log", "build/fpga-flow/tests/rx/edid.log"]
+success_markers = ["RX_PROTOCOL_AND_EDID_PASS"]
+timeout_seconds = 600
+toolchains = ["python", "vivado"]
 
 [workflow.stages.package]
 command = ["python3.15", "tools/video_flow.py", "validate"]
@@ -740,7 +827,7 @@ toolchains = ["python"]
 [workflow.stages.host_tools_regression]
 kind = "test"
 command = ["python3.15", "tools/run_host_tests.py"]
-inputs = ["tools/run_host_tests.py", "tools/install_ps_library.py", "tools/package_release.py", "tests/host/**"]
+inputs = ["fpga-project.toml", "contracts/**", "tools/*.py", "tools/*.tcl", "ip/**", "software/**", "tests/host/*.py", "tests/host/*.c", "VERSION"]
 outputs = []
 success_markers = ["HOST_TOOLS_TESTS_PASS"]
 timeout_seconds = 1800
@@ -766,6 +853,7 @@ timeout_seconds = 1800
 toolchains = ["python", "vivado"]
 
 [workflow.suites]
+rx-edid = ["rx_protocol_regression"]
 default = ["default_fast_regression"]
 audio-smoke = ["audio_packet_regression", "audio_infoframe_regression", "audio_packet_source_regression", "audio_profile_rate_regression"]
 audio-cts-long = ["audio_cts_jitter_regression", "audio_cts_model_crosscheck"]

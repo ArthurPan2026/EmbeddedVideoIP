@@ -1,0 +1,19 @@
+<mxfile host="app.diagrams.net" type="device">
+<diagram name="TX and RX" id="ports">
+<mxGraphModel background="#ffffff" grid="1" gridSize="10" page="1" pageWidth="1000" pageHeight="440" shadow="0">
+<root>
+<mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="txin" parent="1" vertex="1" value="Stream inputs&#xa;s_axis_video&#xa;s_axis_audio_pcm" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#0F172A;strokeColor=#2563EB;strokeWidth=2;fillColor=#EFF6FF;"><mxGeometry x="60" y="60" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="tx" parent="1" vertex="1" value="TX · DIRECTION=0&#xa;Packet scheduler&#xa;TMDS encoder" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#FFFFFF;strokeColor=#1E40AF;strokeWidth=2;fillColor=#1E40AF;"><mxGeometry x="380" y="60" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="txout" parent="1" vertex="1" value="HDMI output&#xa;TMDS data × 3&#xa;TMDS clock" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#0F172A;strokeColor=#2563EB;strokeWidth=2;fillColor=#EFF6FF;"><mxGeometry x="700" y="60" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="rxin" parent="1" vertex="1" value="HDMI input&#xa;TMDS data × 3&#xa;TMDS clock" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#0F172A;strokeColor=#047857;strokeWidth=2;fillColor=#ECFDF5;"><mxGeometry x="60" y="260" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="rx" parent="1" vertex="1" value="RX · DIRECTION=1&#xa;TMDS decoder&#xa;Asynchronous FIFOs" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#FFFFFF;strokeColor=#065F46;strokeWidth=2;fillColor=#065F46;"><mxGeometry x="380" y="260" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="rxout" parent="1" vertex="1" value="Stream outputs&#xa;m_axis_video&#xa;m_axis_audio_pcm" style="rounded=1;arcSize=10;html=0;fontFamily=Noto Sans;fontSize=19;fontColor=#0F172A;strokeColor=#047857;strokeWidth=2;fillColor=#ECFDF5;"><mxGeometry x="700" y="260" width="240" height="120" as="geometry"/></mxCell>
+<mxCell id="a" parent="1" edge="1" source="txin" target="tx" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=3;strokeColor=#1E40AF;endArrow=block;endFill=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="b" parent="1" edge="1" source="tx" target="txout" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=3;strokeColor=#1E40AF;endArrow=block;endFill=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="c" parent="1" edge="1" source="rxin" target="rx" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=3;strokeColor=#065F46;endArrow=block;endFill=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="d" parent="1" edge="1" source="rx" target="rxout" style="edgeStyle=orthogonalEdgeStyle;strokeWidth=3;strokeColor=#065F46;endArrow=block;endFill=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+</mxfile>

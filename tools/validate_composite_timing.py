@@ -847,6 +847,14 @@ def profile_gate(profile: dict[str, Any], profile_dir: Path, policy: dict[str, A
     return {"passed": passed, "checks": checks}
 
 
+def worst_slacks(profiles: dict[str, Any]) -> dict[str, float]:
+    """Report independent minima. Do not assume one mode limits both checks."""
+    return {
+        f"worst_{metric}": min(row["checks"]["timing_summary"][metric] for row in profiles.values())
+        for metric in ("wns_ns", "whs_ns")
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--policy", type=Path, required=True)
@@ -900,6 +908,9 @@ def main() -> int:
         "timing_class_model": timing_model,
         "hold_fix": hold_fix,
         "profiles": profiles,
+        # Expose the most restrictive static profile for each FPGAFlow gate.
+        # The full policy, CDC, skew and pulse checks above remain mandatory.
+        **worst_slacks(profiles),
         "pulse_width_exception": pulse,
         "passed": passed,
     }
