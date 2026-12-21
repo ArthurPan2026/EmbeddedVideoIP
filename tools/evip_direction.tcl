@@ -45,6 +45,19 @@ if {$rx} {
 set constraints $root/ip/video_pipeline_1_0/constraints
 if {$rx} {
   read_xdc $constraints/evip_rx_clocks.xdc
+  # This OOC profile instantiates both FIFOs. Do not constrain absent
+  # audio logic in users' audio-disabled packaged configurations.
+  foreach {fifo bits} {video_fifo 11 audio_fifo 9} {
+    foreach dir {wr rd} {
+      set prefix "*$fifo/*gen_cdc_pntr.${dir}_pntr_cdc_inst/"
+      set source_gray [get_cells -hier -filter "NAME =~ ${prefix}src_gray_ff_reg*"]
+      set dest_gray [get_cells -hier -filter "NAME =~ ${prefix}dest_graysync_ff_reg*"]
+      if {[llength $source_gray] != $bits || [llength $dest_gray] < $bits} {
+        error "Incomplete Gray endpoints for $fifo $dir"
+      }
+      set_bus_skew 4 -from $source_gray -to $dest_gray
+    }
+  }
   foreach reg {gray meta} {
     if {[llength [get_cells -hier -filter "NAME =~ *phy/${reg}_reg*"]] != 18} {error "Missing RX $reg endpoints"}
   }
@@ -78,6 +91,16 @@ report_pulse_width -all_violators -limit 1000 -file full_pulse.rpt
 write_checkpoint -force routed.dcp
 report_cdc -details -file cdc.rpt
 report_bus_skew -file skew.rpt
+if {$rx} {
+  report_utilization -hierarchical -file routed-hier.rpt
+  report_drc -file drc.rpt
+  set skew_fd [open skew.rpt r]
+  set measured [read $skew_fd]
+  close $skew_fd
+  if {[regexp {VIOLATED} $measured] || [regexp -all {Slack \(MET\)} $measured] < 5} {
+    error "Review all five RX skew groups. Regenerate any legacy checkpoint without FIFO constraints."
+  }
+}
 report_power -file power.rpt
 report_route_status -file route.rpt
 puts "EVIP_DIRECTION_DONE $profile"
