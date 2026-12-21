@@ -730,7 +730,7 @@ proc evip_hold_read_profile_rows {manifest_path} {
         lappend rows $row
     }
     close $stream
-    if {[llength $rows] != 4} { error "Expected four static profile rows, found [llength $rows]" }
+    if {[llength $rows] != 5} { error "Expected five static profile rows, found [llength $rows]" }
     return $rows
 }
 
@@ -748,14 +748,15 @@ proc evip_hold_profile_pass {checkpoint report_dir runtime_xdc profile_rows prof
     set profile_dir [file join $report_dir hold_profiles $profile_name]
     file mkdir $profile_dir
     set profile_xdc [file join $profile_dir static_profile.xdc]
-    qor_generate_static_profile_xdc $runtime_xdc $profile_xdc [lindex $profile_row 5]
 
     set prepared_dcp "$checkpoint.$profile_name.sweep_$sweep.tmp.dcp"
     open_checkpoint $checkpoint
+    qor_generate_static_profile_xdc $runtime_xdc $profile_xdc [lindex $profile_row 5] $profile_name [qor_clkinsel_inverted]
     qor_apply_profile_dividers $profile_row
     reset_timing
     read_xdc -no_add $profile_xdc
     update_timing
+    qor_check_static_clocks $profile_row
     write_checkpoint -force $prepared_dcp
     close_design
     file rename -force $prepared_dcp $checkpoint

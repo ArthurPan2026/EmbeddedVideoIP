@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route one composite checkpoint and sign off four static clock profiles."""
+"""Route one composite checkpoint and sign off five static clock profiles."""
 
 from __future__ import annotations
 
@@ -49,8 +49,9 @@ def write_profile_manifest(policy: dict, path: Path) -> None:
     )
     rows = []
     profiles = policy.get("profiles", [])
-    if len(profiles) != 4 or [int(item.get("id", -1)) for item in profiles] != [0, 1, 2, 3]:
-        raise RuntimeError("Timing policy must define exactly profiles 0 through 3 in order")
+    expected = ["480p60", "720p60", "1080p30", "1080p60", "sd"]
+    if [(item.get("id"), item.get("name")) for item in profiles] != list(enumerate(expected)):
+        raise RuntimeError(f"Timing policy must define profiles 0 through 4 in order: {expected}")
     for profile in profiles:
         missing = [key for key in fields if key not in profile]
         if missing:

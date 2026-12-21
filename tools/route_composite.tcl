@@ -31,14 +31,15 @@ switch -- $action {
         write_xdc -force -file $runtime_xdc
         qor_apply_profile_dividers $route_profile
         set route_static_xdc [file join $output_dir route_1080p60_static.xdc]
-        qor_generate_static_profile_xdc $runtime_xdc $route_static_xdc [lindex $route_profile 5]
-        reset_timing
-        read_xdc -no_add $route_static_xdc
-        update_timing
-        opt_design
-        place_design
-        phys_opt_design
-        route_design
+        # opt_design may absorb the CLKINSEL inverter into the MMCM.
+        foreach phase {initial opt_design place_design phys_opt_design route_design} {
+            if {$phase ne "initial"} { $phase }
+            qor_generate_static_profile_xdc $runtime_xdc $route_static_xdc [lindex $route_profile 5] [lindex $route_profile 1] [qor_clkinsel_inverted]
+            reset_timing
+            read_xdc -no_add $route_static_xdc
+            update_timing
+            qor_check_static_clocks $route_profile
+        }
         set routed_dcp [file join $output_dir routed_1080p60.dcp]
         report_utilization -file [file join $output_dir hold_util_before.rpt]
         write_checkpoint -force $routed_dcp

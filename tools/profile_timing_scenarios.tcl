@@ -1,6 +1,32 @@
-# Per-mode static timing scenarios, for the four supported output modes.
+# The two CLKIN1 references must also be disambiguated at the BUFGCTRL.
+proc qor_clkinsel_inverted {} {
+    set cell [get_cells -hier -filter {REF_NAME == MMCME2_ADV && NAME =~ *serializer_mmcm}]
+    if {[llength $cell] != 1} { error "Ambiguous serializer MMCM" }
+    switch -- [get_property IS_CLKINSEL_INVERTED $cell] {
+        1'b0 - 0 { return 0 }
+        1'b1 - 1 { return 1 }
+        default { error "Cannot determine CLKINSEL inversion" }
+    }
+}
 
-proc qor_generate_static_profile_xdc {snapshot output_xdc case_value} {
+proc qor_check_static_clocks {row} {
+    set reference [lindex $row 4]
+    set cell [get_cells -hier -filter {REF_NAME == MMCME2_ADV && NAME =~ *serializer_mmcm}]
+    foreach index {0 1 2 3} period [lrange $row 11 14] {
+        set clk [get_clocks -of_objects [get_pins $cell/CLKOUT$index]]
+        if {[llength $clk] != 1 || [get_property MASTER_CLOCK $clk] ne $reference ||
+            abs([get_property PERIOD $clk] - $period) > 0.005} {
+            error "Invalid static clock [lindex $row 1] CLKOUT$index: $clk, expected $reference at $period ns"
+        }
+    }
+    puts "EVIP_STATIC_CLOCK_CHECK_PASS [lindex $row 1] $reference"
+}
+
+proc qor_generate_static_profile_xdc {snapshot output_xdc case_value profile_name inverted} {
+    if {$profile_name ni {480p60 sd 720p60 1080p30 1080p60} ||
+        $case_value != ($profile_name in {480p60 sd})} {
+        error "Invalid reference selection for $profile_name"
+    }
     set input [open $snapshot r]
     set output [open $output_xdc w]
     set skip_group 0
@@ -8,7 +34,8 @@ proc qor_generate_static_profile_xdc {snapshot output_xdc case_value} {
     set removed_profile_clock_definitions 0
     set removed_profile_clock_names [dict create]
     set expected_profile_clock_names {}
-    foreach profile {480 720 1080p30 1080p60} {
+    # Remove all runtime groups including the separate SD reference.
+    foreach profile {480 sd 720 1080p30 1080p60} {
         foreach suffix {serial serdes pixel monitor} {
             lappend expected_profile_clock_names "evip_${profile}_${suffix}"
         }
@@ -24,7 +51,13 @@ proc qor_generate_static_profile_xdc {snapshot output_xdc case_value} {
         }
         if {[regexp {^[[:space:]]*create_generated_clock[[:space:]]+-name[[:space:]]+(evip_[^[:space:]]+)} $line -> clock_name]} {
             if {!$inserted_case} {
-                puts $output [format {set_case_analysis %s [get_pins -quiet -hier -filter {NAME =~ *video_output/clocks/serializer_mmcm/CLKINSEL}]} $case_value]
+                puts $output [format {set_case_analysis %s [get_pins -quiet -hier -filter {NAME =~ *video_output/clocks/serializer_mmcm/CLKINSEL}]} [expr {$case_value ^ $inverted}]]
+                if {$case_value} {
+                    set sd [expr {$profile_name eq "sd"}]
+                    foreach pin {S0 S1} value [list [expr {!$sd}] $sd] {
+                        puts $output [format {set_case_analysis %s [get_pins -hier -filter {NAME =~ *video_output/clocks/low_reference/%s}]} $value $pin]
+                    }
+                }
                 set inserted_case 1
             }
             dict set removed_profile_clock_names $clock_name 1
@@ -37,8 +70,8 @@ proc qor_generate_static_profile_xdc {snapshot output_xdc case_value} {
     close $output
     set removed_profile_clock_names [lsort [dict keys $removed_profile_clock_names]]
     set expected_profile_clock_names [lsort $expected_profile_clock_names]
-    if {!$inserted_case || $removed_profile_clock_names ne $expected_profile_clock_names} {
-        error "Expected all 16 unique runtime profile clocks; removed $removed_profile_clock_definitions definitions for {$removed_profile_clock_names}"
+    if {!$inserted_case || $removed_profile_clock_names ne $expected_profile_clock_names || $removed_profile_clock_definitions != [llength $expected_profile_clock_names]} {
+        error "Runtime clock set mismatch: removed $removed_profile_clock_definitions definitions for {$removed_profile_clock_names}"
     }
     puts "EVIP_STATIC_PROFILE_CLOCKS_REMOVED: unique=[llength $removed_profile_clock_names] definitions=$removed_profile_clock_definitions"
 }
@@ -137,7 +170,7 @@ proc qor_write_profile_reports {profile_row report_root runtime_xdc policy_path 
     set report_root [file normalize $report_root]
     file mkdir $report_root
     set xdc_snapshot [file join $report_root static_profile.xdc]
-    qor_generate_static_profile_xdc $runtime_xdc $xdc_snapshot $case_value
+    qor_generate_static_profile_xdc $runtime_xdc $xdc_snapshot $case_value $profile_name [qor_clkinsel_inverted]
     qor_apply_profile_dividers $profile_row
     reset_timing
     read_xdc -no_add $xdc_snapshot

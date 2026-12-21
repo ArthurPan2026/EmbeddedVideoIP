@@ -353,10 +353,11 @@ def route_detour_model(reference: dict[str, Any], policy: dict[str, Any]) -> dic
         configured_max_ps = Decimal(str(configured.get("max_delay_ps", 0)))
         route_pin_guardband_ps = configured_min_ps - required_route_ps
         estimated_slack = baseline_slack + (configured_min_ps - baseline_route_ps) / Decimal(1000)
-        path_identity_matches = (
-            configured.get("from_pin") == item.get("from_pin")
-            and configured.get("route_pin") == item.get("route_pin")
-            and configured.get("to_pin") == item.get("to_pin")
+        # Preserve the original reference data. TX now resides under the direction generate.
+        path_identity_matches = all(
+            item[key].startswith("inst/")
+            and configured.get(key) == "inst/g_tx.tx/" + item[key].removeprefix("inst/")
+            for key in ("from_pin", "route_pin", "to_pin")
         )
         profiles_match = set(item.get("profiles", [])) == expected_profiles
         per_class[name] = {
@@ -507,11 +508,14 @@ def rtl_structure_proof(project_root: Path) -> dict[str, Any]:
     source_path = project_root / "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv"
     tx = tx_path.read_text(encoding="utf-8")
     source = source_path.read_text(encoding="utf-8")
+    avi = tx_path.with_name("hdmi_avi_infoframe.sv").read_text(encoding="utf-8")
     late_mux = re.search(r"packet_header\s*\[\s*7\s*:\s*0\s*\]\s*==\s*8'h82", tx)
     flags = {
         "top_level_avi_type_mux_removed": late_mux is None and "u_color_avi_infoframe" not in tx,
         "tx_passes_color_mode": ".AVI_COLOR_MODE(OUTPUT_COLOR_MODE)" in tx,
-        "tx_passes_colorimetry": ".AVI_COLORIMETRY(COLORIMETRY)" in tx,
+        "tx_passes_colorimetry": ".AVI_COLORIMETRY(USE_RUNTIME_VIDEO_PROFILE ? 2 : COLORIMETRY)" in tx,
+        "runtime_csc_uses_hd_matrix": ".use_709(USE_RUNTIME_VIDEO_PROFILE ? active_h_active_size >= 1280 : COLORIMETRY != 0)" in tx,
+        "runtime_avi_matches_csc": "(COLORIMETRY == 2 ? raster.width < 1280 : COLORIMETRY == 0) ? 2'b01 : 2'b10" in avi,
         "tx_passes_ycc_range": ".AVI_YCC_RANGE(YCC_RANGE)" in tx,
         "source_declares_color_parameters": all(
             f"parameter integer {name}" in source

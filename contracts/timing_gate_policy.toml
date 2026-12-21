@@ -38,18 +38,18 @@ route_detour_fallback_min_delay_ns = 0.250
 # These v1.1 runtime RGB formatter paths were measured as the final shared-DCP
 # WHS limiters; each target includes a 10 ps route-delay guardband.
 route_detours = [
-  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
-  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
-  { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
-  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
-  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/g_tx.tx/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/g_tx.tx/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
+  { name = "blue_symbol_to_phy", from_pin = "inst/g_tx.tx/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/g_tx.tx/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/g_tx.tx/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/g_tx.tx/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/g_tx.tx/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/g_tx.tx/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
 ]
 ycbcr_route_detours = [
-  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
-  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
-  { name = "blue_symbol_to_phy", from_pin = "inst/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
-  { name = "audio_subpacket_to_assembler", from_pin = "inst/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
-  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit21", from_pin = "inst/g_tx.tx/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[21]/C", route_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", to_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[21]/D", min_delay_ps = 193, max_delay_ps = 1000 },
+  { name = "runtime_rgb_stage0_bit23", from_pin = "inst/g_tx.tx/video_output/video_out/inst/FORMATTER_INST/in_data_mux_reg[23]/C", route_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", to_pin = "inst/g_tx.tx/hdmi_tx/g_runtime_color_mode.u_rgb_pipeline/rgb_stage0_reg[23]/D", min_delay_ps = 190, max_delay_ps = 1000 },
+  { name = "blue_symbol_to_phy", from_pin = "inst/g_tx.tx/hdmi_tx/u_systemverilog_video_encoder/u_blue_encoder/symbol_reg[3]/C", route_pin = "inst/g_tx.tx/hdmi_tx/u_hdmi_mode_mux/phy_symbols[3]_i_1/I5", to_pin = "inst/g_tx.tx/hdmi_tx/phy_symbols_reg[3]/D", min_delay_ps = 156, max_delay_ps = 1000 },
+  { name = "audio_subpacket_to_assembler", from_pin = "inst/g_tx.tx/hdmi_tx/u_audio_packet_source/g_hdmi_audio_enabled.packet_sub0_q_reg[9]/C", route_pin = "inst/g_tx.tx/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", to_pin = "inst/g_tx.tx/hdmi_tx/u_packet_assembler/g_dynamic_packets.sub_q_reg[0][9]/D", min_delay_ps = 162, max_delay_ps = 1000 },
+  { name = "serial_monitor_divider_to_bit4", from_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider_reg[2]/C", route_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider[4]_i_1/I1", to_pin = "inst/g_tx.tx/u_hdmi_runtime_status/serial_activity_divider_reg[4]/D", min_delay_ps = 165, max_delay_ps = 1000 },
 ]
 
 
@@ -76,7 +76,7 @@ required_constraints = [
 ]
 
 [pulse_width]
-zero_violation_profiles = ["480p60", "720p60", "1080p30"]
+zero_violation_profiles = ["480p60", "720p60", "1080p30", "sd"]
 
 [[pulse_width.exceptions]]
 profile = "1080p60"
@@ -105,24 +105,25 @@ lib_pin = "BUFIO/I"
 slack_ns = -0.319
 slack_tolerance_ns = 0.0005
 classification = "Same accepted XC7Z020-1 1080p60 raw_serial over-spec clock class; does not claim device-spec compliance."
-expected_endpoint_suffixes = ["inst/video_output/clocks/u_tmds_bufio/I"]
+expected_endpoint_suffixes = ["inst/g_tx.tx/video_output/clocks/u_tmds_bufio/I"]
 
 [[profiles]]
 id = 0
 name = "480p60"
 clock_prefix = "evip_480"
 ref_pin = "CLKIN1"
-ref_clock = "clkout2_raw"
+# Legacy 480p60 label denotes VIC 1 (VGA). PLL M=22, D=59, MMCM M=54.
+ref_clock = "vga_raw"
 case_value = 1
-clkout0_divide_f = 5.0
-clkout1_divide = 25
-clkout2_divide = 25
+clkout0_divide_f = 8.0
+clkout1_divide = 40
+clkout2_divide = 40
 clkout3_divide = 5
-ref_period_ns = 7.943
-serial_period_ns = 7.943
-serdes_period_ns = 39.715
-pixel_period_ns = 39.715
-monitor_period_ns = 7.943
+ref_period_ns = 53.636364
+serial_period_ns = 7.946128
+serdes_period_ns = 39.730640
+pixel_period_ns = 39.730640
+monitor_period_ns = 4.966330
 
 [[profiles]]
 id = 1
@@ -135,7 +136,7 @@ clkout0_divide_f = 2.0
 clkout1_divide = 10
 clkout2_divide = 10
 clkout3_divide = 5
-ref_period_ns = 6.7340067
+ref_period_ns = 72.727273
 serial_period_ns = 2.693603
 serdes_period_ns = 13.468013
 pixel_period_ns = 13.468013
@@ -152,7 +153,7 @@ clkout0_divide_f = 2.0
 clkout1_divide = 10
 clkout2_divide = 10
 clkout3_divide = 5
-ref_period_ns = 6.7340067
+ref_period_ns = 72.727273
 serial_period_ns = 2.693603
 serdes_period_ns = 13.468013
 pixel_period_ns = 13.468013
@@ -169,8 +170,26 @@ clkout0_divide_f = 1.0
 clkout1_divide = 5
 clkout2_divide = 5
 clkout3_divide = 5
-ref_period_ns = 6.7340067
+ref_period_ns = 72.727273
 serial_period_ns = 1.346801
 serdes_period_ns = 6.734007
 pixel_period_ns = 6.734007
 monitor_period_ns = 6.734007
+
+# Static scenario IDs are report keys, independent of the two-bit DRP mode.
+[[profiles]]
+id = 4
+name = "sd"
+clock_prefix = "evip_sd"
+ref_pin = "CLKIN1"
+ref_clock = "sd_raw"
+case_value = 1
+clkout0_divide_f = 8.0
+clkout1_divide = 40
+clkout2_divide = 40
+clkout3_divide = 5
+ref_period_ns = 50.0
+serial_period_ns = 7.407407
+serdes_period_ns = 37.037037
+pixel_period_ns = 37.037037
+monitor_period_ns = 4.629630

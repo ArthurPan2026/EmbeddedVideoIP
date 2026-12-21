@@ -98,12 +98,19 @@ if {![string match "*Complete*" [get_property STATUS $ooc_run]]} {
 }
 open_run $ooc_run
 # The packaged IP's XDC is already present in the OOC run. Re-sourcing it here
-# duplicates all 16 runtime profile clocks and obscures static profile checks.
+# duplicates runtime clocks and obscures static profile checks.
 set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints embedded_video_ip_clocks.xdc]
 if {![file isfile $cdc_xdc]} { error "缺少 EmbeddedVideoIP CDC XDC： $cdc_xdc" }
 set runtime_profile_clocks [get_clocks -quiet evip_*]
-if {[llength $runtime_profile_clocks] != 16} {
-  error "OOC综合应加载16个运行时profile时钟；实际找到[llength $runtime_profile_clocks]个"
+set expected_runtime_clocks {}
+foreach domain {480 sd 720 1080p30 1080p60} {
+  foreach role {serial serdes pixel monitor} {
+    lappend expected_runtime_clocks evip_${domain}_${role}
+  }
+}
+set actual_runtime_clocks [get_property NAME $runtime_profile_clocks]
+if {[lsort $actual_runtime_clocks] ne [lsort $expected_runtime_clocks]} {
+  error "Runtime clock set mismatch: expected $expected_runtime_clocks, got $actual_runtime_clocks"
 }
 set axi_clock_group [get_clocks -quiet -include_generated_clocks *aclk*]
 set pcm_clock_group [get_clocks -quiet -include_generated_clocks *audio_pcm_clk*]
