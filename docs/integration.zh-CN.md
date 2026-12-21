@@ -1,4 +1,4 @@
-# EmbeddedVideoIP V2.1 集成手册
+# EmbeddedVideoIP V2.1.1 集成手册
 
 [English](integration.md) · **简体中文**
 
@@ -18,10 +18,10 @@ RX 控制时钟 aclk 用 100 MHz。流时钟须为视频峰值和背压留余量
 
 ## 2　安装和接线
 
-在空的应用工程中使用 FPGAFlow 1.5.0 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。参数选择与诊断步骤详见[产品手册](product-guide.zh-CN.md)。
+仅当本地目录已收录 2.1.1 时使用下列命令，否则请从 Release 手动安装。在空的应用工程中使用 FPGAFlow 2.0.0 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。参数选择与诊断步骤详见[产品手册](product-guide.zh-CN.md)。
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.0
+fpga-flow ip add EmbeddedVideoIP@2.1.1
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate

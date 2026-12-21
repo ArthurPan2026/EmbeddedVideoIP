@@ -1,6 +1,22 @@
-# V2.1 validation record · 2026-12-17
+# Validation record
 
 **English** · [简体中文](validation.zh-CN.md)
+
+## 2.1.1 · Release RTL checks
+
+The TX AXI test transferred 2,073,600 pixels in 2,468,576 cycles including 394,976 stalled cycles. The 150 MHz budget at 60 Hz is 2,500,000 cycles. This test excludes system DDR arbitration.
+
+| Routed design on XC7Z020-1 | LUT | FF | Setup / hold (ns) |
+|---|---:|---:|---:|
+| TX RGB | 3,496 | 3,030 | +0.735 / +0.201 |
+| TX YCbCr | 3,440 | 2,985 | +0.689 / +0.201 |
+| RX | 2,966 | 4,075 | +1.077 / +0.290 |
+
+The TX hold margin clears the project threshold by 1 ps. Check timing again after integration. The 1080p60 PHY pulse slack was −0.320 ns.
+
+On Zybo Z7-20 a dedicated HDMI loopback fixture covered eight modes through 1080p30 and all 56 directed transitions. Three initial RGB ready observations failed. After synchronizing RDY through two registers, the RGB rerun passed 98 windows including 30 reset injections and 49,917 frames. The fixture uses an independent pattern generator. This does not establish HDMI certification or end-to-end DDR throughput.
+
+## 2.1.0 · Historical checks (2026-12-17)
 
 ## Acceptance conditions
 

@@ -2,11 +2,11 @@
 
 **English** · [简体中文](build-and-use.zh-CN.md)
 
-Verify both [v2.1.0 packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.0) and follow [package setup](ip-package-quickstart.md). Select TX or RX using the [manual](integration.md).
+Verify both [v2.1.1 packages](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1) and follow [package setup](ip-package-quickstart.md). Select TX or RX using the [manual](integration.md).
 
 ## Source build
 
-Install Vivado 2025.2.1 with target device support, Python 3.15 and FPGAFlow 1.5.0. Use the `docs` extra, Pango, Noto Sans, Noto Sans CJK SC and DejaVu Sans Mono for PDF production. From the IP repository root, inspect the declared design, required evidence and delivery files before selecting a build.
+Install Vivado 2025.2.1 with target device support, Python 3.15 and FPGAFlow 2.0.0. Use the `docs` extra, Pango, Noto Sans, Noto Sans CJK SC and DejaVu Sans Mono for PDF production. From the IP repository root, inspect the declared design, required evidence and delivery files before selecting a build.
 
 ```sh
 fpga-flow doctor
@@ -24,7 +24,7 @@ For [product guide](product-guide.md) changes, run `fpga-flow build --stage prod
 Use `fpga-flow build --stage release --with-deps` for the hardware and driver packages. For a complete local delivery, review the following release plan, including simulations and timing stages. Replace `ID` with the returned plan identifier and `DIR` with the resulting delivery directory.
 
 ```sh
-fpga-flow release-plan --version 2.1.0
+fpga-flow release-plan --version 2.1.1
 fpga-flow release-run --plan-id ID
 fpga-flow ip acceptance audit
 fpga-flow ip delivery verify DIR

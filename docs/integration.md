@@ -1,4 +1,4 @@
-# EmbeddedVideoIP V2.1 integration manual
+# EmbeddedVideoIP V2.1.1 integration manual
 
 **English** · [简体中文](integration.zh-CN.md)
 
@@ -18,10 +18,10 @@ Use a 100 MHz RX control clock. Size the stream clock for peak video and stalls.
 
 ## 2　Install and connect
 
-Use FPGAFlow 1.5.0 in a fresh consumer project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. See the [product guide](product-guide.md) for parameter choices and diagnostic procedures.
+Use these commands only if your catalog includes 2.1.1. Otherwise install the release manually. Use FPGAFlow 2.0.0 in a fresh consumer project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. See the [product guide](product-guide.md) for parameter choices and diagnostic procedures.
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.0
+fpga-flow ip add EmbeddedVideoIP@2.1.1
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate

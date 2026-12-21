@@ -2,6 +2,14 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 2.1.1
+
+TX precomputes line slots and frame-size matches and registers raster timing. The composite TX reference uses a 150 MHz AXI clock. RX simplifies EDID bank access and training and captures calibration reset even if the reference clock stops. Keep the 100 MHz RX control clock running through reset.
+
+Regenerate with coreRevision 7 and the matching driver. VLNV remains `ArthurPanFPGA:video:embedded_video_ip:2.1`. On XC7Z020-1, 1080p60 remains experimental due to the PHY minimum period.
+
+[Validation record](docs/validation.md)
+
 ## 2.1.0
 
 Adds the RX direction and its Zynq-7000 driver. Select one direction per instance. TX supports nine progressive timings and corrects SD data islands, long blanking and PCM scheduling. Reinstantiate at coreRevision 6. See the [integration manual](docs/integration.md) and [validation record](docs/validation.md).

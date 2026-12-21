@@ -1,6 +1,6 @@
 {
   "edition": "HDMI CTS 1.4b",
-  "scope": "EmbeddedVideoIP 2.1.0 digital source and sink, Zybo Z7-20",
+  "scope": "EmbeddedVideoIP 2.1.1 digital source and sink, Zybo Z7-20",
   "vectors": {
     "7-1": [
       "Pulse HPD low >100 ms with 2 and 4 blocks including extension map, HDMI VSDB >=6 bytes",

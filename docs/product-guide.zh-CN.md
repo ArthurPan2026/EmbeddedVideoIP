@@ -4,7 +4,7 @@
 
 ## 选择收发方向
 
-EmbeddedVideoIP V2.1 面向 AMD 7 系列 FPGA。使用 Vivado 2025.2.1，硬件与 Zynq-7000 驱动均为 2.1.0。每实例在生成时选择一个方向，同时收发需两个实例、独立基地址及应用侧的速率匹配。
+EmbeddedVideoIP V2.1.1 面向 AMD 7 系列 FPGA。使用 Vivado 2025.2.1，硬件与 Zynq-7000 驱动均为 2.1.1。每实例在生成时选择一个方向，同时收发需两个实例、独立基地址及应用侧的速率匹配。
 
 ![HDMI 模式下的发送和接收数据通路](figures/guide-ports.zh-CN.svg)
 
@@ -24,7 +24,7 @@ TX 支持逐行 RGB 和 YCbCr 4:4:4，每分量 8 位。RX 可将 YCbCr 4:4:4 �
 在空的应用工程中运行 FPGAFlow 2.0.0。以下命令安装 TX。改用 RX 时，在第一条命令末尾加 `--set EmbeddedVideoIP.DIRECTION=1`。首次下载需要网络。
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.0
+fpga-flow ip add EmbeddedVideoIP@2.1.1
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate
@@ -32,7 +32,7 @@ fpga-flow ip generate
 
 将 `fpga-flow.lock` 纳入应用工程的 Git 管理。打开空白 Block Design，加载 `.fpga-flow-ip/integrate.tcl`，按同目录的 `drivers.json` 添加驱动和头文件路径。升级时从新目录生成脚本，按方向核对端口与寄存器映射，再迁移旧工程接线。
 
-手动安装时，从[版本附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.0)下载两个 ZIP 和摘要文件。执行 `sha256sum -c SHA256SUMS`，两项通过后解压。将 `embedded-video-ip/ip_repo` 加入 Vivado，核对 `ArthurPanFPGA:video:embedded_video_ip:2.1` 和 coreRevision 6。
+手动安装时，从[版本附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1)下载两个 ZIP 和摘要文件。执行 `sha256sum -c SHA256SUMS`，两项通过后解压。将 `embedded-video-ip/ip_repo` 加入 Vivado，核对 `ArthurPanFPGA:video:embedded_video_ip:2.1` 和 coreRevision 7。
 
 **生成参数与组合限制**
 
@@ -64,7 +64,7 @@ TX 的 `aclk` 驱动视频和控制总线，`audio_pcm_clk` 驱动音频输入�
 
 上升沿同时采到 `TVALID` 和 `TREADY` 为高才传输一拍。等待时保持数据和标志稳定。视频高到低三个字节依次为 R、B、G。`TUSER[0]` 标记帧首，`TLAST` 标记行尾，只传有效像素。PCM 左声道占低 24 位，右声道占高 24 位，均为有符号数。
 
-1080p60 每秒至少需要接收 1920 × 1080 × 60 = 124,416,000 个有效像素。若输入为 100 MHz、每拍一个像素，即使没有停顿，吞吐量也不足。 TX 复合时序检查采用 150 MHz，持续握手占比至少为 82.944%。还须验证最大连续停顿和 FIFO 水位。
+TX 复合参考配置使用 150 MHz 的 aclk。1080p60 每秒至少需要接收 1920 × 1080 × 60 = 124,416,000 个有效像素。若输入为 100 MHz、每拍一个像素，即使没有停顿，吞吐量也不足。 TX 复合时序检查采用 150 MHz，持续握手占比至少为 82.944%。还须验证最大连续停顿和 FIFO 水位。
 
 <!-- pagebreak -->
 
@@ -180,6 +180,6 @@ RX 采样率估计值等于 TMDS 时钟频率乘 N 再除以 128 × CTS。CTS �
 
 Vivado 对 TX 和 RX 的功耗估计置信度分别为中、低。建立和保持裕量未涵盖 PHY 最小周期违例。整机需重新核对时序与功耗。
 
-V2.1 在 Zybo Z7-20 上以线缆连接 HDMI 输出和输入。自动回环耗时 258.638 秒，覆盖 72 条有向切换、45 组 RGB 音视频和 9 组 YCbCr 4:4:4。另有 144 组串行协议检查。正式调度的 13 个音频长窗口通过，关闭相位调度的 3 个 VGA 对照用例失败。
+2.1.1 的 RGB 回环复验覆盖八种模式、56 条有向切换和 30 次复位注入，共核对 49,917 帧。1080p60 未上板。2.1.0 早期测试的 72 条切换使用不同范围。
 
 在源码根目录执行 `fpga-flow ip acceptance plan` 检查测试映射。执行项目测试后用 `fpga-flow ip acceptance audit` 核对当前输入和已有证据。专用仪器测量、外部设备互操作及 HDMI 认证仍需单独完成。

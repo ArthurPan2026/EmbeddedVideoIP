@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
+## 2.1.1
+
+TX 预计算行时隙和帧尺寸匹配结果，寄存光栅时序参数。复合 TX 参考设计的 AXI 时钟提高至 150 MHz。RX 简化 EDID 银行访问和训练逻辑，并修复参考时钟停止期间可能漏掉校准复位的问题。复位期间须保持 RX 的 100 MHz 控制时钟运行。
+
+请使用同版驱动和 coreRevision 7 重新生成实例。VLNV 保持为 `ArthurPanFPGA:video:embedded_video_ip:2.1`。受 PHY 最小周期限制，XC7Z020-1 上的 1080p60 仍为实验模式。
+
+[验证记录](docs/validation.zh-CN.md)
+
 ## 2.1.0
 
 新增 RX 接收方向和 Zynq-7000 驱动。每个实例独立选择方向。TX 增至九种逐行时序，修正标清数据岛、长消隐计数和 PCM 调度。请用 coreRevision 6 重新实例化。详见[集成手册](docs/integration.zh-CN.md)和[验证记录](docs/validation.zh-CN.md)。

@@ -4,7 +4,7 @@
 
 ## Select the signal direction
 
-EmbeddedVideoIP V2.1 targets AMD 7 series FPGAs with Vivado 2025.2.1. Use 2.1.0 hardware and Zynq-7000 drivers. Simultaneous TX and RX require two instances, separate base addresses and rate matching.
+EmbeddedVideoIP V2.1.1 targets AMD 7 series FPGAs with Vivado 2025.2.1. Use 2.1.1 hardware and Zynq-7000 drivers. Simultaneous TX and RX require two instances, separate base addresses and rate matching.
 
 ![Transmit and receive data paths in HDMI mode](figures/guide-ports.svg)
 
@@ -24,7 +24,7 @@ TX supports progressive RGB and YCbCr 4:4:4 at 8 bits per component. RX can conv
 Run FPGAFlow 2.0.0 from an empty consumer project. These commands install TX. To select RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. The first download requires network access.
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.0
+fpga-flow ip add EmbeddedVideoIP@2.1.1
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate
@@ -32,7 +32,7 @@ fpga-flow ip generate
 
 Track `fpga-flow.lock` in the application repository. Source `.fpga-flow-ip/integrate.tcl` in an empty Block Design. Add driver sources and include paths from the adjacent `drivers.json`. When upgrading, generate into a fresh directory and compare ports and register maps for the selected direction before reusing connections.
 
-For manual installation, download both ZIPs and the checksum file from the [release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.0). Run `sha256sum -c SHA256SUMS` and extract both after verification. Add `embedded-video-ip/ip_repo` to Vivado. Verify `ArthurPanFPGA:video:embedded_video_ip:2.1` and coreRevision 6.
+For manual installation, download both ZIPs and the checksum file from the [release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1). Run `sha256sum -c SHA256SUMS` and extract both after verification. Add `embedded-video-ip/ip_repo` to Vivado. Verify `ArthurPanFPGA:video:embedded_video_ip:2.1` and coreRevision 7.
 
 **Generation parameters and constraints**
 
@@ -64,7 +64,7 @@ Keep `aresetn` low until the platform clocks stabilize. Discard partial frames o
 
 Transfer one beat on a rising edge with both `TVALID` and `TREADY` high. Hold data and flags stable while stalled. Video bytes run R, B, G from high to low. Assert `TUSER[0]` on the first pixel of a frame and `TLAST` at each line end. Send only active pixels. PCM carries signed 24-bit samples, left in the low half and right in the high half.
 
-Budget at least 1920 × 1080 × 60 = 124,416,000 accepted pixels per second for 1080p60. A 100 MHz input at one pixel per beat falls short even without stalls. TX composite timing uses 150 MHz. Sustain at least 82.944% accepted beats and check burst stalls and FIFO levels.
+The composite TX reference uses a 150 MHz aclk. Budget at least 1920 × 1080 × 60 = 124,416,000 accepted pixels per second for 1080p60. A 100 MHz input at one pixel per beat falls short even without stalls. TX composite timing uses 150 MHz. Sustain at least 82.944% accepted beats and check burst stalls and FIFO levels.
 
 <!-- pagebreak -->
 
@@ -180,6 +180,6 @@ RX estimates the sample rate as the TMDS clock frequency times N divided by 128 
 
 Vivado power confidence was medium for TX and low for RX. Setup and hold margins do not cover PHY minimum-period violations. Recheck timing and power in the integrated design.
 
-The V2.1 Zybo Z7-20 test connected HDMI output to input by cable. The 258.638-second loopback covered 72 directed transitions, 45 RGB audio/video combinations and 9 YCbCr 4:4:4 cases. Separate serial checks covered 144 combinations. All 13 long audio windows with production scheduling passed. Three VGA controls with phase scheduling disabled failed.
+The 2.1.1 RGB loopback rerun checked 49,917 frames across eight modes, 56 transitions and 30 reset injections. It excluded 1080p60. The 72 transitions reported for 2.1.0 used a different scope.
 
 Run `fpga-flow ip acceptance plan` in the source root to inspect test mappings. After running project tests, use `fpga-flow ip acceptance audit` to compare evidence against current inputs. Instrument measurements, external interoperability and HDMI certification remain separate tasks.

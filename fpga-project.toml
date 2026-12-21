@@ -29,8 +29,8 @@ preset = "ip-standard"
 documents = ["contracts/ip-manifest.toml", "contracts/video_contract.json", "contracts/video_modes.json", "contracts/pcm_contract.json", "contracts/timing_gate_policy.toml"]
 
 [delivery.artifacts]
-vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.0-vivado-2025.2.1.zip"
-zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.0.zip"
+vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.1-vivado-2025.2.1.zip"
+zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.1.zip"
 manual_en = "build/fpga-flow/manuals/product-guide.pdf"
 manual_zh = "build/fpga-flow/manuals/product-guide.zh-CN.pdf"
 
@@ -185,7 +185,7 @@ description = "Selectable HDMI transmitter or receiver for 7-series devices with
 id = "embedded-video-ip"
 name = "EmbeddedVideoIP"
 profile = "custom"
-version = "2.1.0"
+version = "2.1.1"
 
 [release]
 required_stages = ["rx_protocol_regression"]
@@ -592,8 +592,8 @@ output_dir = "build/fpga-flow/current"
 schema_version = 3
 
 [workflow.bundle.artifacts]
-vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.0-vivado-2025.2.1.zip"
-zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.0.zip"
+vivado_ip = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.1-vivado-2025.2.1.zip"
+zynq7000_ps = "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.1.zip"
 
 [workflow.flow]
 max_parallel_stages = 1
@@ -641,7 +641,7 @@ description = "Create consumer-sized versioned IP and Zynq PS release archives"
 inputs = ["tools/package_release.py", "VERSION", "LICENSES/**", "docs/ip-package-quickstart*.md", "docs/composite-ip-api*.md", "docs/compatibility*.md", "docs/register-map*.md", "docs/vpss-integration*.md", "software/video_modes.inc", "software/video_out.c", "software/video_out.h", "software/video_rx.c", "software/video_rx.h", "software/platforms/xilinx_zynq7000/**", "docs/hdmi-1.4b-conformance.md", "contracts/hdmi_source_cts.json", "software/video_edid.c", "software/video_edid.h", "tests/host/test_video_edid.c", "tests/host/test_video_edid_host.py"]
 kind = "build"
 needs = ["package"]
-outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.0-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.0.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
+outputs = ["build/fpga-flow/artifacts/releases/EmbeddedVideoIP-2.1.1-vivado-2025.2.1.zip", "build/fpga-flow/artifacts/releases/EmbeddedVideoIP-PS-Zynq7000-2.1.1.zip", "build/fpga-flow/artifacts/releases/SHA256SUMS"]
 success_markers = ["EMBEDDED_VIDEO_IP_RELEASE_PASS"]
 timeout_seconds = 1800
 toolchains = ["python"]
@@ -769,7 +769,9 @@ toolchains = ["python", "vivado"]
 description = "Run the focused default regression without long CTS or tone benches"
 kind = "test"
 command = ["python3.15", "tools/run_video_tests.py", "--vivado-bin", "/tools/AMDDesignTools/2025.2.1/Vivado/bin", "--jobs=4", "--bench=tb_embedded_video_ip_axis_core", "--bench=tb_hdmi_runtime_status", "--bench=tb_hdmi_gain_bus_cdc", "--bench=tb_hdmi_mode_transition_ctrl", "--bench=tb_hdmi_boot_timing_path", "--bench=tb_hdmi_video_timing_gen", "--bench=tb_hdmi_clock_profile_mux", "--bench=tb_hdmi_four_mode_clocks", "--bench=tb_hdmi_primitives", "--bench=tb_hdmi_audio_packets", "--bench=tb_audio_pcm_async_fifo", "--bench=tb_hdmi_packet_assembler", "--bench=tb_hdmi_line_slot_scheduler", "--bench=tb_hdmi_tmds_mode_mux", "--bench=tb_hdmi_video_encoder", "--bench=tb_hdmi_color_avi_infoframe", "--bench=tb_hdmi_rgb_quantization", "--bench=tb_hdmi_7series_output_serdes", "--bench=tb_hdmi_pcm_packet_source", "--bench=tb_hdmi_pcm_profile_rates", "--bench=tb_embedded_video_ip_7series_tx", "--bench=tb_hdmi_runtime_audio_modes"]
-inputs = ["fpga-project.toml", "VERSION", "contracts/hdmi_source_cts.json", "contracts/pcm_contract.json", "ip/**", "tests/rtl/**", "tools/rtl_manifest.py", "tools/run_video_tests.py"]
+inputs = [
+  "contracts/**", "tests/host/*.py", "tests/host/*.c", "software/**", "tools/*.tcl", "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0/**", "tools/evip_board.py", "tools/check_evip_loopback.py", "tools/generate_package_metadata.py", "tools/hdmi14b_independent_model.py", "tools/install_ps_library.py", "tools/package_release.py", "tools/validate_composite_timing.py", "tools/timing_class_model.py", "tools/video_flow.py",
+  "fpga-project.toml", "VERSION", "contracts/hdmi_source_cts.json", "contracts/pcm_contract.json", "ip/**", "tests/rtl/**", "tools/rtl_manifest.py", "tools/run_video_tests.py"]
 outputs = ["build/fpga-flow/tests/rtl/**/run.log", "build/fpga-flow/tests/rtl/**/bench.json"]
 success_markers = ["VIDEO_SELECTED_TESTS_PASS"]
 timeout_seconds = 14400
@@ -779,7 +781,9 @@ toolchains = ["python", "vivado"]
 description = "Run focused HDMI video encoding, AVI, range and serializer checks"
 kind = "test"
 command = ["python3.15", "tools/run_video_tests.py", "--vivado-bin", "/tools/AMDDesignTools/2025.2.1/Vivado/bin", "--jobs=4", "--bench=tb_hdmi_primitives", "--bench=tb_hdmi_packet_assembler", "--bench=tb_hdmi_line_slot_scheduler", "--bench=tb_hdmi_tmds_mode_mux", "--bench=tb_hdmi_video_encoder", "--bench=tb_hdmi_video_timing_gen", "--bench=tb_hdmi_color_avi_infoframe", "--bench=tb_hdmi_rgb_quantization", "--bench=tb_hdmi_color_conversion_pipeline", "--bench=tb_hdmi_7series_output_serdes", "--bench=tb_embedded_video_ip_7series_tx"]
-inputs = ["fpga-project.toml", "contracts/hdmi_source_cts.json", "tools/rtl_manifest.py", "tools/run_video_tests.py", "ip/video_pipeline_1_0/hdl/**", "tests/rtl/**"]
+inputs = [
+  "VERSION", "contracts/**", "tests/host/*.py", "tests/host/*.c", "software/**", "tools/*.tcl", "ip/video_pipeline_1_0/xgui/*.tcl", "ip/video_pipeline_1_0/constraints/*.xdc", "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0/**", "tools/evip_board.py", "tools/check_evip_loopback.py", "tools/generate_package_metadata.py", "tools/hdmi14b_independent_model.py", "tools/install_ps_library.py", "tools/package_release.py", "tools/validate_composite_timing.py", "tools/timing_class_model.py", "tools/video_flow.py",
+  "fpga-project.toml", "contracts/hdmi_source_cts.json", "tools/rtl_manifest.py", "tools/run_video_tests.py", "ip/video_pipeline_1_0/hdl/**", "tests/rtl/**"]
 outputs = ["build/fpga-flow/tests/rtl/**/run.log", "build/fpga-flow/tests/rtl/**/bench.json"]
 success_markers = ["VIDEO_SELECTED_TESTS_PASS"]
 timeout_seconds = 7200
@@ -789,7 +793,10 @@ toolchains = ["python", "vivado"]
 description = "Check exact RGB range reduction, ten-cycle color-pipeline alignment and the TX integration"
 kind = "test"
 command = ["python3.15", "tools/run_video_tests.py", "--vivado-bin", "/tools/AMDDesignTools/2025.2.1/Vivado/bin", "--jobs=2", "--bench=tb_hdmi_rgb_quantization", "--bench=tb_hdmi_color_conversion_pipeline", "--bench=tb_embedded_video_ip_7series_tx"]
-inputs = ["fpga-project.toml", "tools/rtl_manifest.py", "tools/run_video_tests.py", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "tests/rtl/tb_hdmi_rgb_quantization.sv", "tests/rtl/tb_hdmi_color_conversion_pipeline.sv", "tests/rtl/tb_embedded_video_ip_7series_tx.sv"]
+inputs = [
+  "VERSION", "contracts/**", "tests/host/*.py", "tests/host/*.c", "software/**", "tools/*.tcl", "ip/video_pipeline_1_0/xgui/*.tcl", "ip/video_pipeline_1_0/constraints/*.xdc", "examples/vivado/zybo_z7_20/EmbeddedVideoIP_Zybo_Z7_20_GUI_1_1_0/**", "tools/evip_board.py", "tools/check_evip_loopback.py", "tools/generate_package_metadata.py", "tools/hdmi14b_independent_model.py", "tools/install_ps_library.py", "tools/package_release.py", "tools/validate_composite_timing.py", "tools/timing_class_model.py", "tools/video_flow.py",
+  "fpga-project.toml", "tools/rtl_manifest.py", "tools/run_video_tests.py", "ip/video_pipeline_1_0/hdl/hdmi_rgb_quantization.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_video_encoder.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_7series_tx.sv", "tests/rtl/tb_hdmi_rgb_quantization.sv", "tests/rtl/tb_hdmi_color_conversion_pipeline.sv", "tests/rtl/tb_embedded_video_ip_7series_tx.sv",
+  "ip/video_pipeline_1_0/hdl/evip_modes.sv", "ip/video_pipeline_1_0/hdl/embedded_video_ip_reset_sync.sv", "ip/video_pipeline_1_0/hdl/hdmi_line_slot_scheduler.sv", "ip/video_pipeline_1_0/hdl/hdmi_pcm_packet_source.sv", "ip/video_pipeline_1_0/hdl/hdmi_packet_assembler.sv", "ip/video_pipeline_1_0/hdl/hdmi_tmds_mode_mux.sv", "ip/video_pipeline_1_0/hdl/hdmi_terc4_encoder.sv", "ip/video_pipeline_1_0/hdl/hdmi_bch_ecc.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_sample_packet.sv", "ip/video_pipeline_1_0/hdl/hdmi_audio_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_avi_infoframe.sv", "ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv", "ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv", "ip/video_pipeline_1_0/hdl/audio_gain_q15.sv"]
 outputs = ["build/fpga-flow/tests/rtl/tb_hdmi_rgb_quantization/run.log", "build/fpga-flow/tests/rtl/tb_hdmi_rgb_quantization/bench.json", "build/fpga-flow/tests/rtl/tb_hdmi_color_conversion_pipeline/run.log", "build/fpga-flow/tests/rtl/tb_hdmi_color_conversion_pipeline/bench.json", "build/fpga-flow/tests/rtl/tb_embedded_video_ip_7series_tx/run.log", "build/fpga-flow/tests/rtl/tb_embedded_video_ip_7series_tx/bench.json"]
 success_markers = ["VIDEO_SELECTED_TESTS_PASS"]
 timeout_seconds = 3600

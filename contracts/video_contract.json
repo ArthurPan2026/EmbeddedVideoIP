@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "scope": "EmbeddedVideoIP 2.1.0 / VLNV 2.1",
+  "scope": "EmbeddedVideoIP 2.1.1 / VLNV 2.1",
   "receiver": {"direction": 1, "preferred_vic": 16, "vic": [1,2,3,4,16,17,18,19,34], "output": "m_axis_video", "order": "RBG", "pcm": "m_axis_audio_pcm"},
   "input": {
     "interface": "AMD AXI4-Stream Video",
