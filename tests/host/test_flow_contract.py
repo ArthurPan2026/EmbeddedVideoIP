@@ -6,7 +6,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from validate_composite_timing import worst_slacks
+from validate_composite_timing import gray_pointer_paths, worst_slacks
+from tempfile import TemporaryDirectory
 
 
 def read(path):
@@ -30,6 +31,26 @@ class FlowContractTests(unittest.TestCase):
             worst_slacks({})
         with self.assertRaises(KeyError):
             worst_slacks({"missing": {}})
+
+    def test_gray_paths_require_both_constrained_two_stage_buses(self):
+        policy = read("contracts/timing_gate_policy.toml")
+        prefix = "inst/g_tx.tx/hdmi_tx/u_audio_fifo/"
+        def row(src, dest):
+            return (f"1 CDC-6 Warning Multi-bit synchronized with ASYNC_REG property 2 "
+                    f"Max Delay Datapath Only {prefix}{src}_reg[4:0]/C {prefix}{dest}_reg[4:0]/D")
+        text = row("rd_gray", "rd_gray_wsync1") + "\n" + row("wr_gray", "wr_gray_rsync1")
+        with TemporaryDirectory() as work:
+            path = Path(work) / "cdc.rpt"
+            def counts(data):
+                path.write_text(data, encoding="utf-8")
+                result = gray_pointer_paths(path, policy)
+                return result["read_gray_paths"], result["write_gray_paths"]
+            self.assertEqual(counts(text), (1, 1))
+            self.assertEqual(counts(text.replace("property 2", "property 1")), (0, 0))
+            self.assertEqual(counts(text.replace("Max Delay Datapath Only", "False Path")), (0, 0))
+            self.assertEqual(counts(text.replace("rd_gray_wsync1", "rd_gray_wsync2")), (0, 1))
+            self.assertEqual(counts(text.replace("[4:0]", "[3:0]")), (0, 0))
+            self.assertEqual(counts(text + "\n" + text), (2, 2))
 
     def test_both_timing_profiles_match_signoff_policy(self):
         policy = read("contracts/timing_gate_policy.toml")["timing"]

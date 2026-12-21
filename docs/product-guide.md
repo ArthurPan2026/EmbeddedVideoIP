@@ -21,7 +21,7 @@ TX supports progressive RGB and YCbCr 4:4:4 at 8 bits per component. RX can conv
 
 ## Install and configure
 
-Run FPGAFlow 1.5.0 from an empty consumer project. These commands install TX. To select RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. The first download requires network access.
+Run FPGAFlow 2.0.0 from an empty consumer project. These commands install TX. To select RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. The first download requires network access.
 
 ```sh
 fpga-flow ip add EmbeddedVideoIP@2.1.0
@@ -64,7 +64,7 @@ Keep `aresetn` low until the platform clocks stabilize. Discard partial frames o
 
 Transfer one beat on a rising edge with both `TVALID` and `TREADY` high. Hold data and flags stable while stalled. Video bytes run R, B, G from high to low. Assert `TUSER[0]` on the first pixel of a frame and `TLAST` at each line end. Send only active pixels. PCM carries signed 24-bit samples, left in the low half and right in the high half.
 
-Budget at least 1920 × 1080 × 60 = 124,416,000 accepted pixels per second for 1080p60. A 100 MHz input at one pixel per beat falls short even without stalls.
+Budget at least 1920 × 1080 × 60 = 124,416,000 accepted pixels per second for 1080p60. A 100 MHz input at one pixel per beat falls short even without stalls. TX composite timing uses 150 MHz. Sustain at least 82.944% accepted beats and check burst stalls and FIFO levels.
 
 <!-- pagebreak -->
 
@@ -171,7 +171,7 @@ RX estimates the sample rate as the TMDS clock frequency times N divided by 128 
 | Intermittent RX | Monitor DROPS with ready held high. Verify output throughput and no further increments |
 | Silence or gaps | Check HDMI, mute and gain. Match sample rates and check again for underflow and overflow |
 
-**Separate routed XC7Z020-1 designs and power estimates**
+**Historical baseline for separate routed XC7Z020-1 designs and power estimates**
 
 | Path | LUT | FF | BRAM | DSP | WNS / WHS (ns) | Power (W) |
 |---|---:|---:|---:|---:|---:|---:|

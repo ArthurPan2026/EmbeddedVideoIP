@@ -39,6 +39,14 @@ switch -- $action {
             read_xdc -no_add $route_static_xdc
             update_timing
             qor_check_static_clocks $route_profile
+            # Placement and routing pressure only. Reload the clean static XDC
+            # after routing and at every signoff pass, with no extra uncertainty.
+            if {$phase ne "route_design"} {
+                set pix [get_clocks -of_objects [get_pins -hier -filter {NAME =~ *video_output/clocks/logic_pixel_buffer/O}]]
+                if {[llength $pix] != 1} { error "Missing unique pixel clock" }
+                set_clock_uncertainty -setup 0.750 $pix
+                set_clock_uncertainty -setup 0.850 [get_clocks aclk]
+            }
         }
         set routed_dcp [file join $output_dir routed_1080p60.dcp]
         report_utilization -file [file join $output_dir hold_util_before.rpt]

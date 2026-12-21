@@ -3,10 +3,11 @@ schema_version = 1
 # The two directions are elaboration alternatives, never two ends of an
 # internal loop. Frequencies below describe the OOC reference configurations.
 # External timing, clock relationships and bandwidth must be reviewed in the
-# consuming design. A 100 MHz AXI input cannot supply 1080p60 at one pixel/beat.
+# consuming design. TX composite signoff uses 150 MHz for 1080p60 throughput.
+# The RX integration still supplies 100 MHz on its independent control clock.
 [[clocks]]
 name = "aclk"
-frequency_hz = 100000000
+frequency_hz = 150000000
 constraint = "external"
 
 [[clocks]]

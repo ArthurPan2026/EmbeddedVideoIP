@@ -41,9 +41,9 @@
       "after_constrained_slack_ns": "0.246",
       "after_data_delay_ns": "0.626"
     },
-    "proposed_target_whs_ns": "0.200",
+    "proposed_target_whs_ns": "0.201",
     "proposed_guardband_ns": "0.000",
-    "proposed_set_min_delay_ns": "0.200",
+    "proposed_set_min_delay_ns": "0.201",
     "required_profile_whs_floor_ns": "0.200",
     "prior_runtime_candidate_path_count": 698,
     "prior_runtime_unique_target_count": 113,

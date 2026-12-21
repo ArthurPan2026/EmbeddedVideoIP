@@ -12,12 +12,12 @@ ths_abs_max_ns = 0.0005
 metric_path_limit = 100000
 
 [hold_fix]
-candidate_slack_limit_ns = 0.200
+candidate_slack_limit_ns = 0.201
 collection_scope = "per_static_profile"
-target_whs_ns = 0.200
+target_whs_ns = 0.201
 target_guardband_ns = 0.000
 collection_limit = 100000
-# Standard hold-fix only addresses paths below the signed +0.200 ns floor.
+# Target +0.201 ns so equality to the signed +0.200 ns floor is repaired.
 # Four measured boundary endpoints are then routed individually to +0.225 ns.
 max_refinement_passes = 0
 max_profile_sweeps = 6
@@ -58,11 +58,11 @@ errors_max = 0
 
 [methodology]
 profile_zero_warning_rules = ["TIMING-1", "TIMING-13", "TIMING-28", "TIMING-30", "TIMING-34", "TIMING-42"]
-profile_expected_warning_counts = { "TIMING-9" = 1 }
+profile_expected_warning_counts = { "TIMING-9" = 0 }
 
 [cdc]
 profile_zero_critical_rules = ["CDC-10", "CDC-11", "CDC-12"]
-profile_expected_critical_counts = { "CDC-4" = 2 }
+profile_expected_critical_counts = { "CDC-4" = 0 }
 gray_pointer_read_source_regex = "u_audio_fifo/rd_gray_reg\\[4:0\\]/C$"
 gray_pointer_read_destination_regex = "u_audio_fifo/rd_gray_wsync1_reg\\[4:0\\]/D$"
 gray_pointer_write_source_regex = "u_audio_fifo/wr_gray_reg\\[4:0\\]/C$"

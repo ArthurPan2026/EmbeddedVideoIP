@@ -541,8 +541,8 @@ def cdc_counts(path: Path) -> dict[str, dict[str, int]]:
 def gray_pointer_paths(path: Path, policy: dict[str, Any]) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8", errors="replace")
     row_pattern = re.compile(
-        r"(?m)^\s*\d+\s+CDC-4\s+Critical\s+Multi-bit unknown CDC circuitry"
-        r"\s+0\s+Max Delay Datapath Only\s+(\S+)\s+(\S+)\s*$"
+        r"(?m)^\s*\d+\s+CDC-6\s+Warning\s+Multi-bit synchronized with ASYNC_REG property"
+        r"\s+2\s+Max Delay Datapath Only\s+(\S+)\s+(\S+)\s*$"
     )
     rows = row_pattern.findall(text)
     read_source = re.compile(str(policy["cdc"]["gray_pointer_read_source_regex"]))
@@ -552,7 +552,11 @@ def gray_pointer_paths(path: Path, policy: dict[str, Any]) -> dict[str, Any]:
     read_count = write_count = 0
     unexpected: list[dict[str, str]] = []
     for source, destination in rows:
-        if read_source.search(source) and read_dest.search(destination):
+        if "u_audio_fifo/" not in source and "u_audio_fifo/" not in destination:
+            continue
+        if source.rsplit("/", 2)[0] != destination.rsplit("/", 2)[0]:
+            unexpected.append({"source": source, "destination": destination})
+        elif read_source.search(source) and read_dest.search(destination):
             read_count += 1
         elif write_source.search(source) and write_dest.search(destination):
             write_count += 1
@@ -561,8 +565,8 @@ def gray_pointer_paths(path: Path, policy: dict[str, Any]) -> dict[str, Any]:
     return {
         "read_gray_paths": read_count,
         "write_gray_paths": write_count,
-        "unexpected_cdc4_paths": unexpected,
-        "cdc4_path_rows": len(rows),
+        "unexpected_fifo_paths": unexpected,
+        "synchronized_bus_rows": len(rows),
     }
 
 
@@ -816,11 +820,12 @@ def profile_gate(profile: dict[str, Any], profile_dir: Path, policy: dict[str, A
         rule: cdc.get(rule, {}).get("Critical", 0) == int(expected)
         for rule, expected in policy["cdc"]["profile_expected_critical_counts"].items()
     })
+    cdc_checks["no_critical_cdc"] = all(counts.get("Critical", 0) == 0 for counts in cdc.values())
     gray_paths = gray_pointer_paths(profile_dir / "cdc.rpt", policy)
     cdc_checks["read_and_write_gray_pointer_paths_identified"] = (
         gray_paths["read_gray_paths"] == 1
         and gray_paths["write_gray_paths"] == 1
-        and not gray_paths["unexpected_cdc4_paths"]
+        and not gray_paths["unexpected_fifo_paths"]
     )
 
     bus_skew = bus_skew_gate(profile_dir / "bus_skew.rpt", policy)

@@ -64,6 +64,10 @@ foreach name {aclk aresetn hdmi_ref_clk audio_pcm_clk tmds_tx_clk_p tmds_tx_clk_
   if {[llength $pin] != 1} { error "缺少必需的顶层端口： $name" }
   make_bd_pins_external -name $name $pin
 }
+# 1080p60 requires 124.416 M accepted pixels/s even without stalls.
+if {$profile in {composite_audio_on composite_audio_on_ycbcr}} {
+  set_property CONFIG.FREQ_HZ 150000000 [get_bd_ports aclk]
+}
 validate_bd_design
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_synth.bd]
@@ -101,6 +105,10 @@ open_run $ooc_run
 # duplicates runtime clocks and obscures static profile checks.
 set cdc_xdc [file join $repo_root ip video_pipeline_1_0 constraints embedded_video_ip_clocks.xdc]
 if {![file isfile $cdc_xdc]} { error "缺少 EmbeddedVideoIP CDC XDC： $cdc_xdc" }
+if {$profile in {composite_audio_on composite_audio_on_ycbcr}} {
+  set actual_period [get_property PERIOD [get_clocks aclk]]
+  if {abs($actual_period-6.666667) > 0.001} { error "AXI clock propagation failed: $actual_period ns" }
+}
 set runtime_profile_clocks [get_clocks -quiet evip_*]
 set expected_runtime_clocks {}
 foreach domain {480 sd 720 1080p30 1080p60} {

@@ -176,6 +176,11 @@ proc qor_write_profile_reports {profile_row report_root runtime_xdc policy_path 
     read_xdc -no_add $xdc_snapshot
     update_timing
 
+    qor_check_static_clocks $profile_row
+    set axi_period [get_property PERIOD [get_clocks aclk]]
+    if {abs($axi_period - 6.666667) > 0.001} {
+        error "TX signoff requires a 150 MHz input clock, observed $axi_period ns"
+    }
     set clock_map [file join $report_root profile_clock_map.tsv]
     set profile_clocks [qor_collect_profile_clocks $clock_map]
     qor_write_profile_metrics $profile_clocks [file join $report_root profile_timing_metrics.tsv] $path_limit
