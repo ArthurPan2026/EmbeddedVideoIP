@@ -19,12 +19,12 @@ create_project -force embedded_video_ip_catalog_validation $validation_dir -part
 set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
-set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:2.1]
+set definitions [get_ipdefs -all ArthurPanFPGA:video:embedded_video_ip:3.0]
 if {[llength $definitions] != 1} {
-  error "Catalog must contain exactly one EmbeddedVideoIP 2.1 definition"
+  error "Catalog must contain exactly one EmbeddedVideoIP 3.0 definition"
 }
 create_bd_design embedded_video_ip_catalog_validation
-create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.1 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:3.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 
 if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
@@ -35,12 +35,12 @@ if {[get_property CONFIG.DVI_ONLY $cell] ne "0" ||
 
 foreach name {s_axi s_axis_video tmds_tx} {
   set intf [get_bd_intf_pins -quiet $cell/$name]
-  if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 2.1 interface: $name" }
+  if {[llength $intf] != 1} { error "Missing required EmbeddedVideoIP 3.0 interface: $name" }
   make_bd_intf_pins_external $intf
 }
 foreach name {aclk aresetn hdmi_ref_clk} {
   set pin [get_bd_pins -quiet $cell/$name]
-  if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 2.1 port: $name" }
+  if {[llength $pin] != 1} { error "Missing required EmbeddedVideoIP 3.0 port: $name" }
   make_bd_pins_external $pin
 }
 foreach forbidden {s_axis_vdma s_axis_hls bram_en bram_addr bram_dout bram_busy bram_frame_done ENABLE_SCALER SOURCE_SELECT_MODE FIXED_SOURCE FIXED_FORMAT MAX_SCALER_INPUT_WIDTH} {
@@ -93,6 +93,21 @@ if {[llength [lsort -unique $masks]] != 256 || $primary_states != 512} {
   error "Incomplete mask coverage"
 }
 
+foreach {managed external tagged dvi} {0 0 0 0   0 1 0 0   1 0 0 0   1 0 1 0   1 1 1 1} {
+  set_property -dict [list CONFIG.DVI_ONLY $dvi CONFIG.MANAGED_AUDIO $managed \
+    CONFIG.EXTERNAL_AUDIO_REF $external CONFIG.AUDIO_TAGGED $tagged] $cell
+  foreach name {audio_ref_ce audio_ref_valid audio_sync_req audio_sync_ack} {
+    set want [expr {!$dvi && ($managed || ($external && $name eq "audio_ref_ce"))}]
+    if {[llength [get_bd_pins -quiet $cell/$name]] != $want} {error "Incorrect pin $name managed=$managed external=$external dvi=$dvi"}
+  }
+  if {!$dvi} {
+    set bits [get_property CONFIG.TUSER_WIDTH [get_bd_intf_pins $cell/s_axis_audio_pcm]]
+    if {$bits ne [expr {$managed && $tagged ? 32 : 0}]} {error "Incorrect PCM TUSER width $bits managed=$managed tagged=$tagged"}
+  }
+}
+set_property -dict [list CONFIG.MANAGED_AUDIO 0 CONFIG.AUDIO_TAGGED 0 CONFIG.EXTERNAL_AUDIO_REF 0] $cell
+puts "EVIP_DYNAMIC_CATALOG_PASS"
+
 # Restore the HDMI-capable default, then expose audio as an optional consumer
 # port for the example BD's final connectivity check.
 set_property -dict [list CONFIG.DVI_ONLY {0} CONFIG.ENABLE_HDMI_AUDIO {1}] $cell
@@ -103,17 +118,17 @@ validate_bd_design
 save_bd_design
 set bd_file [get_files -quiet embedded_video_ip_catalog_validation.bd]
 if {[llength $bd_file] != 1} { error "Catalog validation Block Design was not saved" }
-if {[get_property VLNV $cell] ne "ArthurPanFPGA:video:embedded_video_ip:2.1"} {
-  error "Composite IP VLNV does not match version 2.1"
+if {[get_property VLNV $cell] ne "ArthurPanFPGA:video:embedded_video_ip:3.0"} {
+  error "Composite IP VLNV does not match version 3.0"
 }
 set_property -dict [list CONFIG.DIRECTION 1 CONFIG.DVI_ONLY 0 CONFIG.ENABLE_HDMI_AUDIO 1] $cell
 foreach name {m_axis_video m_axis_audio_pcm tmds_rx} {
   set intf [get_bd_intf_pins -quiet embedded_video_ip_0/$name]
   if {[llength $intf] != 1} {error "Missing RX interface $name"}
 }
-foreach name {rx_ref_clk rx_axis_clk rx_hpd rx_ddc_sda rx_ddc_scl rx_irq} {
+foreach name {rx_ref_clk rx_axis_clk rx_hpd rx_ddc_sda rx_ddc_scl rx_irq rx_audio_ref_valid rx_audio_ref_ce} {
   if {![llength [get_bd_pins -quiet embedded_video_ip_0/$name]]} {error "Missing RX pin $name"}
 }
 puts "EVIP_RX_CATALOG_PASS"
-puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: ArthurPanFPGA:video:embedded_video_ip:2.1 mode_masks=256 mode_dvi_audio_states=$primary_states"
+puts "EMBEDDED_VIDEO_IP_CATALOG_PASS: ArthurPanFPGA:video:embedded_video_ip:3.0 mode_masks=256 mode_dvi_audio_states=$primary_states"
 close_project

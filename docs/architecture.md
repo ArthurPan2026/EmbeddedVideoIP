@@ -6,7 +6,7 @@ The [product guide](product-guide.md) uses a compact [HDMI interface diagram](fi
 
 ## RX path
 
-Sampling, lane alignment and symbol decoding feed separate asynchronous video and PCM FIFOs. RX checks header and subpacket BCH and parses AVI, Audio InfoFrames and ACR. Video holds 2048 beats and PCM holds 512 beats. Both outputs use rx_axis_clk. Status snapshots cross to the control domain. See the [integration manual](integration.md).
+Sampling, lane alignment and symbol decoding feed separate asynchronous video and PCM FIFOs. RX checks header and subpacket BCH and parses AVI, Audio InfoFrames and ACR. Video holds 2048 beats and PCM holds 512 beats. Video uses rx_axis_clk. PCM and recovered sampling events use aclk. PCM · Ref · Statuss cross to the control domain. See the [integration manual](integration.md).
 
 ## TX path
 
@@ -18,7 +18,7 @@ A transfer requires TVALID and TREADY. SOF latches dimensions for the entire fra
 
 ## Clocks and packets
 
-TX derives the reference clocks from a 50 MHz input through a PLL. The MMCM supplies a 5× DDR clock and two pixel-rate clocks. On RX, CLKOUT1 drives BUFR in bypass mode and BUFG in parallel. The 200 MHz rx_ref_clk calibrates IDELAYE2. The output clock rx_axis_clk is independent. The test fixture uses 200 MHz for that clock.
+TX derives the reference clocks from a 50 MHz input through a PLL. The MMCM supplies a 5× DDR clock and two pixel-rate clocks. On RX, CLKOUT1 drives BUFR in bypass mode and BUFG in parallel. The 200 MHz rx_ref_clk calibrates IDELAYE2. The video output clock rx_axis_clk is independent. The test fixture uses 200 MHz for that clock.
 
 HDMI buffers asynchronous PCM at the configured rate and schedules ACR and InfoFrames. DVI sends only video and control symbols. The 7-series serializer has eight minimum-period violations at 1080p60 on XC7Z020-1.
 

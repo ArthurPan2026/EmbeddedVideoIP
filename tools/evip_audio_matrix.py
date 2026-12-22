@@ -13,7 +13,7 @@ from evip_board import read_steps
 from review_evip_reports import review_implementation
 
 ORDER = ("1080p60", *(m for m in MODES if m != "1080p60"))
-RATES = (32000, 44100, 96000, 192000)
+RATES = (32000, 44100, 88200, 96000, 176400, 192000)
 
 
 def measure(directory, rate, output, deadline, *, ycc=False, captured=None):

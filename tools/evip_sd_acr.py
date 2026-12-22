@@ -4,7 +4,7 @@ import evip_long as runner
 from validate_cts730_model import validate_one
 
 names=[]
-for rate in (48000,32000,44100,192000):
+for rate in (48000,32000,44100,88200,96000,176400,192000):
     name=f"tb_evip_sd_{rate}"
     base=runner.benches["tb_hdmi_cts730_vic1_48k_2s_phase"]
     assert base.sources[-1].endswith("tb_hdmi_cts730_measure.sv")

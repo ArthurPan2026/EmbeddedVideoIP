@@ -1,4 +1,4 @@
-# EmbeddedVideoIP V2.1.1 integration manual
+# EmbeddedVideoIP V3.0.0 integration manual
 
 **English** · [简体中文](integration.zh-CN.md)
 
@@ -11,17 +11,17 @@ Direction is fixed per instance. Allocate separate AXI4-Lite addresses for simul
 | Video | s_axis_video input | m_axis_video output |
 | Stereo PCM | s_axis_audio_pcm input | m_axis_audio_pcm output |
 | Reference | hdmi_ref_clk, 50 MHz | rx_ref_clk, 200 MHz |
-| Streams | aclk for video, audio_pcm_clk for audio | rx_axis_clk for both outputs |
+| Streams | aclk for video, audio_pcm_clk for audio | rx_axis_clk for video, aclk for PCM and its reference |
 | DDC and HPD | Platform manages discovery | Dual-bank EDID and HPD |
 
 Use a 100 MHz RX control clock. Size the stream clock for peak video and stalls. The main fixture uses 200 MHz. RX and the audio monitor are both sources. Buffer and adapt the sample rate before driving an independent DAC.
 
 ## 2　Install and connect
 
-Use these commands only if your catalog includes 2.1.1. Otherwise install the release manually. Use FPGAFlow 2.0.0 in a fresh consumer project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. See the [product guide](product-guide.md) for parameter choices and diagnostic procedures.
+Use these commands only if your catalog includes 3.0.0. Otherwise install the release manually. Use FPGAFlow 2.0.1 in a fresh consumer project. For RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. See the [product guide](product-guide.md) for parameter choices and diagnostic procedures.
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.1
+fpga-flow ip add EmbeddedVideoIP@3.0.0
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate

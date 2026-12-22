@@ -70,7 +70,7 @@ def audit_rtl():
             require(sorted(map(int,ids))==list(range(144)),b.name)
         if b.name in SD_NAMES:
             rate=int(b.name.split("_")[-1])
-            n={32000:4096,44100:6272,48000:6144,192000:24576}[rate]
+            n={32000:4096,44100:6272,48000:6144,88200:12544,96000:12288,176400:25088,192000:24576}[rate]
             fields=dict(re.findall(r"(\w+)=([-\d.]+)",re.search(r"^CTS730_RESULT .+$",log,re.M)[0]))
             require([int(fields[k]) for k in ("VIC","PCLK","H_TOTAL","AUDIO_RATE","N","ACR_value_errors")]==
                     [2,27000000,858,rate,n,0],b.name)
@@ -109,7 +109,7 @@ def tone_metrics():
 def audit_board(d):
     r=read(d/"result.json")
     require(r["automated_pass"] is True and 0<r["seconds"]<300 and r["transitions"]==72
-            and r["modes"]==SECONDS and r["audio_combinations"]==45 and r["sd_colors"]==12
+            and r["modes"]==SECONDS and r["audio_combinations"]==63 and r["sd_colors"]==12
             and r["ycc_modes"]==9,"incomplete board coverage")
     require(r["cts_complete"] is False and not r["external_clock_verified"] and not r["manual_audio_verified"],"scope")
     require((d/"edid.bin").read_bytes()==bytes.fromhex(read(d/"sd.json")["ddc"][0]["hex"]),"EDID replay")
@@ -141,7 +141,7 @@ def audit_board(d):
                     and window["samples"]==rows and window["counts"]==verify(rows,window["required_frames"],mode),mode)
         else:
             require(len(rows)==3,mode)
-    require(set(r["audio_images"])=={"32000","44100","96000","192000"},"audio rates")
+    require(set(r["audio_images"])=={"32000","44100","88200","96000","176400","192000"},"audio rates")
     for rate,digest in [*r["audio_images"].items(),("444",r["ycc_sha256"])]:
         label="ycc444" if rate=="444" else "audio-"+rate
         data=read(d/(label+".json"))
@@ -239,7 +239,7 @@ def matrix(verified,board,frequency):
 
 def implementation_table(suite):
     records=[]
-    for role in ("tx","rx","board","audio-32000","audio-44100","audio-96000","audio-192000",
+    for role in ("tx","rx","board","audio-32000","audio-44100","audio-88200","audio-96000","audio-176400","audio-192000",
                  "ycc444","sd","colors","dense","stress"):
         folder=ROOT/suite["directories"][role]
         power=(folder/"power.rpt").read_text()
@@ -329,8 +329,8 @@ def main():
             report=result["suite"]
             lines[5:5]=[
                 ("## 实板自动验收通过，CTS 仍不完整" if zh else "## Automated board checks passed. CTS remains incomplete."),"",
-                (f'实板总耗时 {inv["board_wall_seconds"]:.3f} 秒。涵盖 72 条有向切换、45 组 RGB 音视频、9 组 YCbCr 4:4:4、12 组标清色彩和 4 组压力测试。另行完成 259 个日志负例。' if zh else
-                 f'Board wall time {inv["board_wall_seconds"]:.3f} s. Coverage includes 72 transitions, 45 RGB audio/video combinations, 9 YCbCr 4:4:4 modes, 12 SD color cases and 4 stress vectors. Offline mutation tests rejected 259 cases.'),"",
+                (f'实板总耗时 {inv["board_wall_seconds"]:.3f} 秒。涵盖 72 条有向切换、63 组 RGB 音视频、9 组 YCbCr 4:4:4、12 组标清色彩和 4 组压力测试。' if zh else
+                 f'Board wall time {inv["board_wall_seconds"]:.3f} s. Coverage includes 72 transitions, 63 RGB audio/video combinations, 9 YCbCr 4:4:4 modes, 12 SD color cases and 4 stress vectors.'),"",
                 ("构建、全量 RTL 回归、离线复核及独立模型审计均另计。主回环限时验收时 TX 和 RX 共板并使用单晶振；另有独立双晶振实板工程通过 Zybo Z7-20 PS（33.3333 MHz）与 PL（125 MHz）异步晶振 9 种分辨率全高清环回验证（实测频差 +72.141 ppm，采样率 48003.52 Hz，零误码）。外部独立 1 ppm 源/宿仪器、听音及整机显示检查仍未开展。工程时序保留已知 PHY 最小周期例外。" if zh else
                  "Builds, full RTL regression, offline review and independent model audits are separate. Timed loopback shares one on-board crystal; a separate PS (33.3333 MHz) vs PL (125 MHz) dual-crystal hardware run verified +72.141 ppm offset at 48003.52 Hz across all 9 resolutions with zero errors. External 1 ppm instruments, listening and display checks remain outstanding. Known PHY minimum-period exceptions remain."),"",
                 ("## 独立实现与回环资源" if zh else "## Standalone and loopback implementation"),"",

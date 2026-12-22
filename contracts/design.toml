@@ -6,6 +6,7 @@ schema_version = 1
 # consuming design. TX composite signoff uses 150 MHz for 1080p60 throughput.
 # The RX integration still supplies 100 MHz on its independent control clock.
 [[clocks]]
+# TX profile. RX uses 100 MHz for control, PCM and reference events.
 name = "aclk"
 frequency_hz = 150000000
 constraint = "external"
@@ -151,7 +152,7 @@ name = "rx_pcm"
 depth = 512
 width_bits = 48
 input_rate_hz = 192000
-output_rate_hz = 200000000
+output_rate_hz = 100000000
 relative_drift_ppm = 0
 rate_matching = "none"
 backpressure = false
@@ -226,7 +227,7 @@ loss_allowed = true
 [[crossings]]
 id = "RX-PCM"
 source_clock = "rx_pixel"
-destination_clock = "rx_axis_clk"
+destination_clock = "aclk"
 kind = "stream"
 implementation = "async_fifo"
 buffer = "rx_pcm"
@@ -253,7 +254,7 @@ allow_reorder = false
 [[transactions]]
 name = "RX-STREAMS"
 accepted_on = "Decoded sample or video beat admitted while its FIFO is writable"
-completed_on = "Corresponding TVALID and TREADY together on rx_axis_clk"
+completed_on = "Corresponding TVALID and TREADY together on rx_axis_clk for video or aclk for PCM"
 configuration_bound_on = "Decode video against the accepted AVI state. Track packet errors and loss counters."
 reset_behavior = "Link reset flushes FIFOs. Retain a stalled output beat until accepted or aresetn asserts."
 loss_allowed = true
@@ -274,6 +275,10 @@ require_pulse_width_check = true
 
 # Release regression coverage only. Physical RX alignment, loopback,
 # independent timing references and external interoperability remain separate.
+[[requirements]]
+id = "AUDIO-V3"
+tests = ["audio-v3-xsim", "audio-v3-formal"]
+
 [[requirements]]
 id = "TX-BASELINE"
 tests = ["default"]

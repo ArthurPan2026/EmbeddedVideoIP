@@ -10,7 +10,7 @@
 
 ## RX 接收路径
 
-TMDS 输入经采样、通道对齐和符号解码后，视频与 PCM 分别进入异步 FIFO。接收逻辑检查包头和子包的 BCH，解析 AVI、音频信息帧与 ACR。视频 FIFO 深 2048 拍，PCM FIFO 深 512 拍。两路输出共用 rx_axis_clk。状态快照跨入控制域。详见[集成手册](integration.zh-CN.md)。
+TMDS 输入经采样、通道对齐和符号解码后，视频与 PCM 分别进入异步 FIFO。接收逻辑检查包头和子包的 BCH，解析 AVI、音频信息帧与 ACR。视频 FIFO 深 2048 拍，PCM FIFO 深 512 拍。视频用 rx_axis_clk，PCM 和采样参考用 aclk。状态快照跨入控制域。详见[集成手册](integration.zh-CN.md)。
 
 ## TX 视频输入与时序
 
@@ -22,7 +22,7 @@ XGUI 决定可用 VIC、音频和 DVI 能力，PS 根据显示设备 EDID 选择
 
 ## 音频和 TMDS
 
-TX 的 PLL 从 50 MHz 输入生成各模式的参考时钟。MMCM 提供一路 5 倍频 DDR 时钟和两路像素频率时钟。RX 的 CLKOUT1 并行驱动直通模式的 BUFR 和全局 BUFG。200 MHz 的 rx_ref_clk 用于校准 IDELAYE2。输出流使用独立的 rx_axis_clk，测试平台将其设为 200 MHz。
+TX 的 PLL 从 50 MHz 输入生成各模式的参考时钟。MMCM 提供一路 5 倍频 DDR 时钟和两路像素频率时钟。RX 的 CLKOUT1 并行驱动直通模式的 BUFR 和全局 BUFG。200 MHz 的 rx_ref_clk 用于校准 IDELAYE2。视频输出使用独立的 rx_axis_clk，测试平台将其设为 200 MHz。
 
 HDMI 路径对 PCM 样本进行跨时钟域缓冲并调度音频、ACR 与 InfoFrame。DVI 路径仅发视频和控制符号。采样率由编译配置确定。发送端使用 7 系列串行化资源。
 

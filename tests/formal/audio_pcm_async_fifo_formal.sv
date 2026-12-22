@@ -47,11 +47,14 @@ module audio_pcm_async_fifo_formal (
     end
   end
 
+  // The reset flush holds both interfaces closed for two release edges.
+  logic [1:0] release_pipe = 0;
   always_ff @(posedge gclk) begin
+    release_pipe <= rst_n ? {release_pipe[0],1'b1} : 2'b0;
     if (past_valid && rst_n) begin
       assert (ref_count <= 3'd4);
-      assert (wr_ready == !wr_full);
-      assert (rd_valid == !rd_empty);
+      assert (wr_ready == (!wr_full && release_pipe[1]));
+      assert (rd_valid == (!rd_empty && release_pipe[1]));
       if (rd_valid) begin
         assert (ref_count > 3'd0);
         assert (rd_data == ref_mem[ref_rptr[1:0]]);

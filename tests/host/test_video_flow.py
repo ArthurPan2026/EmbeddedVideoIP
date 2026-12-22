@@ -86,7 +86,7 @@ class VideoFlowProfileTests(unittest.TestCase):
 
     def test_composite_synth_tcl_validates_mode_and_dvi_capabilities(self) -> None:
         synth_tcl = (REPO_ROOT / "tools/synth_composite.tcl").read_text(encoding="utf-8")
-        self.assertIn("ArthurPanFPGA:video:embedded_video_ip:2.1", synth_tcl)
+        self.assertIn("ArthurPanFPGA:video:embedded_video_ip:3.0", synth_tcl)
         self.assertIn("CONFIG.SUPPORTED_VICS", synth_tcl)
         self.assertIn("CONFIG.MAX_INPUT_WIDTH", synth_tcl)
         self.assertIn("CONFIG.DVI_ONLY", synth_tcl)

@@ -155,13 +155,14 @@ def main() -> int:
             raise SystemExit(f"Required package document is missing: {source}")
         ip_files.append((source, ip_prefix + "LICENSES/" + license_name))
     ip_files.append((root / "docs/ip-package-quickstart.md", ip_prefix + "README.md"))
-    for name in ("ip-package-quickstart", "composite-ip-api", "register-map", "compatibility", "vpss-integration"):
+    for name in ("ip-package-quickstart", "composite-ip-api", "audio-v3", "register-map", "compatibility", "vpss-integration"):
         translation = root / "docs" / (name + ".zh-CN.md")
         if translation.is_file():
             ip_files.append((translation, ip_prefix + ("" if name == "ip-package-quickstart" else "docs/") + translation.name))
     ip_files.append((root / "docs/ip-package-quickstart.md", ip_prefix + "ip-package-quickstart.md"))
     for relative in (
         "docs/composite-ip-api.md",
+        "docs/audio-v3.md",
         "docs/compatibility.md",
         "docs/register-map.md",
         "docs/vpss-integration.md",
@@ -175,7 +176,7 @@ def main() -> int:
         "schema_version": 1,
         "product": "EmbeddedVideoIP Vivado IP",
         "version": version,
-        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.1",
+        "vlnv": "ArthurPanFPGA:video:embedded_video_ip:3.0",
         "core_revision": core_revision,
         "vivado_version": args.vivado_version,
         "source_commit": source_commit,

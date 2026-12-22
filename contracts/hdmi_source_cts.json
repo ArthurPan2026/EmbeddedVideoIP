@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "product_version": "2.1.1",
-  "vlnv": "ArthurPanFPGA:video:embedded_video_ip:2.1",
+  "product_version": "3.0.0",
+  "vlnv": "ArthurPanFPGA:video:embedded_video_ip:3.0",
   "standard": {
     "specification": "HDMI Specification 1.4b",
     "compliance_test_specification": "HDMI CTS 1.4b, Section 7 (Source)",
@@ -254,6 +254,8 @@
       "relationship_to_cts_selection": "VGA endurance only. See tools/evip_sd_acr.py for the selected 480p vectors."
     },
     "release_required_suites": [
+      "audio-v3-xsim",
+      "audio-v3-formal",
       "default",
       "hdmi-source-digital-cts",
       "audio-cts-long",
@@ -266,7 +268,7 @@
     "release_requirement": "Run the full release regression and in-scope digital source checks; host utility tests and manifest consistency are required, and conditional tests are recorded as skips only when their triggering capability is false.",
     "cache_requirement": "The HDMI capability manifest and fpga-project.toml are inputs to the relevant Flow stages; the Flow exact input fingerprint controls reuse.",
     "default_fast_regression": {
-      "included_benches": "All manifest benches except suite audio-cts-long and suite audio-tone.",
+      "included_benches": "Only the explicit default_fast_regression selection. Long-window, stress, tone and serial tests use separate stages.",
       "preserves": [
         "single AXI4-Stream Video input and SOF/EOL monitor",
         "clock",
@@ -539,11 +541,7 @@
         "VIC 2 at 48 kHz"
       ],
       "duration_seconds_min": 2,
-      "model_evidence_benches": [
-        "tb_hdmi_cts730_vic1_32k_2s_phase",
-        "tb_hdmi_cts730_vic1_44k1_2s_phase",
-        "tb_hdmi_cts730_vic1_10s_48k_phase"
-      ]
+      "model_evidence_benches": ["tb_evip_sd_32000","tb_evip_sd_44100","tb_evip_sd_48000"]
     },
     {
       "id": "7-30",
@@ -560,10 +558,7 @@
       "duration_seconds_min": 2,
       "limit": "One horizontal line period plus one audio sample period.",
       "coverage_scope": "第一组采用并列最高分的 VIC 1 192 kHz，第二组采用 VIC 2 48 kHz。VGA 48 kHz 仅作耐久回归。",
-      "model_evidence_benches": [
-        "tb_hdmi_cts730_vic1_192k_2s_phase",
-        "tb_hdmi_cts730_vic1_10s_48k_phase"
-      ]
+      "model_evidence_benches": ["tb_evip_sd_48000","tb_hdmi_cts730_vic1_192k_2s_phase"]
     },
     {
       "id": "7-31",

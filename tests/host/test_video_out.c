@@ -14,7 +14,7 @@
 #define REG_INPUT_SIZE 0x04U
 
 typedef struct {
-    uint32_t regs[8];
+    uint32_t regs[11];
     uint32_t writes;
     uint32_t commits;
 } FakeIo;
@@ -193,6 +193,41 @@ static int test_build_capability_readback(void)
     CHECK(caps.lpcm_sample_rates == 0x10U);
     CHECK(caps.lpcm_sample_sizes == 0x04U);
 
+    {
+        VideoEdidSelection sel = {0};
+        sel.link_protocol = VIDEO_EDID_LINK_HDMI;
+        sel.lpcm_channels_by_rate_size[4][2] = 2;
+        sel.lpcm_channels_by_rate_size[1][0] = 2;
+        fake.regs[10] = 0x45560301U;
+        CHECK(VideoOut_GetBuildCapabilities(&io, &caps) == 0 && caps.lpcm_sample_rates == 127U);
+        CHECK(VideoOut_SetAudioStream(&io,&sel,VIDEO_AUDIO_FIXED,0,1,VIDEO_AUDIO_RUN)==0);
+        CHECK(fake.regs[8] == 0x12120U);
+        CHECK(VideoOut_SetAudioStream(&io,&sel,VIDEO_AUDIO_MANUAL,1,1,VIDEO_AUDIO_RUN)!=0);
+        CHECK(VideoOut_SetAudioStream(&io,&sel,VIDEO_AUDIO_AUTO,0,1,VIDEO_AUDIO_RUN)!=0);
+        CHECK(VideoOut_SetAudioStream(&io,&sel,VIDEO_AUDIO_AUTO,0,0,VIDEO_AUDIO_RUN)==0);
+        CHECK(fake.regs[8] == 0x12080U);
+        CHECK(VideoOut_SetAudioStream(&io,0,VIDEO_AUDIO_FIXED,0,0,VIDEO_AUDIO_STOP)==0);
+        CHECK(fake.regs[8] == 0x12083U);
+        {
+            uint8_t data[256]={0}, sum=0;
+            unsigned i;
+            data[126]=1; data[128]=2; data[129]=3; data[130]=28; data[131]=64;
+            data[148]=0x23; data[149]=9; data[150]=127; data[151]=7;
+            data[152]=0x83; data[153]=1;
+            for(i=128;i<255;++i) data[255]-=data[i];
+            CHECK(VideoOut_BridgeAudioEdid(data,&sel)==0);
+            CHECK(data[150]==16 && data[151]==4 && data[131]==0);
+            for(i=128;i<256;++i) sum+=data[i];
+            CHECK(sum==0);
+            CHECK(VideoOut_BridgeAudioEdid(data,0)==0);
+            CHECK(data[130]==20 && data[148]==0 && data[152]==0);
+            for(i=128;i<256;++i) sum+=data[i];
+            CHECK(sum==0);
+        }
+        CHECK(VideoOut_SetAudioStream(&io,0,VIDEO_AUDIO_FIXED,0,0,VIDEO_AUDIO_DISABLE)==0);
+        CHECK(fake.regs[8] == 4U);
+        fake.regs[10] = 0;
+    }
     fake.regs[0x1cU / 4U] = 0x03U;
     fake.regs[0x08U / 4U] = (1U << 10);
     CHECK(VideoOut_GetBuildCapabilities(&io, &caps) == 0);
@@ -362,9 +397,9 @@ static int cable_block(void *context, uint8_t index, uint8_t *block)
 
 static int test_audio_rates(const VideoEdidSinkCaps *sink, unsigned allowed)
 {
-    static const unsigned masks[] = {1U, 2U, 4U, 16U, 64U};
+    static const unsigned masks[] = {1U, 2U, 4U, 16U, 64U, 8U, 32U};
     VideoEdidTxCaps tx = tx_caps();
-    for (unsigned code = 0; code < 5; ++code) {
+    for (unsigned code = 0; code < sizeof(masks)/sizeof(masks[0]); ++code) {
         FakeIo fake = {0};
         VideoOutIo io = io_for(&fake);
         VideoOutBuildCapabilities caps;
@@ -400,12 +435,14 @@ static int test_cable(const char *path)
     CHECK(VideoEdid_ReadSink(&reader, &sink) == VIDEO_EDID_STATUS_OK);
     CHECK(sink.required_cea_valid && sink.native_vic[16] && sink.preferred_timing_valid);
     CHECK(test_mode_matrix(&sink) == 0);
-    CHECK(sink.audio_sad_count == 1U && sink.audio_sads[0].sample_rates == 0x57U);
+    CHECK(sink.audio_sad_count == 1U && sink.audio_sads[0].sample_rates == 0x7fU);
+    CHECK(test_audio_rates(&sink, 0x7fU) == 0);
+    sink.audio_sads[0].sample_rates = 0x57U;
     CHECK(test_audio_rates(&sink, 0x57U) == 0);
     /* Recreate a Basic Audio sink from the captured capabilities. */
     sink.audio_sads[0].sample_rates = 0x07U;
     CHECK(test_audio_rates(&sink, 0x07U) == 0);
-    puts("CABLE_EDID_PASS modes=9 masks=256 rates=5 basic_rejections=2");
+    puts("CABLE_EDID_PASS modes=9 masks=256 rates=7 basic_rejections=4");
     return 0;
 }
 

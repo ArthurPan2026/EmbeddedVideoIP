@@ -2,6 +2,16 @@
 
 **English** · [简体中文](validation.zh-CN.md)
 
+## 3.0.0 · Audio transport
+
+The Zybo Z7-20 test used HDMI TX directly connected to RX. Nine timings at seven manually selected rates and seven VGA AUTO runs gave 70 stable windows. The checker counted 7,991 transmitted frames, 7,993 received frames and 9,064,105 stereo pairs. Capture boundaries can differ by one frame per window. No increases were observed in sample, line, pixel, drop, packet error, correction or bad-frame counters.
+
+At VGA 48 kHz the observed CTS values were 25169 and 25170. At 720×480p59.94 both aspect ratios produced 27000. A separate 60 s VGA AUTO acquisition counted 2,930,612 pairs. With reference events removed, all 145,929 pairs differed from the normal test sequence. On restoration, 432,233 pairs passed. Sequence mismatches alone do not prove all values were zero. The source and receiver fixture share a board oscillator.
+
+Replay with `python3.15 tools/verify_audio_reference_board.py build/v3-matrix3 --matrix` and repeat with `--recovery` instead of `--matrix`. The bitstream SHA-256 is `12dfebe208894c81e17a34ea61404f387710e2ee69673219639ab0701e06bb25`. FPGAFlow timing review found +0.608 ns setup and +0.349 ns hold margins. The 21 PHY pulse/period violations (worst −0.320 ns) keep 1080p60 experimental on this speed grade.
+
+Use `fpga-flow validate --suite audio-v3-xsim` and `fpga-flow validate --suite audio-v3-formal` for directed and formal tests. The original set contains ten bounded checks and one proof. Three additional proof and cover pairs target playout, fractional CTS and a reduced-width asynchronous FIFO under coordinated reset. These results do not establish HDMI certification or TV compatibility.
+
 ## 2.1.1 · Release RTL checks
 
 The TX AXI test transferred 2,073,600 pixels in 2,468,576 cycles including 394,976 stalled cycles. The 150 MHz budget at 60 Hz is 2,500,000 cycles. This test excludes system DDR arbitration.

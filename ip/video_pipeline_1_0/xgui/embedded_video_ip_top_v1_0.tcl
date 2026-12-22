@@ -88,8 +88,14 @@ proc init_gui {IPINST} {
     "Include HDMI Audio" \
     "Compile the HDMI PCM packet path. DVI-only forces audio off and disables this control; the stored selection is restored when DVI-only is cleared." checkBox
   _evip_add_param $IPINST AUDIO_SAMPLE_RATE_HZ $Audio_Group \
-    "Audio Sample Rate" "Supported rates: 32 kHz, 44.1 kHz, 48 kHz, 96 kHz, and 192 kHz." comboBox
+    "Audio Sample Rate" "Supported rates: 32, 44.1, 48, 88.2, 96, 176.4 and 192 kHz." comboBox
+  _evip_add_param $IPINST EXTERNAL_AUDIO_REF $Audio_Group \
+    "External sample reference" "One audio_ref_ce pulse per stereo sample in audio_pcm_clk." checkBox
 
+  _evip_add_param $IPINST MANAGED_AUDIO $Audio_Group "Runtime audio engine (100 MHz audio_pcm_clk)" "Runtime audio engine (100 MHz audio_pcm_clk)" checkBox
+  _evip_add_param $IPINST AUDIO_REALTIME $Audio_Group "Real time instead of content preservation" "Real time instead of content preservation" checkBox
+  _evip_add_param $IPINST AUDIO_TAGGED $Audio_Group "32 bit sample sequence in TUSER" "32 bit sample sequence in TUSER" checkBox
+  _evip_add_param $IPINST AUDIO_STOP_ON_LOSS $Audio_Group "Stop after holdover expires" "Stop after holdover expires" checkBox
   set Color_Group [_evip_add_group $IPINST "ycbcr_profile" $Page_HDMI \
     "色彩参数 / YCbCr Parameters" \
     "PS selects RGB or YCbCr at runtime. These settings apply only when YCbCr is selected."]

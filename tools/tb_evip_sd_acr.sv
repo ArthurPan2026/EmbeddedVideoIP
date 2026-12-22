@@ -10,6 +10,8 @@ module tb_evip_sd_acr #(parameter integer AUDIO_RATE_HZ=48000);
   localparam integer ACR_N =
       (AUDIO_RATE_HZ == 32_000) ? 4_096 :
       (AUDIO_RATE_HZ == 44_100) ? 6_272 :
+      (AUDIO_RATE_HZ == 88_200) ? 12_544 :
+      (AUDIO_RATE_HZ == 176_400) ? 25_088 :
       (AUDIO_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_RATE_HZ == 192_000) ? 24_576 : 6_144;
   localparam integer ACR_PACKET_RATE_HZ = (128 * AUDIO_RATE) / ACR_N;
@@ -207,7 +209,7 @@ module tb_evip_sd_acr #(parameter integer AUDIO_RATE_HZ=48000);
       // CTS 7-30 timestamps each valid sample at its first payload character.
       if (packet_active && symbol_mode == MODE_DATA_PAYLOAD && packet_assembler.pixel_index == 0) begin
         if (packet_assembler.active_header[7:0] == 8'h01) begin
-          observed_n = {packet_assembler.active_sub[0][39:36],
+          observed_n = {packet_assembler.active_sub[0][35:32],
                         packet_assembler.active_sub[0][47:40],
                         packet_assembler.active_sub[0][55:48]};
           observed_cts = {packet_assembler.active_sub[0][11:8],
@@ -389,3 +391,6 @@ module tb_evip_sd_32000; tb_evip_sd_acr #(32000) test(); endmodule
 module tb_evip_sd_44100; tb_evip_sd_acr #(44100) test(); endmodule
 module tb_evip_sd_48000; tb_evip_sd_acr #(48000) test(); endmodule
 module tb_evip_sd_192000; tb_evip_sd_acr #(192000) test(); endmodule
+module tb_evip_sd_88200; tb_evip_sd_acr #(88200) test(); endmodule
+module tb_evip_sd_96000; tb_evip_sd_acr #(96000) test(); endmodule
+module tb_evip_sd_176400; tb_evip_sd_acr #(176400) test(); endmodule

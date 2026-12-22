@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 14
+
+[engines]
+prove: abc pdr
+cover: smtbmc bitwuzla
+
+[script]
+plugin -i slang
+read_slang --top hdmi_fractional_cts_formal hdmi_acr_packet.sv hdmi_fractional_cts_formal.sv
+prep -top hdmi_fractional_cts_formal
+
+[files]
+ip/video_pipeline_1_0/hdl/hdmi_acr_packet.sv
+tests/formal/hdmi_fractional_cts_formal.sv

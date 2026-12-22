@@ -37,7 +37,11 @@ def review_implementation(directory, design):
                   "generated_clocks", "loops", "latch_loops", "pulse_width_clock"):
         require(re.findall(r"checking "+check+r" \((\d+)\)", timing) == ["0","0"],
                 f"{design}: missing or nonzero {check}")
-    log = (directory / "vivado.log").read_text()
+    log_path = directory / "vivado.log"
+    if not log_path.exists():
+        log_path = directory / "batch.log"
+    log = log_path.read_text()
+    require("Vivado" in log and "write_bitstream" in log, "Missing implementation transcript")
     require(not re.search(r"^(?:ERROR|CRITICAL WARNING):", log, re.M), "Build diagnostics")
     route = (directory / "route.rpt").read_text()
     nets = [int(re.search(r"# of "+name+r"\.+\s*:\s*(\d+)", route)[1])

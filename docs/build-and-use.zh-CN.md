@@ -4,11 +4,11 @@
 
 ## 集成发布包
 
-优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.zh-CN.md)配置 Vivado 与软件。按[集成手册](integration.zh-CN.md)选择 TX 或 RX。
+优先使用[正式版附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v3.0.0)。校验硬件和 PS 包后，按[接入步骤](ip-package-quickstart.zh-CN.md)配置 Vivado 与软件。按[集成手册](integration.zh-CN.md)选择 TX 或 RX。
 
 ## 从源码构建
 
-安装 Vivado 2025.2.1、目标器件支持、Python 3.15 与 FPGAFlow 2.0.0。生成 PDF 还需要 `docs` 扩展、Pango、Noto Sans、Noto Sans CJK SC 和 DejaVu Sans Mono。在 IP 仓库根目录先核对设计声明、验收证据要求及交付文件，再选择构建范围。
+安装 Vivado 2025.2.1、目标器件支持、Python 3.15 与 FPGAFlow 2.0.1。生成 PDF 还需要 `docs` 扩展、Pango、Noto Sans、Noto Sans CJK SC 和 DejaVu Sans Mono。在 IP 仓库根目录先核对设计声明、验收证据要求及交付文件，再选择构建范围。
 
 ```sh
 fpga-flow doctor
@@ -26,7 +26,7 @@ fpga-flow plan
 仅生成硬件和驱动包时，执行 `fpga-flow build --stage release --with-deps`。完整交付时，先审查下列发布计划中的仿真和时序等阶段。将 `ID` 替换为返回的计划标识，将 `DIR` 替换为实际交付目录。
 
 ```sh
-fpga-flow release-plan --version 2.1.1
+fpga-flow release-plan --version 3.0.0
 fpga-flow release-run --plan-id ID
 fpga-flow ip acceptance audit
 fpga-flow ip delivery verify DIR

@@ -4,7 +4,7 @@
 
 ## Select the signal direction
 
-EmbeddedVideoIP V2.1.1 targets AMD 7 series FPGAs with Vivado 2025.2.1. Use 2.1.1 hardware and Zynq-7000 drivers. Simultaneous TX and RX require two instances, separate base addresses and rate matching.
+EmbeddedVideoIP V3.0.0 targets AMD 7 series FPGAs with Vivado 2025.2.1. Use 3.0.0 hardware and Zynq-7000 drivers. Simultaneous TX and RX require two instances, separate base addresses and rate matching.
 
 ![Transmit and receive data paths in HDMI mode](figures/guide-ports.svg)
 
@@ -24,7 +24,7 @@ TX supports progressive RGB and YCbCr 4:4:4 at 8 bits per component. RX can conv
 Run FPGAFlow 2.0.0 from an empty consumer project. These commands install TX. To select RX append `--set EmbeddedVideoIP.DIRECTION=1` to the first command. The first download requires network access.
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.1
+fpga-flow ip add EmbeddedVideoIP@3.0.0
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate
@@ -32,7 +32,7 @@ fpga-flow ip generate
 
 Track `fpga-flow.lock` in the application repository. Source `.fpga-flow-ip/integrate.tcl` in an empty Block Design. Add driver sources and include paths from the adjacent `drivers.json`. When upgrading, generate into a fresh directory and compare ports and register maps for the selected direction before reusing connections.
 
-For manual installation, download both ZIPs and the checksum file from the [release](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1). Run `sha256sum -c SHA256SUMS` and extract both after verification. Add `embedded-video-ip/ip_repo` to Vivado. Verify `ArthurPanFPGA:video:embedded_video_ip:2.1` and coreRevision 7.
+Check that the hardware, driver and SHA-256 manifest come from the same build. Add the hardware archive’s `ip_repo` to Vivado and verify version 3.0, revision 1.
 
 **Generation parameters and constraints**
 
@@ -41,7 +41,7 @@ For manual installation, download both ZIPs and the checksum file from the [rele
 | `SUPPORTED_VICS` | TX mode mask. Odd values from 1 to 511 retain bit 0. Use 511 for all modes |
 | `ENABLE_HDMI_AUDIO` | 1 enables PCM. Use 0 for initial video tests |
 | `DVI_ONLY` | Disable audio before setting 1. TX sends RGB and omits HDMI packets |
-| `AUDIO_SAMPLE_RATE_HZ` | TX accepts 32000, 44100, 48000, 96000 or 192000. RX follows its input |
+| `AUDIO_SAMPLE_RATE_HZ` | 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz |
 | `COLORIMETRY` and `YCC_RANGE` | TX matrix 0 selects BT.601, 1 selects BT.709. Range 0 selects limited, 1 selects full |
 | `RX_ENABLE_YCC` | 1 enables RX color conversion. Use an RGB source with 0 |
 
@@ -56,9 +56,9 @@ For manual installation, download both ZIPs and the checksum file from the [rele
 | TX pixels | Reference clock and MMCM | Check lock at the selected pixel frequency |
 | TX DDR | Five times the pixel rate | The serializer sends two bits per cycle. 1080p60 requires 742.5 MHz |
 | RX input | Incoming TMDS clock | Check delay calibration and lane alignment |
-| RX outputs | Independent stream clock | Video and PCM cross through separate asynchronous FIFOs |
+| RX output | Separate FIFOs | Video uses rx_axis_clk. Audio and its reference use aclk |
 
-TX uses `aclk` for video and control, `audio_pcm_clk` for PCM and a 50 MHz `hdmi_ref_clk`. On RX supply 100 MHz to `aclk` and 200 MHz to `rx_ref_clk` for delay calibration. Both outputs use `rx_axis_clk` at 200 MHz in the loopback fixture.
+TX uses `aclk` for video and control, a 50 MHz `hdmi_ref_clk` and 100 MHz `audio_pcm_clk` for managed audio. Supply 200 MHz on RX `rx_ref_clk` and `rx_axis_clk`. For forwarding, share RX 100 MHz `aclk` with the TX audio clock.
 
 Keep `aresetn` low until the platform clocks stabilize. Discard partial frames on reset and resume on a frame boundary. Assign an `s_axi` base address. Constrain the TMDS pairs per schematic and review generated clocks, crossings and routed timing.
 
@@ -108,6 +108,7 @@ Both directions use 32-bit AXI4-Lite. Offsets are in bytes from the base address
 | `0x14` | AUDIO_GAIN_Q15 (RW) | Driver range 0 to 32768. Resets to unity at 32768 |
 | `0x18` | AUDIO_STATUS (R) | Bit 0 enabled, 1 underflow, 2 overflow, 4:3 PHY errors |
 | `0x1C` | SUPPORTED_VICS (R) | Bits 8:0 hold the mode mask |
+| `0x20` / `0x24` | Audio command and status | RW / R | Verify 0x28 reads 0x45560301 |
 
 Write dimensions first, then CONTROL. Bit 3 selects HDMI, 4 selects YCbCr, 5 requests audio and 6 mutes it. Clear bits 3 through 5 for DVI. Set bit 7 in the same write when changing mode or bits 4:3. Write 1 to bit 8 to clear errors. Bits 7 and 8 read as zero. Invalid combinations return `SLVERR` and preserve the previous control value.
 
@@ -123,11 +124,12 @@ Connect `tmds_rx`, `rx_ddc_scl`, `rx_ddc_sda` and `rx_hpd`. Check pull-ups and l
 
 | Offset | Name | Access and function |
 |---|---|---|
-| `0x00` | ID | Read only. Expect `0x45560210` |
+| `0x00` | ID | Read only. Expect `0x45560300` |
 | `0x04` | CONTROL | Bit 0 resets PHY, 1 disables HPD. Write 1 to bit 2 to commit EDID |
 | `0x08` | LINK | Read only. Bit 2 HPD, 3 busy, 4 rejected |
 | `0x0C` / `0x10` | EVENTS / MASK | Write 1 to clear an event. A mask bit of 1 enables its interrupt |
 | `0x14` / `0x40` | DDC_READS / CLOCK_KHZ | Read DDC activity and input clock frequency in kHz |
+| `0x48` | REF_VALID | Bit 0 qualifies the recovered reference |
 | `0x80` / `0x88` | SIZE / FRAMES | Read height in upper half and width in lower half. FRAMES counts frames |
 | `0x8C` | DROPS | Read PCM overflows in upper half and dropped frames in lower half |
 | `0x94` / `0x98` | N / CTS | Read the audio clock regeneration values |
@@ -151,7 +153,7 @@ Active EDID starts at `0x100` and shadow at `0x200`. Pass 256 bytes to `evip_rx_
 
 TX schedules data islands during video blanking. DVI omits audio packets. RX checks header and subpacket BCH before parsing the audio payload.
 
-For TX confirm sink support for stereo 24-bit LPCM at the selected rate. Select HDMI, enable audio and unmute. At 48 kHz expect 48000 accepted pairs per second. Count handshakes only while audio is enabled. Samples acknowledged with audio disabled are discarded. Set gain with `VideoOut_SetAudioGainQ15`.
+Enable `MANAGED_AUDIO` and HDMI audio. Call `VideoOut_SetAudioStream` with the EDID stereo 24-bit intersection. Use local timing for bursts. AUTO requires `audio_ref_ce` and `audio_ref_valid`. Select `AUDIO_REALTIME` for live sources and handle resync requests for untagged audio.
 
 RX uses asynchronous FIFOs of 2048 video beats and 512 PCM beats. A full video FIFO can truncate a frame. Discard that partial frame and resynchronize at the next frame start. PCM overflow loses samples. The input link cannot respond to AXI backpressure. Provide external buffering for longer stalls.
 
@@ -180,6 +182,6 @@ RX estimates the sample rate as the TMDS clock frequency times N divided by 128 
 
 Vivado power confidence was medium for TX and low for RX. Setup and hold margins do not cover PHY minimum-period violations. Recheck timing and power in the integrated design.
 
-The 2.1.1 RGB loopback rerun checked 49,917 frames across eight modes, 56 transitions and 30 reset injections. It excluded 1080p60. The 72 transitions reported for 2.1.0 used a different scope.
+The v3 loopback fixture checked 9,064,105 stereo pairs across 63 locally clocked combinations and seven VGA AUTO windows on Zybo Z7-20. Treat 1080p60 as experimental. Independent oscillators and TV interoperability require separate testing.
 
 Run `fpga-flow ip acceptance plan` in the source root to inspect test mappings. After running project tests, use `fpga-flow ip acceptance audit` to compare evidence against current inputs. Instrument measurements, external interoperability and HDMI certification remain separate tasks.

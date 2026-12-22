@@ -29,7 +29,8 @@ module tb_evip_rx;
  wire [31:0] avi,packets,errors,corrected;
  wire [47:0] pcm;
  wire [1:0] yq;
- evip_rx_decode dec(clk,rst,c0,c1,c2,de,hs,vs,hdmi,mute,rgb,pcm,pv,n,cts,avi,packets,errors,corrected,info,yq);
+ wire acr_update;
+ evip_rx_decode dec(clk,rst,c0,c1,c2,de,hs,vs,hdmi,mute,rgb,pcm,pv,n,cts,avi,packets,errors,corrected,info,yq,acr_update);
  function automatic [9:0] enc(input [3:0] x);
    case(x)
     4'h0: enc=10'b1010011100;
@@ -154,6 +155,8 @@ reg [47:0] expected_channels=0;
    // Invalid N=0 must not overwrite the previously locked N.
    packet(24'h000001,56'h00000000000000,0);
    if(n!==8192||cts!==74250) $fatal(1,"zero N must not overwrite existing N");
+   packet(24'h000001,56'h00000051620000,0);
+   if(n!==8192||cts!==74250) $fatal(1,"invalid N must not partially update CTS");
    packet(24'h000001,56'h0018000a220100,0);
    if(n!==6144||cts!==74250) $fatal(1,"ACR restore");
    // Verify BCH single-bit correction across all 32 header bits and all 4 subpackets (4 x 64 bits).
@@ -252,6 +255,10 @@ reg [47:0] expected_channels=0;
    pcm_rate(32000,4096,27000);
    pcm_rate(44100,6272,30000);
    pcm_rate(48000,6144,27000);
+   pcm_rate(88200,12544,30000);
+   pcm_rate(96000,12288,27000);
+   pcm_rate(176400,25088,30000);
+   pcm_rate(192000,24576,27000);
    packet_mask_test=1;
    errors_before_masks=errors;
    errors_expected=errors;

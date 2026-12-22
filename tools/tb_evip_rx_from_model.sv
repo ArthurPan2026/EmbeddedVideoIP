@@ -5,6 +5,8 @@
 // every decoded video pixel, PCM sample, AVI/Audio InfoFrame, ACR N/CTS, and error count.
 module tb_evip_rx_from_model;
   logic pclk = 1'b0;
+  bit pcm_clk;
+  always #5.001 pcm_clk = ~pcm_clk;
   logic aclk = 1'b0;
   logic rst = 1'b1;
 
@@ -45,7 +47,7 @@ module tb_evip_rx_from_model;
     words,
     st_vdata, st_vvalid, st_vsof, st_veol, 1'b1,
     st_adata, st_avalid, 1'b1,
-    st_status
+    st_status,,,pcm_clk
   );
 
   string vec_path = "rx_vectors.hex";
@@ -63,6 +65,8 @@ module tb_evip_rx_from_model;
               pixel_idx, st_vdata, st_vsof, st_veol, dec_avi, dec_yq);
       pixel_idx = pixel_idx + 1;
     end
+  end
+  always @(posedge pcm_clk) begin
     if (!rst && st_avalid) begin
       $fwrite(out_fd, "PCM %0d %012x %0d %0d %06x\n",
               pcm_idx, st_adata, dec_n, dec_cts, dec_audio_info);

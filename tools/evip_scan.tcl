@@ -1,4 +1,13 @@
 proc select_mode {mode} {
+  if {[regexp {^r([0-6]|[89]|1[0-5])_(.+)$} $mode -> rate mode_name]} {
+    set seq [jtag sequence]
+    $seq irshift -state IDLE -integer 6 3
+    $seq drshift -state IDLE -integer 16 [expr {($rate << 12) | 0x5cb}]
+    $seq run
+    $seq delete
+    after 25
+    set mode $mode_name
+  }
   set index [lsearch -exact {vga 720p60 1080p30 1080p60 480p5994_43 480p5994_169 576p50_43 576p50_169 720p50} $mode]
   set legacy [expr {$index < 0}]
   if {[regexp {^sdcolor([0-9]|1[01])$} $mode -> code]} {

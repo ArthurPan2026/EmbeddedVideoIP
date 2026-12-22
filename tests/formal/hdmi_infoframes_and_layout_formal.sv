@@ -14,29 +14,31 @@ module hdmi_infoframes_and_layout_formal (
   logic [55:0] aif_sub0, aif_sub1, aif_sub2, aif_sub3;
   logic [55:0] asp_sub0, asp_sub1, asp_sub2, asp_sub3;
 
+  wire [55:0] avi [0:3], aif [0:3], asp [0:3];
+  wire [47:0] stereo [0:3];
+  assign {stereo[3],stereo[2],stereo[1],stereo[0]}={s3,s2,s1,s0};
+  assign {avi_sub3,avi_sub2,avi_sub1,avi_sub0}={avi[3],avi[2],avi[1],avi[0]};
+  assign {aif_sub3,aif_sub2,aif_sub1,aif_sub0}={aif[3],aif[2],aif[1],aif[0]};
+  assign {asp_sub3,asp_sub2,asp_sub1,asp_sub0}={asp[3],asp[2],asp[1],asp[0]};
   hdmi_avi_infoframe #(
     .COLOR_MODE(0), .DYNAMIC_COLOR_MODE(1'b1), .COLORIMETRY(1), .YCC_RANGE(0)
   ) u_avi (
     .video_vic(video_vic), .output_color_ycbcr(output_color_ycbcr),
     .header(avi_hdr),
-    .subpacket0(avi_sub0), .subpacket1(avi_sub1),
-    .subpacket2(avi_sub2), .subpacket3(avi_sub3)
+    .subpacket(avi)
   );
 
   hdmi_audio_infoframe #(.AUDIO_SAMPLE_RATE_HZ(48_000), .AUDIO_SAMPLE_SIZE_BITS(24)) u_aud_if (
     .header(aud_if_hdr),
-    .subpacket0(aif_sub0), .subpacket1(aif_sub1),
-    .subpacket2(aif_sub2), .subpacket3(aif_sub3)
+    .subpacket(aif)
   );
 
   hdmi_audio_sample_packet #(.AUDIO_SAMPLE_RATE_HZ(48_000)) u_asp (
-    .stereo_sample0(s0), .stereo_sample1(s1),
-    .stereo_sample2(s2), .stereo_sample3(s3),
+    .stereo_sample(stereo),
     .sample_count(sample_count), .sample_flat(sample_flat),
     .first_frame_index(first_frame_index),
     .header(asp_hdr),
-    .subpacket0(asp_sub0), .subpacket1(asp_sub1),
-    .subpacket2(asp_sub2), .subpacket3(asp_sub3)
+    .subpacket(asp)
   );
 
   logic [7:0] avi_sum, aif_sum;

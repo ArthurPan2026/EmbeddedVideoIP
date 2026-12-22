@@ -16,7 +16,7 @@ set ycc [expr {$variant eq "ycc"}]
 set audio_hz 48000
 if {$variant eq "audio"} {
   set audio_hz [lindex $argv 1]
-  if {$audio_hz ni {32000 44100 48000 96000 192000}} {error "Invalid sample rate"}
+  if {$audio_hz ni {32000 44100 48000 88200 96000 176400 192000}} {error "Invalid sample rate"}
 }
 if {$variant eq "sd"} {read_verilog -sv $root/tools/evip_ddc_reader.sv}
 set ref [expr {$variant in {cea_sd cea_hd colors dense stress}}]

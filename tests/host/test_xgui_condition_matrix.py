@@ -48,7 +48,7 @@ proc check {condition label} {
   }
 }
 
-set supported_rates {32000 44100 48000 96000 192000}
+set supported_rates {32000 44100 48000 88200 96000 176400 192000}
 for {set m 0} {$m < 512} {incr m} {
   set mock(mask,value) $m
   check {[validate_PARAM_VALUE.SUPPORTED_VICS mask] eq [expr {$m & 1 ? "true" : "false"}]} "validity $m"
@@ -143,7 +143,7 @@ for {set state 0} {$state < 8} {incr state} {
 }
 
 if {[llength [lsort -unique $mode_masks]] != 8 ||
-    $primary_states != 32 || $full_combinations != 640} {
+    $primary_states != 32 || $full_combinations != 896} {
   error "unexpected XGUI matrix size"
 }
 puts "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=$primary_states full_combinations=$full_combinations"
@@ -269,7 +269,7 @@ class XguiConditionMatrixTests(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(
-            "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=32 full_combinations=640",
+            "XGUI_CONDITION_MATRIX_PASS: modes=8 primary_states=32 full_combinations=896",
             result.stdout,
         )
 

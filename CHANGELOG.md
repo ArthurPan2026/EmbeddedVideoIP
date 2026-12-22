@@ -2,6 +2,10 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 3.0.0
+
+Regenerate both endpoints and update drivers together. The 3.0 audio interface separates PCM transfers from sampling events. TX supports seven stereo LPCM rates, automatic reference detection, a fractional VGA clock ratio and explicit loss handling. RX exposes reference validity and uses the 100 MHz control clock for audio. See the [audio guide](docs/audio-v3.md) and [validation record](docs/validation.md).
+
 ## 2.1.1
 
 TX precomputes line slots and frame-size matches and registers raster timing. The composite TX reference uses a 150 MHz AXI clock. RX simplifies EDID bank access and training and captures calibration reset even if the reference clock stops. Keep the 100 MHz RX control clock running through reset.

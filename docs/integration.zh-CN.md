@@ -1,4 +1,4 @@
-# EmbeddedVideoIP V2.1.1 集成手册
+# EmbeddedVideoIP V3.0.0 集成手册
 
 [English](integration.md) · **简体中文**
 
@@ -11,17 +11,17 @@
 | 视频 | s_axis_video 输入 | m_axis_video 输出 |
 | 立体声 PCM | s_axis_audio_pcm 输入 | m_axis_audio_pcm 输出 |
 | 参考时钟 | hdmi_ref_clk，50 MHz | rx_ref_clk，200 MHz |
-| 数据时钟 | 视频用 aclk，音频用 audio_pcm_clk | 两路输出共用 rx_axis_clk |
+| 数据时钟 | 视频用 aclk，音频用 audio_pcm_clk | 视频用 rx_axis_clk，PCM 和采样参考用 aclk |
 | DDC 与 HPD | 平台负责读取和响应 | 内部双缓冲 EDID 与 HPD |
 
 RX 控制时钟 aclk 用 100 MHz。流时钟须为视频峰值和背压留余量，主回环采用 200 MHz。RX 和音频监视口都是源。连接独立 DAC 前须提供缓冲和速率匹配。
 
 ## 2　安装和接线
 
-仅当本地目录已收录 2.1.1 时使用下列命令，否则请从 Release 手动安装。在空的应用工程中使用 FPGAFlow 2.0.0 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。参数选择与诊断步骤详见[产品手册](product-guide.zh-CN.md)。
+仅当本地目录已收录 3.0.0 时使用下列命令，否则请从 Release 手动安装。在空的应用工程中使用 FPGAFlow 2.0.1 执行以下命令。安装 RX 时，在第一条命令末尾添加 `--set EmbeddedVideoIP.DIRECTION=1`。参数选择与诊断步骤详见[产品手册](product-guide.zh-CN.md)。
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.1
+fpga-flow ip add EmbeddedVideoIP@3.0.0
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate

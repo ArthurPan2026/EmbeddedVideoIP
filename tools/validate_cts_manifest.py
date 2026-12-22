@@ -35,6 +35,25 @@ def main() -> int:
     if "audio_cts_model_crosscheck" not in suites.get("audio-cts-long", []):
         raise SystemExit("audio-cts-long must include the exact RTL/model CTS cross-check")
 
+    # 480p48 is shared by ACR and jitter. A VGA endurance run cannot replace it.
+    expected = {"7-29": {"tb_evip_sd_32000", "tb_evip_sd_44100", "tb_evip_sd_48000"},
+                "7-30": {"tb_hdmi_cts730_vic1_192k_2s_phase", "tb_evip_sd_48000"}}
+    actual = {row["id"]: set(row["model_evidence_benches"]) for row in contract["tests"]
+              if row["id"] in expected}
+    if expected != actual:
+        raise SystemExit("CTS evidence does not match the selected 480p/VGA combinations")
+    for suite in ("audio-cts-long", "audio-cts-vga", "audio-cts-soak", "audio-cts-hd"):
+        runs, model = suites[suite]
+        assigned = {row["name"] for row in bench_entries if row.get("suite") == suite}
+        if suite == "audio-cts-long" and assigned != set.union(*expected.values()):
+            raise SystemExit("wrong release CTS matrix")
+        if stages[model]["needs"] != [runs]:
+            raise SystemExit("missing CTS model dependency")
+        for stage in (runs,model):
+            selected = [x[8:] for x in stages[stage]["command"] if x.startswith("--bench=")]
+            if len(selected)!=len(assigned) or set(selected)!=assigned:
+                raise SystemExit(f"duplicate or missing vectors for {stage}")
+
     for suite, members in suites.items():
         if not members:
             raise SystemExit(f"workflow suite {suite!r} has no stages")

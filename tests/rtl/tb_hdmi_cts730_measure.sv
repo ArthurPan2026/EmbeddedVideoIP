@@ -27,6 +27,8 @@ module tb_hdmi_cts730_measure #(
   localparam integer ACR_N =
       (AUDIO_RATE_HZ == 32_000) ? 4_096 :
       (AUDIO_RATE_HZ == 44_100) ? 6_272 :
+      (AUDIO_RATE_HZ == 88_200) ? 12_544 :
+      (AUDIO_RATE_HZ == 176_400) ? 25_088 :
       (AUDIO_RATE_HZ == 96_000) ? 12_288 :
       (AUDIO_RATE_HZ == 192_000) ? 24_576 : 6_144;
   localparam integer ACR_PACKET_RATE_HZ = (128 * AUDIO_RATE) / ACR_N;
@@ -63,6 +65,7 @@ module tb_hdmi_cts730_measure #(
   integer samples_in_packet=0;
   integer frame_marker_errors=0;
   integer completed_packets=0, line_prepare_count=0, line_prepare_measure_count=0, underflow_count=0;
+  longint signed vga_credit=0;
   integer acr_measure_count=0, drain_timeout=0, acr_value_errors=0;
   integer observed_n, observed_cts;
   real acr_cts_sum=0.0, cts_mean_ppm, cts_expected_mean;
@@ -210,13 +213,20 @@ module tb_hdmi_cts730_measure #(
       // CTS 7-30 timestamps each valid sample at its first payload character.
       if (packet_active && symbol_mode == MODE_DATA_PAYLOAD && packet_assembler.pixel_index == 0) begin
         if (packet_assembler.active_header[7:0] == 8'h01) begin
-          observed_n = {packet_assembler.active_sub[0][39:36],
+          observed_n = {packet_assembler.active_sub[0][35:32],
                         packet_assembler.active_sub[0][47:40],
                         packet_assembler.active_sub[0][55:48]};
           observed_cts = {packet_assembler.active_sub[0][11:8],
                           packet_assembler.active_sub[0][23:16],
                           packet_assembler.active_sub[0][31:24]};
-          if (observed_n != ACR_N || observed_cts != EXPECTED_CTS)
+          if (PROFILE==0) begin
+            // Check every prefix, including packets before the timed window.
+            vga_credit = vga_credit + 1485000000/ACR_PACKET_RATE_HZ -
+                         59 * longint'(observed_cts);
+            if (observed_n !== ACR_N || $isunknown(observed_cts) ||
+                vga_credit<0 || vga_credit>=59)
+              acr_value_errors = acr_value_errors + 1;
+          end else if (observed_n !== ACR_N || observed_cts !== EXPECTED_CTS)
             acr_value_errors = acr_value_errors + 1;
           if (measurement_active && acr_measure_count < 20000) begin
             acr_tx_time_ns[acr_measure_count] = $realtime;
@@ -342,7 +352,7 @@ module tb_hdmi_cts730_measure #(
       acr_rate_ppm = 0.0;
     end
     if (acr_measure_count > 1) begin
-      cts_expected_mean = 1.0 * PCLK * ACR_N /
+      cts_expected_mean = (PROFILE==0 ? 1485000000.0/59.0 : 1.0*PCLK) * ACR_N /
                           (128.0 * actual_fs_hz);
       cts_mean_ppm = ((acr_cts_sum / acr_measure_count) / cts_expected_mean - 1.0) * 1.0e6;
     end else begin

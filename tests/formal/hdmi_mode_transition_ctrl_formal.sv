@@ -4,13 +4,14 @@ module hdmi_mode_transition_ctrl_formal (
   input logic       clk,
   input logic       aresetn,
   input logic       mode_commit,
-  input logic [1:0] mode_req,
+  input logic [3:0] mode_req,
   input logic       mode_error_clear,
   input logic       mode_config_ready,
   input logic       pixel_vsync_async,
   input logic [1:0] clock_locked
 );
-  logic [1:0] clock_mode, timing_profile, mode_active;
+  logic [1:0] clock_mode;
+  logic [3:0] timing_profile, mode_active;
   logic clock_profile_sel, mode_busy, mode_error;
   logic pixel_reset_hold, force_dvi_safe, audio_allow, debug_vsync_level;
   logic [2:0] debug_state, failure_stage;
@@ -55,13 +56,21 @@ module hdmi_mode_transition_ctrl_formal (
           (debug_state == 3'd5) || (debug_state == 3'd7))
         assert (pixel_reset_hold);
       // ST_FAILED(7) 下收到合法 mode_commit 必须立刻退出 ST_FAILED 进入 ST_WAIT_LOCK(4)
-      if ($past(debug_state) == 3'd7 && $past(mode_commit))
-        assert (debug_state == 3'd4);
+      if ($past(aresetn && debug_state == 3'd7 && mode_commit)) begin
+        if ($past(mode_req) <= 4'd8) begin
+          assert (debug_state == 3'd4);
+          assert (clock_mode == evip_modes::clock_for($past(mode_req)));
+        end else begin
+          assert (debug_state == 3'd7 && mode_error && pixel_reset_hold);
+        end
+      end
 
       cover (debug_state == 3'd2); // 到达 IDLE
       cover (debug_state == 3'd7); // 到达 FAILED
       cover ($past(debug_state) == 3'd7 && debug_state == 3'd4); // 从 FAILED 恢复
-      cover (debug_state == 3'd2 && mode_active == 2'd3); // 成功切到 1080p60
+      cover (debug_state == 3'd2 && mode_active == 4'd3);
+      cover (debug_state == 3'd2 && mode_active == 4'd8);
+      cover ($past(debug_state == 3'd7 && mode_commit && mode_req > 8) && mode_error);
     end
   end
 endmodule

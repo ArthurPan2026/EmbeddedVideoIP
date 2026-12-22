@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+multiclock on
+prove: mode prove
+cover: mode cover
+cover: depth 42
+
+[engines]
+prove: abc pdr
+cover: smtbmc bitwuzla
+
+[script]
+read -formal -sv audio_pcm_async_fifo.sv evip_fifo_cdc_formal.sv
+prep -top evip_fifo_cdc_formal
+
+[files]
+ip/video_pipeline_1_0/hdl/audio_pcm_async_fifo.sv
+tests/formal/evip_fifo_cdc_formal.sv

@@ -271,7 +271,7 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  always @(posedge read_clk) lfsr<={lfsr[14:0],lfsr[15]^lfsr[13]^lfsr[12]^lfsr[10]};
  wire vready=|lfsr[2:0],aready=|lfsr[6:4];
  evip_rx_stream stream(pclk,prst||!(&align),read_clk,stream_ready,words,vdata,valid,sof,eol,vready,
-   audio,av,aready,status);
+   audio,av,aready,status,,,read_clk);
  wire [11:0] incoming_id=COLORS?{8'b0,vdata[23:20]}:{vdata[23:20],vdata[15:12],vdata[7:4]};
  reg [11:0] received_id=0;
  reg seen_frame=0;

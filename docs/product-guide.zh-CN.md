@@ -4,7 +4,7 @@
 
 ## 选择收发方向
 
-EmbeddedVideoIP V2.1.1 面向 AMD 7 系列 FPGA。使用 Vivado 2025.2.1，硬件与 Zynq-7000 驱动均为 2.1.1。每实例在生成时选择一个方向，同时收发需两个实例、独立基地址及应用侧的速率匹配。
+EmbeddedVideoIP V3.0.0 面向 AMD 7 系列 FPGA。使用 Vivado 2025.2.1，硬件与 Zynq-7000 驱动均为 3.0.0。每实例在生成时选择一个方向，同时收发需两个实例、独立基地址及应用侧的速率匹配。
 
 ![HDMI 模式下的发送和接收数据通路](figures/guide-ports.zh-CN.svg)
 
@@ -24,7 +24,7 @@ TX 支持逐行 RGB 和 YCbCr 4:4:4，每分量 8 位。RX 可将 YCbCr 4:4:4 �
 在空的应用工程中运行 FPGAFlow 2.0.0。以下命令安装 TX。改用 RX 时，在第一条命令末尾加 `--set EmbeddedVideoIP.DIRECTION=1`。首次下载需要网络。
 
 ```sh
-fpga-flow ip add EmbeddedVideoIP@2.1.1
+fpga-flow ip add EmbeddedVideoIP@3.0.0
 fpga-flow ip validate
 fpga-flow ip sync --offline
 fpga-flow ip generate
@@ -32,7 +32,7 @@ fpga-flow ip generate
 
 将 `fpga-flow.lock` 纳入应用工程的 Git 管理。打开空白 Block Design，加载 `.fpga-flow-ip/integrate.tcl`，按同目录的 `drivers.json` 添加驱动和头文件路径。升级时从新目录生成脚本，按方向核对端口与寄存器映射，再迁移旧工程接线。
 
-手动安装时，从[版本附件](https://github.com/ArthurPan2026/EmbeddedVideoIP/releases/tag/v2.1.1)下载两个 ZIP 和摘要文件。执行 `sha256sum -c SHA256SUMS`，两项通过后解压。将 `embedded-video-ip/ip_repo` 加入 Vivado，核对 `ArthurPanFPGA:video:embedded_video_ip:2.1` 和 coreRevision 7。
+手动安装时，核对同一构建生成的硬件、驱动和 SHA-256 摘要。将硬件包内的 `ip_repo` 加到 Vivado，核对版本 3.0 和修订号 1。
 
 **生成参数与组合限制**
 
@@ -41,7 +41,7 @@ fpga-flow ip generate
 | `SUPPORTED_VICS` | TX 模式掩码。1 至 511 的奇数，位 0 必选，511 全选 |
 | `ENABLE_HDMI_AUDIO` | 1 启用 PCM 端口。首次调试可设 0 |
 | `DVI_ONLY` | 先关闭音频再置 1。TX 只发送 RGB，省去 HDMI 包逻辑 |
-| `AUDIO_SAMPLE_RATE_HZ` | TX 选 32000、44100、48000、96000 或 192000。RX 跟随输入 |
+| `AUDIO_SAMPLE_RATE_HZ` | 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz |
 | `COLORIMETRY` 与 `YCC_RANGE` | TX 矩阵 0 为 BT.601，1 为 BT.709。范围 0 为有限，1 为全范围 |
 | `RX_ENABLE_YCC` | 1 启用接收端色度转换。设 0 时使用 RGB 源 |
 
@@ -56,9 +56,9 @@ fpga-flow ip generate
 | TX 像素域 | 参考时钟与 MMCM | 选模后按目标像素频率检查锁定状态 |
 | TX 串行域 | 像素频率的 5 倍 | DDR 每周期输出两位。1080p60 需 742.5 MHz |
 | RX 采样域 | 输入 TMDS 时钟 | 校准延迟并确认通道对齐 |
-| RX 输出域 | 独立流时钟 | 视频与 PCM 分别通过异步 FIFO 跨域 |
+| RX 输出域 | 视频与 PCM 分域 | 视频走 rx_axis_clk，PCM 和采样参考走 aclk |
 
-TX 的 `aclk` 驱动视频和控制总线，`audio_pcm_clk` 驱动音频输入，`hdmi_ref_clk` 接 50 MHz。RX 的 `aclk` 接 100 MHz，`rx_ref_clk` 接 200 MHz 用于延迟校准。两路输出共用 `rx_axis_clk`，回环平台采用 200 MHz。
+TX 的 `aclk` 驱动视频和控制总线，`hdmi_ref_clk` 接 50 MHz。管理音频使用 100 MHz `audio_pcm_clk`。RX 的 `rx_ref_clk` 和 `rx_axis_clk` 各接 200 MHz。转发时将 RX 的 100 MHz `aclk` 与发送端音频时钟相连。
 
 保持 `aresetn` 为低，待平台时钟稳定后释放复位。从完整帧重新启动，丢弃复位前的残帧。分配 `s_axi` 基地址。按原理图约束 TMDS 引脚和差分对，核查生成时钟、跨域路径与布线后时序。
 
@@ -108,6 +108,7 @@ TX 复合参考配置使用 150 MHz 的 aclk。1080p60 每秒至少需要接收 
 | `0x14` | AUDIO_GAIN_Q15 | RW | 驱动范围 0 至 32768，复位为单位增益 32768 |
 | `0x18` | AUDIO_STATUS | R | 位 0 启用，位 1 欠载，位 2 溢出，位 4:3 PHY 错误 |
 | `0x1C` | SUPPORTED_VICS | R | 位 8:0 为模式掩码 |
+| `0x20` / `0x24` | 音频命令与状态 | RW / R | 先检查 0x28 为 0x45560301 |
 
 先写尺寸，再提交 CONTROL。位 3 选择 HDMI，位 4 选择 YCbCr，位 5 请求音频，位 6 静音。DVI 下将位 3 至 5 清零。修改模式或位 4:3 时必须同时置位 7 提交。位 8 写 1 清错。位 7、8 读回为零。非法组合返回 `SLVERR`，保留原控制值。
 
@@ -123,11 +124,12 @@ TX 复合参考配置使用 150 MHz 的 aclk。1080p60 每秒至少需要接收 
 
 | 偏移 | 名称 | 访问与用途 |
 |---|---|---|
-| `0x00` | ID | 只读，期望 `0x45560210` |
+| `0x00` | ID | 只读，期望 `0x45560300` |
 | `0x04` | CONTROL | 位 0 复位 PHY，位 1 禁用 HPD，位 2 写 1 提交 EDID |
 | `0x08` | LINK | 只读。位 2 为 HPD，位 3 忙，位 4 拒绝 |
 | `0x0C` / `0x10` | EVENTS / MASK | 事件写 1 清除，掩码位为 1 时允许中断 |
 | `0x14` / `0x40` | DDC_READS / CLOCK_KHZ | 只读。DDC 读取计数和输入时钟频率，单位为 kHz |
+| `0x48` | REF_VALID | 位 0 表示恢复的采样参考有效 |
 | `0x80` / `0x88` | SIZE / FRAMES | 只读。高 16 位高度，低 16 位宽度。后者为帧数 |
 | `0x8C` | DROPS | 只读。高 16 位 PCM 溢出，低 16 位视频丢帧 |
 | `0x94` / `0x98` | N / CTS | 只读。音频时钟恢复参数 |
@@ -151,7 +153,7 @@ EDID 活动区起于 `0x100`，影子区起于 `0x200`。调用 `evip_rx_set_edi
 
 TX 在视频消隐期调度数据岛。DVI 模式不发送音频包。RX 先检查包头和子包的 BCH，再解析音频内容。
 
-TX 先确认显示器支持目标速率的双声道 24 位 LPCM，再选择 HDMI、启用音频并解除静音。以 48 kHz 为例，每秒应接收 48000 对样本。只统计音频启用期间的握手，禁用时已握手的样本会被丢弃。用 `VideoOut_SetAudioGainQ15` 调整增益。
+启用 `MANAGED_AUDIO` 和 HDMI 音频后，按 EDID 选择双声道 24 位交集，调用 `VideoOut_SetAudioStream`。本地时钟适合突发输入。外部 AUTO 以 `audio_ref_ce` 计时，需同时提供 `audio_ref_valid`。实时源启用 `AUDIO_REALTIME`，无序号时须处理同步请求。
 
 RX 的视频和 PCM 异步 FIFO 分别容纳 2048 拍和 512 拍。视频 FIFO 满时可能输出残帧，接收方应丢弃残帧，等下一个帧首重新同步。PCM 溢出会丢样。输入源无法响应 AXI 背压，持续停顿需外部缓冲。
 
@@ -180,6 +182,6 @@ RX 采样率估计值等于 TMDS 时钟频率乘 N 再除以 128 × CTS。CTS �
 
 Vivado 对 TX 和 RX 的功耗估计置信度分别为中、低。建立和保持裕量未涵盖 PHY 最小周期违例。整机需重新核对时序与功耗。
 
-2.1.1 的 RGB 回环复验覆盖八种模式、56 条有向切换和 30 次复位注入，共核对 49,917 帧。1080p60 未上板。2.1.0 早期测试的 72 条切换使用不同范围。
+v3 回环夹具在 Zybo Z7-20 完成 63 个本地时钟组合和 7 个 VGA 自动识别窗口，稳定区间核对 9,064,105 对样本。1080p60 仅供实验。独立晶振与电视互操作须单独验证。
 
 在源码根目录执行 `fpga-flow ip acceptance plan` 检查测试映射。执行项目测试后用 `fpga-flow ip acceptance audit` 核对当前输入和已有证据。专用仪器测量、外部设备互操作及 HDMI 认证仍需单独完成。

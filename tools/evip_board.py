@@ -11,7 +11,7 @@ import sys
 import tempfile
 import shutil
 
-from check_evip_loopback import MODES, SECONDS, frame_rate, verify
+from check_evip_loopback import MODES, SECONDS, frame_rate, verify, valid_acr
 
 def transition_cycle():
     outgoing = {a: [b for b in MODES if a != b] for a in MODES}
@@ -121,7 +121,7 @@ def validate_step(index, rows):
             raise ValueError(f"Errors during switch to {mode} {row}")
         if abs((row[6]&0x3ffff)-hz/1000)>80 or row[8:10]!=[height<<16|width, vt<<16|ht]:
             raise ValueError(f"Wrong timing at {mode} {row}")
-        if (row[12]>>12&3)!=(1 if vic in (1,2,17) else 2) or row[12]>>24!=vic or row[13:15]!=[6144, round(hz/1000)] or row[19]&7!=6:
+        if (row[12]>>12&3)!=(1 if vic in (1,2,17) else 2) or row[12]>>24!=vic or not valid_acr(row[13:15],hz,48000) or row[19]&7!=6:
             raise ValueError(f"Wrong AVI or audio at {mode} {row}")
     for a,b in zip(rows,rows[1:]):
         if a[5]!=b[5] or any(b[i]<=a[i] for i in (1,3,10,15)):
@@ -313,7 +313,7 @@ def main():
                                root/"software/video_edid.c", root/"software/video_out.c",
                                root/"tests/host/test_video_out.c", "-o", replay])
         run("driver", [replay, capture])
-        if (output/"driver.log").read_text().strip() != "CABLE_EDID_PASS modes=9 masks=256 rates=5 basic_rejections=2":
+        if (output/"driver.log").read_text().strip() != "CABLE_EDID_PASS modes=9 masks=256 rates=7 basic_rejections=4":
             raise ValueError("Missing EDID driver replay result")
         run("catalog",[sys.executable,here/"generate_video_modes.py"])
         # Only exercise data not supplied by the RGB physical source.

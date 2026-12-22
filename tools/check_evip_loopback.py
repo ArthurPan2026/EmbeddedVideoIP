@@ -43,17 +43,46 @@ SECONDS.update({"1080p60": 24, "720p50": 12})
 
 
 def acr(hz, rate):
-    n = {32000:4096, 44100:6272, 48000:6144, 96000:12288, 192000:24576}[rate]
+    n = {32000:4096, 44100:6272, 48000:6144, 88200:12544, 96000:12288, 176400:25088, 192000:24576}[rate]
     return [n, (hz*n + 64*rate)//(128*rate)]
 
 
-def verify(samples, goal, mode, rate=48000, *, ycc=False):
+def valid_acr(pair, hz, rate):
+    n, cts = acr(hz, rate)
+    if hz != 25169492:
+        return pair == [n, cts]
+    # USER1 snapshots are sparse. Test the exact adjacent pair here, and
+    # check the cumulative sequence separately on consecutive ACR packets.
+    base, remainder = divmod(1485000000*n, 59*128*rate)
+    return pair[0] == n and base <= pair[1] <= base + bool(remainder)
+
+
+def measured_acr_values(hz, rate):
+    """Exact possible interval counts for the 100 MHz fractional fixture.
+    Not an acceptance band for externally supplied N/CTS or fixed ACR.
+    """
+    n, _ = acr(hz, rate)
+    frequency, divisor = (1485000000,59) if hz==25169492 else (hz,1)
+    source, rem = divmod(100000000*n,128*rate)
+    values = set()
+    for duration in (source, source+bool(rem)):
+        cycles, residual = divmod(duration*frequency,100000000*divisor)
+        values.update((cycles,cycles+bool(residual)))
+    return n, values
+
+
+def verify(samples, goal, mode, rate=48000, *, ycc=False, measured=False):
     long_window = rate == 48000 and not ycc
-    code, hz, vic, width, height, ht, vt = MODES[mode]
-    khz = round(hz / 1000)
     fps = frame_rate(mode)
     if goal != math.floor((SECONDS[mode] if long_window else 0.5)*fps):
         raise ValueError("Wrong observation length")
+    return _verify_window(samples, goal, mode, rate, ycc, measured, long_window, False)
+
+
+def _verify_window(samples, goal, mode, rate, ycc, measured, long_window, fault):
+    code, hz, vic, width, height, ht, vt = MODES[mode]
+    khz = round(hz / 1000)
+    fps = frame_rate(mode)
     if len(samples)<(6 if long_window else 3) or any(len(r)!=20 or r[0]!=0x210decaf for r in samples):
         raise ValueError("Missing or malformed USER1 snapshots")
     first, last = samples[0], samples[-1]
@@ -73,14 +102,22 @@ def verify(samples, goal, mode, rate=48000, *, ycc=False):
         matrix = (row[12] >> 14) & 3
         if (encoding, matrix) != ((2, 2 if width >= 1280 else 1) if ycc else (0, 0)):
             raise ValueError(f"Unexpected AVI encoding or matrix at {mode}: {row[12]:08x}")
-        if (row[12] >> 24) != vic or (row[12] >> 12 & 3) != (1 if vic in (1,2,17) else 2) or row[13:15] != acr(hz, rate) or row[19] & 7 != 6:
+        if measured:
+            n, possible = measured_acr_values(hz,rate)
+            acr_ok = row[13]==n and row[14] in possible
+        else:
+            acr_ok = valid_acr(row[13:15],hz,rate)
+        if (row[12] >> 24) != vic or (row[12] >> 12 & 3) != (1 if vic in (1,2,17) else 2) or not acr_ok or row[19] & 7 != 6:
             raise ValueError(f"AVI, audio, mute or stream status: {row}")
     delta = [(b - a) & 0xffffffff for a, b in zip(first, last)]
     fields = {1:"frames", 2:"line_errors", 3:"samples", 4:"sample_errors",
               7:"pixel_errors", 10:"input_frames", 11:"drops", 15:"packets",
               16:"packet_errors", 17:"corrections", 18:"bad_frames"}
     counts = {key:delta[i] for i,key in fields.items()}
-    if any(delta[i] for i in (2,4,7,11,16,17,18)) or not delta[15]:
+    if fault and any(b[4]-a[4] != b[3]-a[3] for a,b in zip(samples,samples[1:])):
+        raise ValueError("Expected every substituted pair to mismatch the ramp")
+    if (delta[4] != (delta[3] if fault else 0) or
+            any(delta[i] for i in (2,7,11,16,17,18)) or not delta[15]):
         raise ValueError(counts)
     if not goal <= delta[1] <= goal+4*fps or abs(delta[10]-delta[1])>1:
         raise ValueError(counts)

@@ -16,7 +16,7 @@ set ycc [expr {$variant eq "ycc"}]
 set audio_hz 48000
 if {$variant eq "audio"} {
   set audio_hz [lindex $argv 1]
-  if {$audio_hz ni {32000 44100 48000 96000 192000}} {error "Invalid sample rate"}
+  if {$audio_hz ni {32000 44100 48000 88200 96000 176400 192000}} {error "Invalid sample rate"}
 }
 if {$variant eq "sd"} {read_verilog -sv $root/tools/evip_ddc_reader.sv}
 set ref [expr {$variant in {cea_sd cea_hd colors dense stress}}]
@@ -34,7 +34,7 @@ read_xdc $root/tools/evip_loopback.xdc
 if {$variant eq "dense"} {lappend defines -verilog_define EVIP_DENSE}
 if {$variant eq "stress"} {lappend defines -verilog_define EVIP_STRESS}
 set sd [expr {$variant in {sd cea_sd colors dense stress}}]
-synth_design -top evip_loopback -part xc7z020clg400-1 -flatten_hierarchy rebuilt -generic [list SD_DVI=$sd REFERENCE=$ref HD50=$hd50 AUDIO_HZ=$audio_hz YCC_TEST=$ycc COLORS=$colors] {*}$defines
+synth_design -top evip_loopback -part xc7z020clg400-1 -flatten_hierarchy rebuilt -generic [list MATRIX=[expr {$variant eq "matrix"}] SD_DVI=$sd REFERENCE=$ref HD50=$hd50 AUDIO_HZ=$audio_hz YCC_TEST=$ycc COLORS=$colors] {*}$defines
 # Time the shared logic at the highest pixel rate.
 if {!$sd} {
   if {!$hd50} {

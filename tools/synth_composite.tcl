@@ -8,7 +8,7 @@ set out_dir [file normalize [lindex $argv 3]]
 set profile [lindex $argv 4]
 set generic_values [lrange $argv 5 end]
 if {$profile ni {generic composite_hdmi_all_modes composite_hdmi_audio_all_modes composite_hdmi_ycbcr_all_modes composite_dvi_all_modes composite_hdmi_480p composite_audio_off composite_audio_on composite_audio_on_ycbcr}} {
-  error "未知的 EmbeddedVideoIP 2.1 综合 profile： $profile"
+  error "未知的 EmbeddedVideoIP 3.0 综合 profile： $profile"
 }
 file mkdir $out_dir
 set project_dir [file join $out_dir project]
@@ -20,7 +20,7 @@ set_property ip_repo_paths [list $ip_repo] [current_project]
 update_ip_catalog
 set_msg_config -id {BD 41-1356} -new_severity INFO
 create_bd_design embedded_video_ip_synth
-create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:2.1 embedded_video_ip_0
+create_bd_cell -type ip -vlnv ArthurPanFPGA:video:embedded_video_ip:3.0 embedded_video_ip_0
 set cell [get_bd_cells embedded_video_ip_0]
 set config {}
 foreach generic $generic_values {

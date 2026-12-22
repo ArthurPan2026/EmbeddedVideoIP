@@ -41,7 +41,7 @@ class ReleasePackageTests(unittest.TestCase):
             (licenses / "Apache-2.0.txt").write_text("software license\n", encoding="utf-8")
             (project / "docs").mkdir()
             for name in (
-                "ip-package-quickstart.md", "composite-ip-api.md",
+                "ip-package-quickstart.md", "composite-ip-api.md", "audio-v3.md", "audio-v3.zh-CN.md",
                 "compatibility.md", "register-map.md", "vpss-integration.md",
             ):
                 (project / "docs" / name).write_text("Install guide\n", encoding="utf-8")
@@ -76,11 +76,13 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertIn("embedded-video-ip/ip_repo/ArthurPanFPGA/embedded_video_ip/component.xml", names)
                 self.assertIn("embedded-video-ip/ip_repo/if/tmds_v1_0/tmds.xml", names)
                 self.assertIn("embedded-video-ip/LICENSES/CERN-OHL-W-2.0.txt", names)
+                self.assertIn("embedded-video-ip/docs/audio-v3.md", names)
+                self.assertIn("embedded-video-ip/docs/audio-v3.zh-CN.md", names)
                 self.assertIn("embedded-video-ip/docs/compatibility.md", names)
                 self.assertIn("embedded-video-ip/docs/vpss-integration.md", names)
                 release_meta = json.loads(archive.read("embedded-video-ip/RELEASE-METADATA.json"))
                 self.assertEqual(release_meta["core_revision"], 5)
-                self.assertEqual(release_meta["vlnv"], "ArthurPanFPGA:video:embedded_video_ip:2.1")
+                self.assertEqual(release_meta["vlnv"], "ArthurPanFPGA:video:embedded_video_ip:3.0")
                 self.assertNotIn("embedded-video-ip/tests/testbench.sv", names)
             with zipfile.ZipFile(ps_archive) as archive:
                 self.assertTrue(any(name.endswith("/Src/video_rx.c") for name in archive.namelist()))

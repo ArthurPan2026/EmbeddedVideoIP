@@ -30,7 +30,7 @@ module tb_evip_raster;
     gb<={gb[1:0],(y<h-1||y==vt-1)&&x>=ht-2};
  end
  wire [29:0] bus=gb[2]?{10'h2cc,10'h133,10'h2cc}:pre[2]?{10'h354,10'h0ab,enc[9:0]}:enc;
- evip_rx_stream #(.AUDIO(0)) rx(.pixel_clk(clk),.link_reset(rst),.aclk(clk),.aresetn(!rst),
+ evip_rx_stream #(.AUDIO(0)) rx(.pixel_clk(clk),.link_reset(rst),.aclk(clk),.pcm_clk(clk),.aresetn(!rst),
     .words(bus),.video_ready(1'b1),.pcm_ready(1'b1));
  always @(posedge clk) if(!rst && rx.video_fifo.push) begin
     if(rx.video_fifo.din!=={i==0&&j==0,i==w-1,pattern(i,j)})

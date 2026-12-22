@@ -81,7 +81,7 @@ JOBS = [
         "top": "hdmi_mode_transition_ctrl_formal",
         "mode": "prove",
         "depth": 20,
-        "engine": "smtbmc bitwuzla",
+        "engine": "abc pdr",
         "sources": [
             "ip/video_pipeline_1_0/hdl/hdmi_mode_transition_ctrl.sv",
             "tests/formal/hdmi_mode_transition_ctrl_formal.sv",
@@ -206,7 +206,13 @@ def prep_yosys_compat_source(src_path: pathlib.Path) -> pathlib.Path:
 
 
 def make_sby(job: dict) -> str:
-    read_cmd = "read -formal -sv " + " ".join(str(prep_yosys_compat_source(ROOT / s)) for s in job["sources"])
+    if job["name"] in {"hdmi_mode_transition_ctrl", "embedded_video_ip_axis_core",
+                       "hdmi_infoframes_and_layout", "hdmi_video_timing_gen"}:
+        sources = [HDL_DIR / "evip_modes.sv", *(ROOT / s for s in job["sources"])]
+        read_cmd = ("plugin -i slang\nread_slang --top " + job["top"] +
+                    " " + " ".join(map(str, sources)))
+    else:
+        read_cmd = "read -formal -sv " + " ".join(str(prep_yosys_compat_source(ROOT / s)) for s in job["sources"])
     return (
         "[options]\n"
         f"mode {job['mode']}\n"

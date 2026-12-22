@@ -96,19 +96,43 @@ def validate_one(trace_root: Path, name: str) -> dict[str, object]:
     }
 
 
+def dependency_traces(root, stage, benches):
+    """Use only this stage's verified predecessor, never the newest directory."""
+    outputs = json.loads(os.environ["FPGA_FLOW_DEPENDENCIES_JSON"])[stage]["outputs"]
+    required = {(name, leaf) for name in benches for leaf in
+                ("run.log", "bench.json", "cts730_packet_trace.csv")}
+    parents = set()
+    for relative, digest in outputs.items():
+        path = root / relative
+        key = (path.parent.name, path.name)
+        if key not in required:
+            raise ValueError(f"unexpected or duplicate dependency output: {path}")
+        if path.is_symlink() or not path.resolve(strict=True).is_relative_to((root/"build").resolve()):
+            raise ValueError(f"invalid trace path: {path}")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"changed dependency output: {path}")
+        parents.add(path.parent.parent)
+        required.remove(key)
+    if required or len(parents) != 1:
+        raise ValueError(f"incomplete or mixed CTS trace roots: {required}, {parents}")
+    return parents.pop()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--bench", action="append", dest="benches")
     parser.add_argument("--output", type=Path,
                         default=Path("tests/cts730_model_validation.json"))
+    parser.add_argument("--dependency")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
 
     if args.self_test:
         self_test()
     benches = args.benches or list(DEFAULT_BENCHES)
-    trace_root = find_trace_root(args.root, benches)
+    trace_root = (dependency_traces(args.root, args.dependency, benches)
+                  if args.dependency else find_trace_root(args.root, benches))
     results = [validate_one(trace_root, name) for name in benches]
     report = {
         "status": "passed",

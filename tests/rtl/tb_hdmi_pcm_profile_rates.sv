@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 module tb_hdmi_pcm_profile_rates;
-  localparam integer NUM_RATES = 5;
+  localparam integer NUM_RATES = 7;
   // The slowest supported ACR packet cadence is 900 Hz (44.1 kHz / N=6272).
   // 900k pixels covers at least four complete ACR line intervals even at 1080p60.
   localparam integer SAMPLE_PHASE_TEST_CYCLES = 900_000;
@@ -43,6 +43,7 @@ module tb_hdmi_pcm_profile_rates;
     }
     rate_cp: coverpoint rate_id {
       bins fs32={0}; bins fs44_1={1}; bins fs48={2}; bins fs96={3}; bins fs192={4};
+      bins fs88_2={5}; bins fs176_4={6};
     }
     mode_x_rate: cross mode_cp,rate_cp;
   endgroup
@@ -57,6 +58,8 @@ module tb_hdmi_pcm_profile_rates;
       1: sample_rate_hz=44_100;
       2: sample_rate_hz=48_000;
       3: sample_rate_hz=96_000;
+      5: sample_rate_hz=88_200;
+      6: sample_rate_hz=176_400;
       default: sample_rate_hz=192_000;
     endcase
   endfunction
@@ -67,6 +70,8 @@ module tb_hdmi_pcm_profile_rates;
       1: acr_n_value=6_272;
       2: acr_n_value=6_144;
       3: acr_n_value=12_288;
+      5: acr_n_value=12_544;
+      6: acr_n_value=25_088;
       default: acr_n_value=24_576;
     endcase
   endfunction
@@ -77,7 +82,9 @@ module tb_hdmi_pcm_profile_rates;
           (rate_index==0) ? 32_000 :
           (rate_index==1) ? 44_100 :
           (rate_index==2) ? 48_000 :
-          (rate_index==3) ? 96_000 : 192_000;
+          (rate_index==3) ? 96_000 :
+          (rate_index==5) ? 88_200 :
+          (rate_index==6) ? 176_400 : 192_000;
       hdmi_pcm_rate_probe #(.AUDIO_RATE_HZ(RATE_HZ)) profile (
         .pixel_clk(pixel_clk), .audio_pcm_clk(audio_pcm_clk),
         .pixel_clock_hz(pixel_clock_hz), .h_total(h_total), .video_vic(video_vic),
@@ -145,6 +152,15 @@ module tb_hdmi_pcm_profile_rates;
       rate_hz=sample_rate_hz(rate_id);
       n_value=acr_n_value(rate_id);
       cts=expected_cts(pclk,rate_hz,n_value);
+      // The VGA MMCM ratio is 1485000000/59 Hz. Derive the expected
+      // increment from successive exact cumulative totals, not rounded Hz.
+      if (video_vic == 8'd1) begin
+        longint unsigned total, divisor;
+        divisor = 64'd59 * 128 * rate_hz;
+        total = 64'd1485000000 * n_value;
+        cts = 20'(((acr_count[rate_id]+1)*total)/divisor -
+                  (acr_count[rate_id]*total)/divisor);
+      end
       if (payload[7:0]!==8'h00 || payload[15:8]!=={4'b0000,cts[19:16]} ||
           payload[23:16]!==cts[15:8] || payload[31:24]!==cts[7:0] ||
           payload[39:32]!=={4'b0000,4'(n_value[19:16])} ||
@@ -287,8 +303,8 @@ module tb_hdmi_pcm_profile_rates;
                  label,rate,error_abs,tolerance_local);
         profile_rate_cov.sample(mode_id,rate);
       end
-      $display("PROFILE_PASS: %s pclk=%0d htotal=%0d ACR packets=%0d/%0d/%0d/%0d/%0d",
-               label,pclk,htotal,acr_count[0],acr_count[1],acr_count[2],acr_count[3],acr_count[4]);
+      $display("PROFILE_PASS: %s pclk=%0d htotal=%0d ACR packets=%0d/%0d/%0d/%0d/%0d/%0d/%0d",
+               label,pclk,htotal,acr_count[0],acr_count[1],acr_count[2],acr_count[3],acr_count[4],acr_count[5],acr_count[6]);
     end
   endtask
 
@@ -318,8 +334,8 @@ module tb_hdmi_pcm_profile_rates;
       fail($sformatf("profile/sample-rate cross coverage incomplete: %0.2f%%",
                      profile_rate_cov.get_inst_coverage()));
 
-    $display("FUNCTIONAL_COVERAGE_PASS: 4 video profiles x 5 PCM rates=20/20 bins");
-    $display("TEST_PASS: hdmi_pcm_profile_rates, VGA/720p60/1080p30/1080p60 x 32/44.1/48/96/192 kHz");
+    $display("FUNCTIONAL_COVERAGE_PASS: 4 video profiles x 7 PCM rates=28/28 bins");
+    $display("TEST_PASS: hdmi_pcm_profile_rates, VGA/720p60/1080p30/1080p60 x 32/44.1/48/88.2/96/176.4/192 kHz");
     $finish;
   end
 endmodule

@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 // JTAG-only loopback fixture. Independent TX source and RX sampling.
-module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLORS=0, parameter integer AUDIO_HZ=48_000)(
+module evip_loopback #(parameter MATRIX=0, SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLORS=0, parameter integer AUDIO_HZ=48_000)(
  input wire sys, input wire rxp,rxn,input wire [2:0] dp,dn,
  output wire txp,txn,output wire [2:0] op,on, input wire tx_hpd, input wire ddc_scl, inout wire ddc_sda,
 `ifdef EVIP_DDC_PROBE
@@ -30,10 +30,18 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  wire mode_dr,mode_shift,mode_tdi;
  reg [3:0] request=3;
  BSCANE2 #(.JTAG_CHAIN(2)) user2(.TDO(request[0]),.DRCK(mode_dr),.SHIFT(mode_shift),.TDI(mode_tdi));
+ reg [3:0] rate_request=2;
+ (* ASYNC_REG="TRUE" *) reg [3:0] rate_meta=2,rate_sample=2;
+ reg [3:0] rate_last=2,selected=2;
+ always @(posedge aclk) begin
+   rate_meta<=rate_request;rate_sample<=rate_meta;rate_last<=rate_sample;
+   if(rate_sample==rate_last) selected<=rate_last;
+ end
  reg [14:0] command=0;
  always @(posedge mode_dr) if(mode_shift) begin
    command<={mode_tdi,command[14:1]};
-   if(COLORS) begin
+   if(MATRIX && command[11:0]==12'h5cb) rate_request<={mode_tdi,command[14:12]};
+   else if(COLORS) begin
      if(command[11:0]==12'h3a6 && {mode_tdi,command[14:12]}<12)
        request<={mode_tdi,command[14:12]};
    end else if(SD_DVI || REFERENCE) begin
@@ -136,7 +144,7 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  always @(posedge aclk) begin
    received<=samples[23:0];
    frame_snapshot<=frames;
-   empty_history<={empty_history[1:0],switching&&!sample_valid&&received==sample_count};
+   empty_history<={empty_history[1:0],switching&&(MATRIX || (!sample_valid&&received==sample_count))};
    blank_sync<={blank_sync[0],blank_window};
    if(((SD_DVI || REFERENCE) && apply_allowed) ||
       (switching && (&empty_history) && blank_sync[1])) applied<=mode_sync;
@@ -146,7 +154,7 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
    end else if(frame_snapshot!=frame_base) sending<=1;
  end
  always @(posedge aclk) begin
-   if(sample_valid&&audio_ready) begin sample_count<=sample_count+1;sample_valid<=0;end
+   if((MATRIX||sample_valid)&&audio_ready) begin sample_count<=sample_count+1;sample_valid<=0;end
    if(SD_DVI || REFERENCE || !sending || switching) acc<=0;
    else if(acc>=100000000-AUDIO_HZ) begin acc<=acc+AUDIO_HZ-100000000;sample_valid<=1;end
    else acc<=acc+AUDIO_HZ;
@@ -155,15 +163,50 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  evip_reference #(.HD50(HD50),.COLORS(COLORS),.DENSE(DENSE)) source(STRESS?tx_sync[1:0]:COLORS?tx_sync[3:2]:2'b0,frame_id[3:0],pix,fast,slow,tx_enable,pal,tx_sync[1],x,y,pattern,run_tx,txp,txn,op,on);
  assign audio_ready=0;
 `else
- embedded_video_ip_7series_tx #(.DYNAMIC_COLOR_MODE(YCC_TEST),.AUDIO_SAMPLE_RATE_HZ(AUDIO_HZ),.ENABLE_HDMI_AUDIO(!SD_DVI),.USE_RUNTIME_VIDEO_PROFILE(1),
+ // Measure the real generator event, independent of AXI ready and FIFO writes.
+ wire generator_ce = sending && !switching && acc>=100000000-AUDIO_HZ;
+ wire [47:0] payload;
+ wire push_pcm,accept_pcm,ref_tick,request_pcm,ack_pcm;
+ wire [2:0] rate_pcm;
+ if(MATRIX) begin : dynamic_source
+   // USER2 codes 0..6 local MANUAL, 8..14 AUTO using a separate
+   // fractional generator, 15 removes the reference without stopping video.
+   reg [31:0] source_phase=0;
+   reg [31:0] source_hz=48000;
+   reg source_ce=0;
+   always @(posedge aclk) begin
+     case(selected[2:0])
+       0:source_hz<=32000;1:source_hz<=44100;2:source_hz<=48000;
+       3:source_hz<=88200;4:source_hz<=96000;5:source_hz<=176400;
+       6:source_hz<=192000;default:source_hz<=0;
+     endcase
+     source_ce<=source_phase>=100000000;
+     if(source_phase>=100000000) source_phase<=source_phase+source_hz-100000000;
+     else source_phase<=source_phase+source_hz;
+   end
+   evip_audio_engine engine(.clk(aclk),.rst_n(ready),
+     .control({sending&&!switching&&tx_enable,7'h7f,!selected[3],selected[3]?2'd2:2'd1,selected[2:0],3'd0}),
+     .sample_ce(source_ce),.source_valid(selected[3]&&selected!=15),.sync_ack(1'b0),
+     .data({~sample_count,sample_count}),.seq_id(0),.valid(1'b1),.ready(audio_ready),
+     .pcm(payload),.pcm_valid(push_pcm),.pcm_ready(accept_pcm),.tick(ref_tick),
+     .rate_id(rate_pcm),.stream_on(request_pcm),.pixel_accept(ack_pcm));
+ end else begin : static_source
+   assign audio_ready=accept_pcm;
+   assign payload={~sample_count,sample_count};
+   assign push_pcm=sample_valid;
+   assign ref_tick=generator_ce;
+   assign request_pcm=0;
+   assign rate_pcm=0;
+ end
+ embedded_video_ip_7series_tx #(.MANAGED_AUDIO(MATRIX),.EXTERNAL_AUDIO_REF(!SD_DVI&&!MATRIX),.DYNAMIC_COLOR_MODE(YCC_TEST),.AUDIO_SAMPLE_RATE_HZ(AUDIO_HZ),.ENABLE_HDMI_AUDIO(!SD_DVI),.USE_RUNTIME_VIDEO_PROFILE(1),
    .H_ACTIVE_SIZE(1280),.HBLANK_PIXELS(370),.H_SYNC_START(1390),.PIXEL_CLOCK_HZ(74250000)) tx(
-   .pixel_clk(pix),.serial_clk(fast),.serdes_pixel_clk(slow),.audio_pcm_clk(aclk),.aresetn(tx_enable),
+   .audio_ref_ce(ref_tick),.audio_request(request_pcm),.audio_accept(ack_pcm),.audio_rate_id(rate_pcm),.pixel_clk(pix),.serial_clk(fast),.serdes_pixel_clk(slow),.audio_pcm_clk(aclk),.aresetn(tx_enable),
    .pixel_resetn_out(run_tx),
    .hdmi_mode_request(!SD_DVI),.output_color_ycbcr(YCC_TEST != 0),.video_rgb(pattern),
    .video_de(SD_DVI?(x<720&&y<(pal?576:480)):previous_format==tx_sync && x<raster.width && y<raster.height),
    .hsync(SD_DVI?!(x>=(pal?732:736)&&x<(pal?796:798)):((x>=raster.hs && x<raster.he)==raster.positive)),
    .vsync(SD_DVI?!(y>=(pal?581:489)&&y<(pal?586:495)):((y>=raster.vs && y<raster.ve)==raster.positive)),.mode_timing_profile(tx_sync),
-   .audio_pcm_tdata({~sample_count,sample_count}),.audio_pcm_tvalid(sample_valid),.audio_pcm_tready(audio_ready),
+   .audio_pcm_tdata(payload),.audio_pcm_tvalid(push_pcm),.audio_pcm_tready(accept_pcm),
    .hdmi_audio_enable(1'b1),.audio_mute(1'b0),.audio_gain_q15(17'd32768),
    .tmds_tx_clk_p(txp),.tmds_tx_clk_n(txn),.tmds_tx_data_p(op),.tmds_tx_data_n(on));
 `endif
@@ -188,8 +231,16 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  reg [15:0] lfsr=16'h1;
  always @(posedge read_clk) lfsr<={lfsr[14:0],lfsr[15]^lfsr[13]^lfsr[12]^lfsr[10]};
  wire vready=|lfsr[2:0],aready=|lfsr[6:4];
+ wire recovered_ce,recovered_valid;
  evip_rx_stream stream(pclk,prst||!(&align),read_clk,ready,words,vdata,valid,sof,eol,vready,
-   audio,av,aready,status);
+   audio,av,aready,status,recovered_ce,recovered_valid,read_clk);
+ reg previous_valid=0;
+ reg [3:0] losses=0;
+ reg [4:0] ref_snapshot=0;
+ always @(posedge read_clk) begin
+   previous_valid<=recovered_valid;
+   if(previous_valid && !recovered_valid) losses<=losses+1'b1;
+ end
  wire [11:0] incoming_id=COLORS?{8'b0,vdata[23:20]}:{vdata[23:20],vdata[15:12],vdata[7:4]};
  reg [11:0] received_id=0;
  reg seen_frame=0;
@@ -347,10 +398,11 @@ module evip_loopback #(parameter SD_DVI=0, REFERENCE=0, HD50=0, YCC_TEST=0, COLO
  always @(posedge read_clk) begin
    rr<={rr[1:0],toggle};
    if(rr[2]!=rr[1]) rs<={pixel_errors,aerr,samples,bad,frames};
+   if(rr[2]!=rr[1]) ref_snapshot<={recovered_valid,losses};
  end
  (* ASYNC_REG="TRUE" *) reg [607:0] shadow,frozen;
  always @(posedge dr) begin
-   shadow<={ps[403:20],rs[159:128],ps[19:6],cs[45:4],ps[5:3],cs[3:2],ps[2],cs[1:0],rs[127:0]};
+   shadow<={(SD_DVI||REFERENCE)?5'b0:ref_snapshot,ps[398:20],rs[159:128],ps[19:6],cs[45:4],ps[5:3],cs[3:2],ps[2],cs[1:0],rs[127:0]};
    frozen<=shadow;
    if(capture) begin toggle<=!toggle;scan<={frozen,32'h210decaf};end
    else if(shift) scan<={tdi,scan[639:1]};

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SMT proof of the finite EmbeddedVideoIP 2.1.1 XGUI parameter domain."""
+"""SMT proof of the finite EmbeddedVideoIP 3.0.0 XGUI parameter domain."""
 
 from __future__ import annotations
 
@@ -17,7 +17,12 @@ EXPECTED_CHOICES = {
     "RX_ENABLE_YCC": {"0", "1"},
     "DVI_ONLY": {"0", "1"},
     "ENABLE_HDMI_AUDIO": {"0", "1"},
-    "AUDIO_SAMPLE_RATE_HZ": {"32000", "44100", "48000", "96000", "192000"},
+    "EXTERNAL_AUDIO_REF": {"0", "1"},
+    "MANAGED_AUDIO": {"0", "1"},
+    "AUDIO_REALTIME": {"0", "1"},
+    "AUDIO_TAGGED": {"0", "1"},
+    "AUDIO_STOP_ON_LOSS": {"0", "1"},
+    "AUDIO_SAMPLE_RATE_HZ": {"32000", "44100", "48000", "88200", "96000", "176400", "192000"},
     "COLORIMETRY": {"0", "1"},
     "YCC_RANGE": {"0", "1"},
 }
@@ -113,8 +118,8 @@ def main() -> int:
     component = ET.parse(args.component).getroot()
     identity = {local_name(c.tag): c.text for c in component}
     if [identity[k] for k in ("vendor", "library", "name", "version")] != [
-        "ArthurPanFPGA", "video", "embedded_video_ip", "2.1"
-    ] or [c.text for c in component.iter() if local_name(c.tag) == "coreRevision"] != ["7"]:
+        "ArthurPanFPGA", "video", "embedded_video_ip", "3.0"
+    ] or [c.text for c in component.iter() if local_name(c.tag) == "coreRevision"] != ["1"]:
         raise ValueError("Unexpected component identity")
     gui, = (args.component.parent / "xgui").glob("*.tcl")
     script = """
@@ -153,7 +158,7 @@ for {set m -1} {$m <= 512} {incr m} {
         proofs.append(prove_no_counterexample(
             f"An enabled mode attains the declared {label}",
             Or(*[And(mask & (1 << i) != 0,dim == m[axis]) for i,m in enumerate(modes)]),domain))
-    result = dict(product_version="2.1.1", z3_version=get_version_string(),
+    result = dict(product_version="3.0.0", z3_version=get_version_string(),
                   mode_masks=masks,mode_mask_states=len(masks),ipxact_choice_values=ipxact_choices,
                   supported_audio_sample_rates_hz=sample_rates,proved_invariants=proofs,passed=True)
     args.output.parent.mkdir(parents=True,exist_ok=True)

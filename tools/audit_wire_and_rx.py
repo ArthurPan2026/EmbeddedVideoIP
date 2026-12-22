@@ -89,7 +89,7 @@ def audit_tx_dump(
                 raise AssertionError(f"{path.name}: missing Audio InfoFrame")
             if not rep.acr_packets:
                 raise AssertionError(f"{path.name}: missing ACR packet")
-            n_expected = {32000: 4096, 44100: 6272, 48000: 6144, 96000: 12288, 192000: 24576}[expected_audio_hz]
+            n_expected = {32000: 4096, 44100: 6272, 48000: 6144, 88200: 12544, 96000: 12288, 176400: 25088, 192000: 24576}[expected_audio_hz]
             cts_expected = round(pclk_hz * n_expected / (128 * expected_audio_hz))
             for pkt in rep.acr_packets:
                 if pkt["N"] != n_expected or abs(pkt["CTS"] - cts_expected) > 1:

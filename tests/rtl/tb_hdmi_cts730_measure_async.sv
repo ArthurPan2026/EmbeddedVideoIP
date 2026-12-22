@@ -49,6 +49,7 @@ module tb_hdmi_cts730_measure_async #(parameter integer PROFILE=0);
   integer sample_packet_starts=0, acr_packet_starts=0, info_packet_starts=0, avi_packet_starts=0;
   integer completed_packets=0, line_prepare_count=0, line_prepare_measure_count=0, underflow_count=0;
   integer acr_measure_count=0, drain_timeout=0, acr_value_errors=0;
+  integer vga_remainder=0;
   integer observed_n, observed_cts;
   real acr_cts_sum=0.0, cts_mean_ppm, cts_expected_mean;
   integer max_packet_gap_cycles=0, last_sample_packet_cycle=-1;
@@ -200,13 +201,16 @@ module tb_hdmi_cts730_measure_async #(parameter integer PROFILE=0);
       end
       if (packet_active && symbol_mode == MODE_DATA_PAYLOAD && packet_assembler.pixel_index == 0) begin
         if (packet_assembler.active_header[7:0] == 8'h01) begin
-          observed_n = {packet_assembler.active_sub[0][39:36],
+          observed_n = {packet_assembler.active_sub[0][35:32],
                         packet_assembler.active_sub[0][47:40],
                         packet_assembler.active_sub[0][55:48]};
           observed_cts = {packet_assembler.active_sub[0][11:8],
                           packet_assembler.active_sub[0][23:16],
                           packet_assembler.active_sub[0][31:24]};
-          if (observed_n != ACR_N || observed_cts != EXPECTED_CTS)
+          if (PROFILE == 0)
+            vga_remainder = vga_remainder + 1485000 - 59*observed_cts;
+          if (observed_n !== ACR_N || $isunknown(observed_cts) ||
+              (PROFILE==0 ? (vga_remainder<0 || vga_remainder>=59) : observed_cts!==EXPECTED_CTS))
             acr_value_errors = acr_value_errors + 1;
           if (measurement_active && acr_measure_count < 20000) begin
             acr_tx_time_ns[acr_measure_count] = $realtime;

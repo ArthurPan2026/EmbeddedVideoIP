@@ -595,6 +595,8 @@ module hdmi_source_protocol_case #(
     end
   endfunction
 
+  // VIC 1 has 1485000/59 TMDS ticks per 48 kHz ACR interval.
+  integer vga_remainder;
   function automatic logic [19:0] expected_acr_cts(input logic [1:0] profile);
     logic [63:0] denominator, numerator;
     begin
@@ -678,9 +680,17 @@ module hdmi_source_protocol_case #(
         8'h01: begin
           if (packet_header_bch[15:8]!==8'h00 || packet_header_bch[23:16]!==8'h00)
             $fatal(1,"ACR HB1/HB2 must be zero: %06h",packet_header_bch[23:0]);
-          received_n={packet_sub_bch[0][39:36],packet_sub_bch[0][47:40],packet_sub_bch[0][55:48]};
+          received_n={packet_sub_bch[0][35:32],packet_sub_bch[0][47:40],packet_sub_bch[0][55:48]};
           received_cts={packet_sub_bch[0][11:8],packet_sub_bch[0][23:16],packet_sub_bch[0][31:24]};
-          if (received_n!==20'd6144 || received_cts!==expected_acr_cts(mode_timing_profile) ||
+          if (expected_vic(mode_timing_profile)==1) begin
+            vga_remainder = vga_remainder + 1485000 - 59*received_cts;
+            if ($isunknown(received_cts) || vga_remainder<0 || vga_remainder>=59)
+              $fatal(1,"VGA CTS prefix mismatch at ACR %0d CTS=%0d remainder=%0d",
+                     acr_packets,received_cts,vga_remainder);
+          end
+          if (received_n!==20'd6144 || packet_sub_bch[0][39:36]!==4'b0 ||
+              packet_sub_bch[0][15:12]!==4'b0 ||
+              (expected_vic(mode_timing_profile)!=1 && received_cts!==expected_acr_cts(mode_timing_profile)) ||
               packet_sub_bch[0][7:0]!==8'h00 ||
               packet_sub_bch[1]!==packet_sub_bch[0] ||
               packet_sub_bch[2]!==packet_sub_bch[0] ||
@@ -773,6 +783,7 @@ module hdmi_source_protocol_case #(
       for (i=0; i<4; i=i+1) packet_sub_bch[i]='0;
       video_symbols=0; control_symbols=0; data_islands=0;
       avi_packets=0; audio_info_packets=0; audio_sample_packets=0; acr_packets=0;
+      vga_remainder=0;
       bch_packets=0; terc4_symbols=0;
       quantizer_checks=0; video_preambles=0; video_guards=0;
       max_control_run=0; ecp_events=0; max_ecp_gap=0;

@@ -104,14 +104,14 @@ foreach relative_file [list $package_vout_wrapper_relative $package_vout_impl_re
   set_property type verilogSource $synth_file
   set_property type verilogSource $sim_file
 }
-set_property core_revision 7 $core
+set_property core_revision 1 $core
 set version_fd [open [file join $repo_root VERSION] r]
 set product_version [string trim [read $version_fd]]
 close $version_fd
 set_property name embedded_video_ip $core
 set_property display_name "EmbeddedVideoIP $product_version" $core
 set_property description "EmbeddedVideoIP $product_version: Static HDMI/DVI TX or RX with AXI4-Stream video and optional PCM." $core
-set_property version 2.1 $core
+set_property version 3.0 $core
 set_property vendor_display_name {ArthurPanFPGA} $core
 set supported {}
 foreach family {zynq} {
@@ -152,9 +152,9 @@ foreach {logical physical} {
   set_property physical_name $physical $port_map
 }
 foreach {clock_name frequency bus_list} {
-  aclk 100000000 {S_AXI S_AXIS_VIDEO}
+  aclk 100000000 {S_AXI S_AXIS_VIDEO M_AXIS_AUDIO_PCM}
   rx_ref_clk 200000000 {}
-  rx_axis_clk 200000000 {M_AXIS_VIDEO M_AXIS_AUDIO_PCM}
+  rx_axis_clk 200000000 {M_AXIS_VIDEO}
   audio_pcm_clk 100000000 {S_AXIS_AUDIO_PCM}
   hdmi_ref_clk 50000000 {}
 } {
@@ -176,7 +176,7 @@ foreach {clock_name frequency bus_list} {
     set_property value aresetn $assoc_reset
   }
 }
-# The RX data path has an independent stream clock in the experimental profile.
+# RX video uses rx_axis_clk. RX PCM and its recovered reference share aclk.
 foreach {bus bytes} {m_axis_video 3 m_axis_audio_pcm 6} {
   set axis [ipx::get_bus_interfaces $bus -of_objects $core]
   set width [ipx::get_bus_parameters TDATA_NUM_BYTES -of_objects $axis]
@@ -191,6 +191,11 @@ if {[llength $reset_if] > 0} {
 }
 foreach {param value} {
   ENABLE_HDMI_AUDIO 1
+  EXTERNAL_AUDIO_REF 0
+  MANAGED_AUDIO 0
+  AUDIO_REALTIME 0
+  AUDIO_TAGGED 0
+  AUDIO_STOP_ON_LOSS 0
   AUDIO_SAMPLE_RATE_HZ 48000
   COLORIMETRY 0
   YCC_RANGE 0
@@ -226,12 +231,12 @@ proc evip_set_enablement {object expression {presence optional}} {
 }
 
 evip_set_pairs $core DIRECTION [list {Transmitter (TX)} 0 {Receiver (RX)} 1]
-foreach name {RX_ENABLE_YCC DVI_ONLY ENABLE_HDMI_AUDIO} {
+foreach name {RX_ENABLE_YCC DVI_ONLY ENABLE_HDMI_AUDIO EXTERNAL_AUDIO_REF MANAGED_AUDIO AUDIO_REALTIME AUDIO_TAGGED AUDIO_STOP_ON_LOSS} {
   evip_set_pairs $core $name [list {Off} 0 {On} 1]
 }
 evip_set_pairs $core AUDIO_SAMPLE_RATE_HZ [list \
   {32 kHz} 32000 {44.1 kHz} 44100 {48 kHz} 48000 \
-  {96 kHz} 96000 {192 kHz} 192000]
+  {88.2 kHz} 88200 {96 kHz} 96000 {176.4 kHz} 176400 {192 kHz} 192000]
 evip_set_pairs $core COLORIMETRY [list {BT.601} 0 {BT.709} 1]
 evip_set_pairs $core YCC_RANGE [list {Limited} 0 {Full} 1]
 evip_set_range $core SUPPORTED_VICS 1 511
@@ -252,7 +257,14 @@ foreach {name expression} [list \
 }
 foreach port [ipx::get_ports -of_objects $core] {
   set port_name [get_property name $port]
-  if {$port_name eq "audio_pcm_clk" || [string match "s_axis_audio_pcm_*" $port_name]} {
+  if {$port_name eq "audio_ref_ce"} {
+    evip_set_enablement $port {($DIRECTION == 0) and ($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0) and (($EXTERNAL_AUDIO_REF == 1) or ($MANAGED_AUDIO == 1))}
+  }
+  if {$port_name in {audio_ref_valid audio_sync_req audio_sync_ack}} {
+    evip_set_enablement $port {($DIRECTION == 0) and ($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0) and ($MANAGED_AUDIO == 1)}
+  } elseif {$port_name eq "s_axis_audio_pcm_tuser"} {
+    evip_set_enablement $port {($DIRECTION == 0) and ($ENABLE_HDMI_AUDIO == 1) and ($DVI_ONLY == 0) and ($MANAGED_AUDIO == 1) and ($AUDIO_TAGGED == 1)}
+  } elseif {$port_name eq "audio_pcm_clk" || [string match "s_axis_audio_pcm_*" $port_name]} {
     evip_set_enablement $port $audio_enable_expression
   }
 }
@@ -269,6 +281,7 @@ foreach port [ipx::get_ports -of_objects $core] {
   if {[regexp {^(rx_|tmds_rx_|m_axis_video_)} $name]} {evip_set_enablement $port {($DIRECTION == 1)}}
   if {[regexp {^(hdmi_ref_clk|tmds_tx_|s_axis_video_)} $name]} {evip_set_enablement $port {($DIRECTION == 0)}}
   if {[string match m_axis_audio_pcm_* $name]} {evip_set_enablement $port $rx_pcm_expr}
+  if {[string match rx_audio_ref_* $name]} {evip_set_enablement $port $rx_pcm_expr}
 }
 ipx::save_core $core
 

@@ -10,7 +10,7 @@ module tb_evip_color;
   wire [383:0] status;
   reg [15:0] lfsr=1;
   wire ready=!stall && |lfsr[2:0];
-  evip_rx_stream #(.AUDIO(0)) dut(p,rst,a,!rst,words,data,valid,sof,last,ready,,,1'b1,status);
+  evip_rx_stream #(.AUDIO(0)) dut(p,rst,a,!rst,words,data,valid,sof,last,ready,,,1'b1,status,,,a);
   integer count=0, mode=0;
   reg [25:0] held;
   reg blocked=0;
