@@ -10,13 +10,15 @@ Enable HDMI audio and MANAGED_AUDIO. Supply 100 MHz on audio_pcm_clk. Choose loc
 
 For transparent forwarding, share the RX 100 MHz aclk with TX audio_pcm_clk. Connect PCM plus rx_audio_ref_ce and rx_audio_ref_valid. Video remains on the 200 MHz RX stream clock. Use real-time mode for a live HDMI input. An optional external ASRC must provide a new sample reference at its output. With MANAGED_AUDIO off, use a common-clock fixed profile or EXTERNAL_AUDIO_REF with an already paced source.
 
-Read downstream EDID, select an HDMI mode, then use VideoOut_SetAudioStream after enabling link audio. VideoOut_BridgeAudioEdid narrows the stock EVIP RX template to stereo 24-bit rates accepted by the downstream sink. Apply it with evip_rx_set_edid. Negotiate video capabilities separately. DVI carries no audio.
+1. Read the hardware capabilities and downstream EDID. Choose a supported combination of sample rate, word length and channel count. Disable audio for DVI.
+2. For forwarding, use `VideoOut_BridgeAudioEdid` to narrow the stock EVIP RX template to stereo 24-bit rates accepted by the sink. Omit audio capabilities if no such rate is available. Apply the template with `evip_rx_set_edid`. Negotiate video capabilities separately.
+3. Enable the TX link and audio, then call `VideoOut_SetAudioStream`. Check `AUDIO_ENGINE_STATUS` at TX 0x24 before reporting the output rate. During a transition, withhold the rate until it is recognized, supported and active.
 
 ## Controls
 
 Write a full word at TX 0x20. Bit 16 enables the engine. Bits 15:9 are the allowed rate mask. Bit 8 selects local timing. Bits 7:6 select FIXED, MANUAL or AUTO in order from zero. AUTO requires an external reference. Bits 5:3 select the manual rate. CTA indices 0–6 correspond to 32, 44.1, 48, 88.2, 96, 176.4 and 192 kHz. The static build ID in 0x08 uses a different order.
 
-Bits 2:0 select RUN (0), MUTE (1), PAUSE (2), STOP (3) or DISABLE (4). Mute consumes content silently. Pause holds a pausable source or degrades to mute on live inputs. Stop flushes the queue and continues silence. Disable removes the audio request.
+In `AUDIO_COMMAND` at TX 0x20, bits 2:0 select RUN (0), MUTE (1), PAUSE (2), STOP (3) or DISABLE (4). Mute consumes content silently. Pause holds a pausable source or degrades to mute on live inputs. Stop flushes the queue and continues silence. Disable removes the audio request.
 
 TX 0x28 reads 0x45560301 for managed audio and 0x45560300 otherwise. At 0x24 bits 16 through 8 indicate active, legal, reference available, holdover, local, paused, sync required, draining and pause degraded. Bits 7:3 report occupancy and 2:0 the published rate. RX 0x48 bit 0 qualifies the recovered reference.
 
